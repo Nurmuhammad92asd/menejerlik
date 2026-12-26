@@ -1839,7 +1839,7 @@ export function getRandomMixedQuestions(
  * ========================================================= */
 
 export function getBalancedMixedQuestions(
-  count = 25,
+  count = 30,
 ): Question[] {
 
   if (count <= 0) {
