@@ -1817,19 +1817,7 @@ export function getRandomMixedQuestions(
 
   ).slice(
     0,
-    MIXED_COUNT,
-  );
-
-
-export function getRandomMixedQuestions(
-  count = 25,
-): Question[] {
-
-  return getRandomQuestions(
-    MIXED_QUESTIONS,
-    count,
-  );
-}
+  
 
 
 /* =========================================================
