@@ -1253,7 +1253,22 @@ async function ensureGroupSettings(env: Env) {
     )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_test_drafts (
       chat_id TEXT PRIMARY KEY, token TEXT NOT NULL, directions TEXT NOT NULL, updated_at INTEGER NOT NULL
-    )`)
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_quiz_rounds (
+      id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, quiz_date TEXT NOT NULL,
+      status TEXT NOT NULL, ends_at INTEGER NOT NULL, lease_at INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(chat_id,quiz_date)
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_quiz_questions (
+      round_id TEXT NOT NULL, position INTEGER NOT NULL, answer INTEGER NOT NULL,
+      message_id INTEGER, PRIMARY KEY(round_id,position)
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_quiz_votes (
+      round_id TEXT NOT NULL, position INTEGER NOT NULL, user_id TEXT NOT NULL,
+      display_name TEXT NOT NULL, choice INTEGER NOT NULL, answered_at INTEGER NOT NULL,
+      PRIMARY KEY(round_id,position,user_id)
+    )`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS group_quiz_due ON group_quiz_rounds(status,ends_at)')
   ])
 }
 function isGroup(chat: TelegramChat) { return chat.type === 'group' || chat.type === 'supergroup' }
@@ -1272,7 +1287,7 @@ function groupKeyboard(token:string, selected:GroupDirection[]) {
 }
 function groupMenuText(selected:GroupDirection[]) {
   const count = selected.length
-  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da tanlangan har bir yo‘nalishdan kamida bittadan, jami kamida 3 ta test yuboraman.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+GROUP_DIRECTIONS[id]).join('\n'):'')+'\n\nSozlamalarni o‘zgartirish: /guruh_test'
+  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da tanlangan har bir yo‘nalishdan kamida bittadan, jami kamida 3 ta test yuboraman. Javob tugmalarini bosing — 5 daqiqa yakunida g‘oliblar e’lon qilinadi.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+GROUP_DIRECTIONS[id]).join('\n'):'')+'\n\nSozlamalarni o‘zgartirish: /guruh_test'
 }
 async function groupMenu(env: Env, chatId: number) {
   await ensureGroupSettings(env)
@@ -1307,23 +1322,92 @@ function selectGroupQuestions(directions:GroupDirection[],date:string) {
   }
   return picked
 }
-async function sendGroupBatch(env: Env, chatId: string, rawDirections: string, date: string) {
+const GROUP_QUIZ_DURATION_MS = 5 * 60 * 1000
+const GROUP_QUIZ_LEASE_MS = 3 * 60 * 1000
+type GroupQuizRound = {id:string;chat_id:string;quiz_date:string;status:string;ends_at:number;lease_at:number}
+function groupInviteKeyboard() {
+  return {inline_keyboard:[[{text:'📚 Bepul testlar guruhi',url:GROUP_URL}],[{text:'🎓 Menejerlik botini ochish',url:'https://t.me/'+BOT_USERNAME}]]}
+}
+async function sendGroupBatch(env: Env, chatId: string, rawDirections: string, date: string, manual=false) {
   const directions=parseGroupDirections(rawDirections)
   const picked=selectGroupQuestions(directions,date)
-  if(!picked.length)return
-  // Claim once per group/day, including legacy single-direction rows.
-  const claim=await env.DB.prepare("UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND enabled=1 AND direction=? AND (last_sent_date IS NULL OR last_sent_date<?)").bind(date,chatId,rawDirections,date).run()
-  if(!claim.meta.changes)return
-  const keys:string[]=[]
+  if(!picked.length)return false
+  const id=crypto.randomUUID().replace(/-/g,'').slice(0,20)
+  const now=Date.now()
+  // The unique round is the daily claim, including the manual command.
+  const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO group_quiz_rounds(id,chat_id,quiz_date,status,ends_at)
+    SELECT ?,chat_id,?,'sending',? FROM group_test_settings
+    WHERE chat_id=? AND enabled=1 AND direction=? AND (?=1 OR last_sent_date IS NULL OR last_sent_date<?)`)
+    .bind(id,date,now+GROUP_QUIZ_DURATION_MS,chatId,rawDirections,manual?1:0,date).run()
+  if(!inserted.meta.changes)return false
+  let delivered=0
   for(const [i,{direction,q}] of picked.entries()){
     const options=shuffleGroup(q.options.map((value,index)=>({value,index})))
     const answer=options.findIndex(v=>v.index===q.answer)
-    const message=[GROUP_DIRECTIONS[direction]+' · '+(i+1)+'/'+picked.length,q.question,...options.map((v,j)=>String.fromCharCode(65+j)+') '+v.value)].join('\n\n')
-    const sent=await telegramRequest(env,'sendMessage',{chat_id:chatId,text:message})
-    if(sent)keys.push((i+1)+'-'+String.fromCharCode(65+answer))
+    const position=i+1
+    await env.DB.prepare('INSERT INTO group_quiz_questions(round_id,position,answer) VALUES(?,?,?)').bind(id,position,answer).run()
+    const message=['📝 '+GROUP_DIRECTIONS[direction]+' · '+position+'/'+picked.length,q.question,options.map((v,j)=>String.fromCharCode(65+j)+') '+v.value).join('\n'),'👇 Javobingizni belgilang. Har savolga faqat bir marta javob beriladi.'].join('\n\n')
+    const buttons=['A','B','C','D'].map((letter,j)=>({text:letter,callback_data:'gans:'+id+':'+position+':'+j}))
+    const sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:chatId,text:message,reply_markup:{inline_keyboard:[buttons]}})
+    if(sent&&Number.isInteger(sent.message_id)){
+      await env.DB.prepare('UPDATE group_quiz_questions SET message_id=? WHERE round_id=? AND position=?').bind(sent.message_id,id,position).run()
+      delivered++
+    }
   }
-  if(keys.length)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Javoblar: '+keys.join(', ')+'\n\nYana bepul testlar va imtihon mashqlari uchun guruhimizga qo‘shiling:',reply_markup:{inline_keyboard:[[{text:'Bepul testlar guruhi',url:GROUP_URL}],[{text:'Menejerlik botini ochish',url:'https://t.me/'+BOT_USERNAME}]]}})
-  else await env.DB.prepare('UPDATE group_test_settings SET last_sent_date=NULL WHERE chat_id=? AND last_sent_date=? AND direction=?').bind(chatId,date,rawDirections).run()
+  if(!delivered){
+    await env.DB.batch([env.DB.prepare('DELETE FROM group_quiz_questions WHERE round_id=?').bind(id),env.DB.prepare('DELETE FROM group_quiz_rounds WHERE id=?').bind(id)])
+    return false
+  }
+  await env.DB.batch([
+    env.DB.prepare("UPDATE group_quiz_rounds SET status='open',ends_at=? WHERE id=? AND status='sending'").bind(Date.now()+GROUP_QUIZ_DURATION_MS,id),
+    env.DB.prepare('UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND (last_sent_date IS NULL OR last_sent_date<?)').bind(date,chatId,date)
+  ])
+  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'⏳ Test boshlandi! '+delivered+' ta savolga 5 daqiqa ichida javob bering. Yakunda to‘g‘ri javoblar va g‘oliblarni e’lon qilaman.'})
+  return true
+}
+async function groupAnswer(env:Env,cb:TelegramCallbackQuery) {
+  if(!cb.message||!isGroup(cb.message.chat)||cb.from.is_bot){await answerCallback(env,cb.id,'Guruhdagi testga javob bering.');return}
+  const match=cb.data?.match(/^gans:([a-f0-9]{20}):([1-5]):([0-3])$/)
+  if(!match){await answerCallback(env,cb.id,'Test tugmasi yaroqsiz.');return}
+  const [,id,posStr,choiceStr]=match,position=Number(posStr),choice=Number(choiceStr),chatId=String(cb.message.chat.id),now=Date.now()
+  await ensureGroupSettings(env)
+  const quiz=await env.DB.prepare(`SELECT r.status,r.ends_at,q.message_id FROM group_quiz_rounds r JOIN group_quiz_questions q ON q.round_id=r.id
+    WHERE r.id=? AND r.chat_id=? AND q.position=?`).bind(id,chatId,position).first<{status:string;ends_at:number;message_id:number|null}>()
+  if(quiz?.status==='sending'){await answerCallback(env,cb.id,'Test hozir tayyorlanmoqda. Bir ozdan so‘ng bosing.');return}
+  if(!quiz||quiz.status!=='open'||quiz.ends_at<=now||quiz.message_id!==cb.message.message_id){await answerCallback(env,cb.id,'Bu test yakunlangan yoki mavjud emas.');return}
+  const displayName=[cb.from.first_name,cb.from.last_name].filter(Boolean).join(' ').replace(/[\r\n\t]+/g,' ').slice(0,80)||cb.from.username||'Ishtirokchi'
+  const vote=await env.DB.prepare(`INSERT OR IGNORE INTO group_quiz_votes(round_id,position,user_id,display_name,choice,answered_at)
+    SELECT r.id,q.position,?,?,?,? FROM group_quiz_rounds r JOIN group_quiz_questions q ON q.round_id=r.id
+    WHERE r.id=? AND r.chat_id=? AND r.status='open' AND r.ends_at>? AND q.position=? AND q.message_id=?`)
+    .bind(String(cb.from.id),displayName,choice,now,id,chatId,now,position,cb.message.message_id).run()
+  await answerCallback(env,cb.id,vote.meta.changes?'✅ Javobingiz qabul qilindi. Natija test oxirida.':'Siz javob bergansiz yoki vaqt tugagan.')
+}
+async function closeGroupQuizzes(env:Env){
+  await ensureGroupSettings(env)
+  const now=Date.now()
+  const due=await env.DB.prepare(`SELECT * FROM group_quiz_rounds WHERE (status='open' AND ends_at<=?) OR (status IN ('closing','sending') AND ends_at<=? AND lease_at<?) ORDER BY ends_at LIMIT 15`).bind(now,now,now-GROUP_QUIZ_LEASE_MS).all<GroupQuizRound>()
+  for(const round of due.results??[]){
+    try{
+      const claim=await env.DB.prepare(`UPDATE group_quiz_rounds SET status='closing',lease_at=? WHERE id=? AND ends_at<=? AND (status='open' OR (status IN ('closing','sending') AND lease_at<?))`).bind(now,round.id,now,now-GROUP_QUIZ_LEASE_MS).run()
+      if(!claim.meta.changes)continue
+      const questions=(await env.DB.prepare('SELECT position,answer,message_id FROM group_quiz_questions WHERE round_id=? AND message_id IS NOT NULL ORDER BY position').bind(round.id).all<{position:number;answer:number;message_id:number}>()).results??[]
+      if(!questions.length){await env.DB.prepare("UPDATE group_quiz_rounds SET status='closed' WHERE id=?").bind(round.id).run();continue}
+      const count=await env.DB.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM group_quiz_votes WHERE round_id=?').bind(round.id).first<{n:number}>()
+      const results=(await env.DB.prepare(`SELECT v.user_id,MAX(v.display_name) AS display_name,COUNT(*) AS answered,
+        SUM(CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END) AS correct,MAX(v.answered_at) AS finished_at
+        FROM group_quiz_votes v JOIN group_quiz_questions q ON q.round_id=v.round_id AND q.position=v.position
+        WHERE v.round_id=? AND q.message_id IS NOT NULL GROUP BY v.user_id
+        ORDER BY correct DESC,answered DESC,finished_at ASC,v.user_id ASC LIMIT 10`).bind(round.id).all<{display_name:string;answered:number;correct:number}>()).results??[]
+      const medals=['🥇','🥈','🥉']
+      const lines=results.map((row,i)=>(medals[i]??(i+1)+'.')+' '+row.display_name+' — '+row.correct+'/'+questions.length+' to‘g‘ri')
+      const key=questions.map(q=>q.position+'-'+String.fromCharCode(65+q.answer)).join(', ')
+      const text=['🏆 TEST YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),'✅ To‘g‘ri javoblar: '+key,results.length?'🏅 Guruh reytingi:\n'+lines.join('\n'):'Bu safar hech kim javob bermadi.',results.length?'Natijasi teng bo‘lsa, ko‘proq savolga javob bergan va tezroq yakunlagan ishtirokchi yuqori o‘rinda.':'','Yana bepul testlar uchun guruhimizga qo‘shiling!'].filter(Boolean).join('\n\n')
+      const sent=await telegramRequest(env,'sendMessage',{chat_id:round.chat_id,text,reply_markup:groupInviteKeyboard()})
+      if(!sent)continue // retry after lease; votes already locked
+      await env.DB.prepare("UPDATE group_quiz_rounds SET status='closed' WHERE id=?").bind(round.id).run()
+      for(const q of questions)await telegramRequest(env,'editMessageReplyMarkup',{chat_id:round.chat_id,message_id:q.message_id,reply_markup:{inline_keyboard:[]}})
+    }catch(error){console.error('Group quiz finalization failed',error)}
+  }
 }
 async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   const change=update.my_chat_member
@@ -1337,6 +1421,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     return true
   }
   const cb=update.callback_query
+  if(cb?.data?.startsWith('gans:')){await groupAnswer(env,cb);return true}
   if(cb?.data?.startsWith('gtest:')&&cb.message&&isGroup(cb.message.chat)){
     const chatId=cb.message.chat.id,key=String(chatId)
     const bot=await telegramRequest<{id:number}>(env,'getMe')
@@ -1382,6 +1467,18 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     return true
   }
   const msg=update.message
+  if(msg&&isGroup(msg.chat)&&/^\/guruh_sinov(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
+    const addressed=msg.text?.match(/^\/guruh_sinov@(\w+)/)?.[1]
+    if(addressed&&addressed.toLowerCase()!==BOT_USERNAME.toLowerCase())return true
+    if(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id))return true
+    const bot=await telegramRequest<{id:number}>(env,'getMe')
+    if(!bot||!await groupAdmin(env,msg.chat.id,bot.id))return true
+    await ensureGroupSettings(env)
+    const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(msg.chat.id)).first<{direction:string}>()
+    if(!row)await sendMessage(env,msg.chat.id,'Avval /guruh_test orqali yo‘nalishlarni yoqing.')
+    else if(!await sendGroupBatch(env,String(msg.chat.id),row.direction,getTashkentParts().date,true))await sendMessage(env,msg.chat.id,'Bugungi interaktiv test allaqachon yuborilgan yoki savollar mavjud emas.')
+    return true
+  }
   if(msg&&isGroup(msg.chat)&&/^\/guruh_test(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
     const addressed=msg.text?.match(/^\/guruh_test@(\w+)/)?.[1]
     if(addressed&&addressed.toLowerCase()!==BOT_USERNAME.toLowerCase())return true
@@ -4066,7 +4163,7 @@ export default {
       ExecutionContext
   ) {
     if (_controller.cron === WEBHOOK_REPAIR_CRON) {
-      ctx.waitUntil(repairTelegramWebhook(env));
+      ctx.waitUntil(Promise.allSettled([repairTelegramWebhook(env),closeGroupQuizzes(env)]));
       return;
     }
     ctx.waitUntil(scheduledHandler(env));
