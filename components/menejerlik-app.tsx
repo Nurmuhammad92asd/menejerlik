@@ -26,6 +26,7 @@ import type { PresentationData } from '@/components/slides/slide-types'
 import {
   createModuleSession,
   createTopicSession,
+  createExamSession,
   type AnswerRecord,
   type QuizLevel,
   type QuizResult,
@@ -95,6 +96,7 @@ type Screen =
 type QuizSource =
   | 'topic'
   | 'module'
+  | 'exam'
 
 type NavigationState = {
   educationType:
@@ -597,7 +599,21 @@ export function MenejerlikApp() {
   /* =======================================================
      MODULE MIXED TEST
   ======================================================= */
+  const startExam = () => {
+    const session = createExamSession()
 
+    setNavigation(previous => ({
+      ...previous,
+      moduleId: 'director-exam',
+      topicId: null,
+      quizSource: 'exam',
+    }))
+
+    setQuizSession(session)
+    setQuizResult(null)
+    setScreen('quiz')
+    scrollToTop()
+  }
   const startModuleMixed = (
     moduleId: string,
   ) => {
@@ -982,6 +998,10 @@ export function MenejerlikApp() {
   ======================================================= */
 
   const retryQuiz = () => {
+        if (navigation.quizSource === 'exam') {
+      startExam()
+      return
+    }
     if (!quizSession) {
       return
     }
@@ -1063,6 +1083,11 @@ export function MenejerlikApp() {
         return
 
       case 'quiz':
+                if (navigation.quizSource === 'exam') {
+          setScreen('modules')
+          scrollToTop()
+          return
+        }
         if (navigation.quizSource === 'module') {
           setScreen('topics')
         } else {
@@ -1072,6 +1097,12 @@ export function MenejerlikApp() {
         return
 
       case 'result':
+                if (navigation.quizSource === 'exam') {
+          setScreen('modules')
+          setQuizResult(null)
+          scrollToTop()
+          return
+        }
         if (navigation.quizSource === 'module') {
           setScreen('topics')
         } else {
@@ -1431,7 +1462,22 @@ export function MenejerlikApp() {
         {/* =================================================
             MODULES
         ================================================= */}
-
+{screen === 'modules' &&
+  navigation.educationType === 'school' &&
+  navigation.role === 'director' && (
+    <button
+      type="button"
+      onClick={startExam}
+      className="w-full rounded-2xl bg-indigo-600 p-5 text-left text-white shadow-lg mb-4"
+    >
+      <div className="text-xl font-bold">
+        📝 Imtihon testlari
+      </div>
+      <div className="mt-2 text-sm">
+        30 ta tasodifiy savol • 30 daqiqa
+      </div>
+    </button>
+)}
         {screen === 'modules' && (
           <ModuleScreen
             categories={activeCategories}
