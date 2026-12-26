@@ -1297,6 +1297,7 @@ function groupKeyboard(token:string, selected:GroupDirection[],grade:number|null
     ...GROUP_DIRECTION_IDS.map(id=>[{text:(selected.includes(id)?'✅ ':'⬜ ')+groupDirectionLabel(id,grade),callback_data:'gtest:'+token+':'+id}]),
     [{text:'Barchasini tanlash',callback_data:'gtest:'+token+':all'},{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
     [{text:'💾 Saqlash va yoqish ('+selected.length+')',callback_data:'gtest:'+token+':save'}],
+    [{text:'▶️ Saqlangan testni hozir boshlash',callback_data:'gstart'}],
     [{text:'⏸ Avtomatik testlarni to‘xtatish',callback_data:'gtest:'+token+':stop'}]
   ]}
 }
@@ -1315,7 +1316,7 @@ function groupGradeText(grade:number|null){
 }
 function groupMenuText(selected:GroupDirection[],grade:number|null=null) {
   const count = selected.length
-  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. Boshqa yo‘nalishlarda 3–4 savollik alohida sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nSozlamalarni o‘zgartirish: /guruh_test'
+  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. Boshqa yo‘nalishlarda 3–4 savollik alohida sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nSozlamalarni o‘zgartirish: /guruh_test'
 }
 async function groupMenu(env: Env, chatId: number) {
   await ensureGroupSettings(env)
@@ -1365,8 +1366,9 @@ async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: s
   // The unique round is the daily claim, including the manual command.
   const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO group_quiz_rounds(id,chat_id,quiz_date,status,ends_at)
     SELECT ?,chat_id,?,'sending',? FROM group_test_settings
-    WHERE chat_id=? AND enabled=1 AND direction=? AND (?=1 OR last_sent_date IS NULL OR last_sent_date<?)`)
-    .bind(id,date,now+GROUP_QUIZ_DURATION_MS,chatId,rawDirections,manual?1:0,date).run()
+    WHERE chat_id=? AND enabled=1 AND direction=? AND (?=1 OR last_sent_date IS NULL OR last_sent_date<?)
+    AND NOT EXISTS(SELECT 1 FROM group_quiz_rounds WHERE chat_id=? AND status IN ('sending','open','closing'))`)
+    .bind(id,manual?date+'-manual-'+id:date,now+GROUP_QUIZ_DURATION_MS,chatId,rawDirections,manual?1:0,date,chatId).run()
   if(!inserted.meta.changes)return false
   let delivered=0
   for(const [i,{direction,q}] of picked.entries()){
@@ -1388,7 +1390,7 @@ async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: s
   }
   await env.DB.batch([
     env.DB.prepare("UPDATE group_quiz_rounds SET status='open',ends_at=? WHERE id=? AND status='sending'").bind(Date.now()+GROUP_QUIZ_DURATION_MS,id),
-    env.DB.prepare('UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND (last_sent_date IS NULL OR last_sent_date<?)').bind(date,chatId,date)
+    env.DB.prepare('UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND ?=0 AND (last_sent_date IS NULL OR last_sent_date<?)').bind(date,chatId,manual?1:0,date)
   ])
   await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'⏳ Test boshlandi! '+delivered+' ta savolga 5 daqiqa ichida javob bering. Yakunda to‘g‘ri javoblar va g‘oliblarni e’lon qilaman.'})
   return true
@@ -1452,7 +1454,7 @@ async function ensureGroupMath(env:Env){
   ])
 }
 function nextMinute(now=Date.now()){return (Math.floor(now/60000)+1)*60000}
-async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:string,grade:number){
+async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:string,grade:number,manual=false){
   if(!GROUP_MATH_BANK[grade]||GROUP_MATH_BANK[grade].length!==30)return false
   await ensureGroupMath(env)
   const id=crypto.randomUUID().replace(/-/g,'').slice(0,20),now=Date.now()
@@ -1465,7 +1467,7 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
     env.DB.prepare(`INSERT OR IGNORE INTO group_math_rounds(id,chat_id,quiz_date,grade,status,next_at)
       SELECT ?,chat_id,?,?,'open',? FROM group_test_settings WHERE chat_id=? AND enabled=1 AND direction=?
       AND NOT EXISTS(SELECT 1 FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing'))`)
-      .bind(id,date,grade,nextMinute(now),chatId,rawDirections,chatId),
+      .bind(id,manual?date+'-manual-'+id:date,grade,nextMinute(now),chatId,rawDirections,chatId),
     ...items.map((q,i)=>env.DB.prepare(`INSERT INTO group_math_items(round_id,position,question,options,answer)
       SELECT id,?,?,?,? FROM group_math_rounds WHERE id=?`).bind(i+1,q.question,JSON.stringify(q.options),q.answer,id))
   ]
@@ -1477,7 +1479,7 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
 async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:string,manual=false){
   const selected=parseGroupDirections(rawDirections),grade=parseGroupGrade(rawDirections)
   let sent=false
-  if(selected.includes('matematika')&&grade)sent=await queueMathRound(env,chatId,rawDirections,date,grade)
+  if(selected.includes('matematika')&&grade)sent=await queueMathRound(env,chatId,rawDirections,date,grade,manual)
   // Mathematics has its own timed competition and never mixes with adult directions.
   if(selected.some(d=>d!=='matematika'))sent=(await sendStandardGroupBatch(env,chatId,rawDirections,date,manual))||sent
   if(selected.includes('matematika')&&!grade){
@@ -1548,6 +1550,14 @@ async function tickMathRounds(env:Env){
     }catch(error){console.error('Math contest cron error',error)}
   }
 }
+async function startSavedGroupQuiz(env:Env,chatId:number){
+  await ensureGroupSettings(env)
+  const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(chatId)).first<{direction:string}>()
+  if(!row)return 'Avval /guruh_test orqali yo‘nalishlarni tanlab saqlang.'
+  if(parseGroupDirections(row.direction).includes('matematika')&&!parseGroupGrade(row.direction))return 'Matematika uchun avval sinfni tanlang.'
+  const sent=await sendGroupBatch(env,String(chatId),row.direction,getTashkentParts().date,true)
+  return sent?'✅ Musobaqa boshlandi!':'Musobaqa faol yoki savollar mavjud emas. Yakunlangach qayta boshlang.'
+}
 async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   const change=update.my_chat_member
   if(change&&isGroup(change.chat)){
@@ -1560,6 +1570,14 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     return true
   }
   const cb=update.callback_query
+  if(cb?.data==='gstart'&&cb.message&&isGroup(cb.message.chat)){
+    const chatId=cb.message.chat.id,bot=await telegramRequest<{id:number}>(env,'getMe')
+    if(!bot||!await groupAdmin(env,chatId,bot.id)||!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id,'Faqat guruh administratori boshlashi mumkin.');return true}
+    await answerCallback(env,cb.id,'Musobaqa tekshirilmoqda...')
+    const result=await startSavedGroupQuiz(env,chatId)
+    if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
+    return true
+  }
   if(cb?.data?.startsWith('mga:')){await groupMathAnswer(env,cb);return true}
   if(cb?.data?.startsWith('gans:')){await groupAnswer(env,cb);return true}
   if(cb?.data?.startsWith('gtest:')&&cb.message&&isGroup(cb.message.chat)){
@@ -1589,8 +1607,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       ])
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n')+'\n\nHar kuni 09:00 · bepul.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[]}})
-      await sendGroupBatch(env,key,draft.directions,getTashkentParts().date)
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n')+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
     }else if(selection==='stop'){
       await env.DB.batch([
         env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=? AND EXISTS (SELECT 1 FROM group_test_drafts WHERE chat_id=? AND token=?)').bind(key,key,token),
@@ -1623,10 +1640,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id))return true
     const bot=await telegramRequest<{id:number}>(env,'getMe')
     if(!bot||!await groupAdmin(env,msg.chat.id,bot.id))return true
-    await ensureGroupSettings(env)
-    const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(msg.chat.id)).first<{direction:string}>()
-    if(!row)await sendMessage(env,msg.chat.id,'Avval /guruh_test orqali yo‘nalishlarni yoqing.')
-    else if(!await sendGroupBatch(env,String(msg.chat.id),row.direction,getTashkentParts().date,true))await sendMessage(env,msg.chat.id,'Bugungi test allaqachon boshlangan/yuborilgan yoki sinf tanlanmagan.')
+    const result=await startSavedGroupQuiz(env,msg.chat.id)
+    if(!result.startsWith('✅'))await sendMessage(env,msg.chat.id,result)
     return true
   }
   if(msg&&isGroup(msg.chat)&&/^\/guruh_test(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
