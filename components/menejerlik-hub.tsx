@@ -49,52 +49,42 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent}:{onAI
  useEffect(()=>{const s=read<Sector|null>('sector',null);if(s&&s in sectors)setSector(s);setDaily(read('daily',{}));setReady(true);void checkAccess()},[])
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[])
  useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start.startsWith('challenge=')){setTab('live');void startLive(start.slice(10))}},[ready])
-function begin(s:Session){
-  if(s.kind !== 'live'){
-    s = {
-      ...s,
-      questions: s.questions.map(q => {
-        const shuffled = sample(
-          q.options.map((value,index)=>({value,index})),
-          q.options.length
-        );
-        return {
-          ...q,
-          options: shuffled.map(x=>x.value),
-          answer: shuffled.findIndex(x=>x.index===q.answer)
-        };
-      })
-    };
+ function begin(s:Session){
+  if(s.kind!=='live'){
+   const questions=s.questions.filter(q=>q.question?.trim()&&q.options.length===4&&Number.isInteger(q.answer)&&(q.answer??-1)>=0&&(q.answer??-1)<q.options.length).map(q=>{
+    const shuffled=sample(q.options.map((value,index)=>({value,index})),q.options.length)
+    return {...q,options:shuffled.map(x=>x.value),answer:shuffled.findIndex(x=>x.index===q.answer)}
+   })
+   s={...s,questions}
   }
- function topicPool(
-  t:MaterialTopic,
-  mode:string
-){
-  const qs = getTopicQuestions(t.quizId);
-  if(mode==='theory') return qs.filter(q=>q.level==='easy');
-  if(mode==='analysis') return qs.filter(q=>q.level==='medium'||q.level==='hard');
-  if(mode==='case') return qs.filter(q=>q.level==='case');
-  return qs;
-}
-
-function startTopic(
-  t:MaterialTopic,
-  mode:string='mixed'
-){
-  const labels:Record<string,string> = {
-    theory:'Nazariy test',
-    analysis:'Tahliliy test',
-    case:'Vaziyatli test',
-    mixed:'Aralash test'
-  };
-
-  begin({
-    title:t.title+' — '+labels[mode],
-    questions:sample(topicPool(t,mode),30),
-    minutes:40,
-    kind:'practice'
-  });
-}
+  if(!s.questions.length){setError('Bu mavzuda hozircha savol mavjud emas. Dars materialini o‘qing.');return}
+  finishing.current=false;started.current=Date.now();setNow(started.current);setDeadline(s.end??started.current+s.minutes*60000);setSession(s);setAnswers({});setIdx(0);setResult(null);setError('')
+ }
+ function startExam(e:typeof exams[number]){begin({title:e.title,questions:sample(pool,e.n),minutes:e.min,kind:'practice'})}
+ type TopicMode='theory'|'analysis'|'case'|'mixed'
+ const topicModes:{id:TopicMode;label:string}[]=[
+  {id:'theory',label:'Nazariy'},
+  {id:'analysis',label:'Tahliliy'},
+  {id:'case',label:'Vaziyatli'},
+  {id:'mixed',label:'Aralash'}
+ ]
+ function topicPool(t:MaterialTopic,mode:TopicMode){
+  const qs=getTopicQuestions(t.quizId)
+  if(mode==='theory')return qs.filter(q=>q.level==='easy')
+  if(mode==='analysis')return qs.filter(q=>q.level==='medium'||q.level==='hard')
+  if(mode==='case')return qs.filter(q=>q.level==='case')
+  return qs
+ }
+ function startTopic(t:MaterialTopic,mode:TopicMode='mixed'){
+  const all=topicPool(t,mode)
+  let questions=sample(all,30)
+  if(mode==='mixed'){
+   const picked=['theory','analysis','case'].flatMap(m=>sample(topicPool(t,m as TopicMode),10))
+   const ids=new Set(picked.map(q=>q.id))
+   questions=sample([...picked,...sample(all.filter(q=>!ids.has(q.id)),Math.max(0,30-picked.length))],30)
+  }
+  begin({title:t.title+' — '+(topicModes.find(m=>m.id===mode)?.label??'Aralash'),questions,minutes:40,kind:'practice'})
+ }
  function startDaily(){if(daily[today])return;const n=Number(today.replace(/-/g,''))%Math.max(pool.length,1);begin({title:'Kunlik bilim mashqi',questions:pool.slice(n,n+1),minutes:10,kind:'daily'})}
  async function startLive(provided?:string){
   setBusy(true);setError('')
@@ -127,7 +117,7 @@ function startTopic(
  <button className={panel+' w-full text-left'} onClick={()=>navigate('materials')}><b>Modullar va dars materiallari</b><span className="block text-sm text-slate-500 mt-1">{sector==='school'?'10 modul · 36 mavzu':groups.length+' mashq bo‘limi'} · Bepul</span></button>
  <button className={secondary+' w-full'} onClick={onLegacy}>Boshqa ta’lim xizmatlari</button></>}
  {tab==='materials'&&<>{sector!=='school'?<Section title="Boshlang‘ich kasbiy mashqlar">{groups.flatMap(g=>g.topics).map(t=><button className={panel+' w-full text-left'} key={t.id} onClick={()=>begin({title:t.title,questions:getTopicQuestions(t.id),minutes:15,kind:'practice'})}><b>{t.title}</b><p className="text-sm mt-1">{getTopicQuestions(t.id).length} savol · original mashq</p></button>)}<p className="text-sm">Ushbu yo‘nalish uchun rasmiy dars fayllari hali kelmagan.</p></Section>:<>
- {preview?<><button className={secondary} onClick={()=>setPreview(null)}>← Fayllar</button><h2 className="font-bold break-words">{preview.title}</h2>{preview.mime==='application/pdf'&&preview.url&&<iframe title={preview.title} className="w-full h-[65vh] rounded-xl border bg-white" src={preview.url.replace(/\/view(?:\?.*)?$/,'/preview')}/>}<a href={preview.url??module?.url} target="_blank" rel="noreferrer" className={action+' block text-center'}>Google Drive’da ochish</a></>:topic&&module?<><button className={secondary} onClick={()=>setTopic(null)}>← Mavzular</button><h2 className="text-xl font-bold">{module.number}.{topic.number}. {topic.title}</h2><button disabled={!getTopicQuestions(topic.quizId).length} className={action+' w-full'} onClick={()=>startTopic(topic)}>Mavzu testi · {getTopicQuestions(topic.quizId).length} savol</button><Section title="Ma’ruza va taqdimotlar"><MaterialList files={topic.files} folder={module.url} onPreview={setPreview}/></Section><Section title="Audio dars">{topic.audio.length?topic.audio.map(a=><div key={a.url}><b>{a.title}</b><audio controls src={a.url} preload="none" className="w-full"/></div>):<p className="text-sm text-slate-500">Audio dars fayli hali yuklanmagan.</p>}</Section></>:module?<><button className={secondary} onClick={()=>setModule(null)}>← Modullar</button><h2 className="text-xl font-bold">{module.title}</h2>{module.topics.map(t=><button className={panel+' w-full text-left'} key={t.id} onClick={()=>setTopic(t)}><b>{module.number}.{t.number}. {t.title}</b><p className="text-sm text-slate-500 mt-1">{t.files.length} material · {getTopicQuestions(t.quizId).length} test savoli</p></button>)}{module.files.length>0&&<MaterialList files={module.files} folder={module.url} onPreview={setPreview}/>}<a href={module.url} target="_blank" rel="noreferrer" className={secondary+' block text-center'}>Manba papkasi</a></>:<><input aria-label="Modul yoki mavzu qidirish" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Modul yoki mavzuni qidiring" className="w-full rounded-xl border p-3 bg-transparent"/><Section title="Menejerlik o‘quv modullari">{MATERIAL_MODULES.filter(m=>!query||(m.title+' '+m.topics.map(t=>t.title).join(' ')).toLowerCase().includes(query.toLowerCase())).map(m=><button disabled={!getTopicQuestions(topic.quizId).length} className={action+' w-full'} onClick={()=>startTopic(topic)}>Mavzu testi · {getTopicQuestions(topic.quizId).length} savol</button>)}</Section></>}
+ {preview?<><button className={secondary} onClick={()=>setPreview(null)}>← Fayllar</button><h2 className="font-bold break-words">{preview.title}</h2>{preview.mime==='application/pdf'&&preview.url&&<iframe title={preview.title} className="w-full h-[65vh] rounded-xl border bg-white" src={preview.url.replace(/\/view(?:\?.*)?$/,'/preview')}/>}<a href={preview.url??module?.url} target="_blank" rel="noreferrer" className={action+' block text-center'}>Google Drive’da ochish</a></>:topic&&module?<><button className={secondary} onClick={()=>setTopic(null)}>← Mavzular</button><h2 className="text-xl font-bold">{module.number}.{topic.number}. {topic.title}</h2><div className="grid grid-cols-2 gap-3">{topicModes.map(({id,label})=>{const n=topicPool(topic,id).length;return <button key={id} disabled={!n} className={action+' text-left'} onClick={()=>startTopic(topic,id)}><b>{label}</b><span className="block text-sm">{n?Math.min(n,30)+' savol':'Savollar hali yo‘q'}</span></button>})}</div><Section title="Ma’ruza va taqdimotlar"><MaterialList files={topic.files} folder={module.url} onPreview={setPreview}/></Section><Section title="Audio dars">{topic.audio.length?topic.audio.map(a=><div key={a.url}><b>{a.title}</b><audio controls src={a.url} preload="none" className="w-full"/></div>):<p className="text-sm text-slate-500">Audio dars fayli hali yuklanmagan.</p>}</Section></>:module?<><button className={secondary} onClick={()=>setModule(null)}>← Modullar</button><h2 className="text-xl font-bold">{module.title}</h2>{module.topics.map(t=><button className={panel+' w-full text-left'} key={t.id} onClick={()=>setTopic(t)}><b>{module.number}.{t.number}. {t.title}</b><p className="text-sm text-slate-500 mt-1">{t.files.length} material · {getTopicQuestions(t.quizId).length} test savoli</p></button>)}{module.files.length>0&&<MaterialList files={module.files} folder={module.url} onPreview={setPreview}/>}<a href={module.url} target="_blank" rel="noreferrer" className={secondary+' block text-center'}>Manba papkasi</a></>:<><input aria-label="Modul yoki mavzu qidirish" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Modul yoki mavzuni qidiring" className="w-full rounded-xl border p-3 bg-transparent"/><Section title="Menejerlik o‘quv modullari">{MATERIAL_MODULES.filter(m=>!query||(m.title+' '+m.topics.map(t=>t.title).join(' ')).toLowerCase().includes(query.toLowerCase())).map(m=><button className={panel+' w-full text-left'} onClick={()=>setModule(m)} key={m.number}><b>{m.title}</b><p className="text-sm text-slate-500 mt-1">{m.topics.length?m.topics.length+' mavzu · ':''}{m.files.length+m.topics.reduce((s,t)=>s+t.files.length,0)} material</p></button>)}</Section></>}
  </>}</>}
  {tab==='mentor'&&<><Section title="Shaxsiy murabbiy"><div className={panel}><p>Natijangiz: {history.stats.average}%. {history.stats.count===0?'Avval diagnostik sinov ishlang.':history.stats.average<70?'Xato javoblarni tahlil qilib, mavzu darslarini qayta o‘qing.':'Murakkab savollar va vaqtli sinovlar bilan mashq qiling.'}</p><button className={action+' mt-4 w-full'} onClick={()=>startExam(exams[0])}>Diagnostik sinov</button></div><button className={panel+' w-full text-left'} onClick={onAI}><b>AI murabbiy</b><p className="text-sm mt-1">Savolingizni yozing, tushuntirish oling.</p></button><button className={panel+' w-full text-left'} onClick={()=>begin({title:'Interaktiv keys mashqi',questions:sample(pool.filter(q=>q.level==='case'),10),minutes:30,kind:'practice'})}><b>Interaktiv keyslar</b><p className="text-sm mt-1">Boshqaruv vaziyatlari va javob tahlili.</p></button><button className={secondary+' w-full'} onClick={onSlides}>Taqdimot tayyorlash</button><button className={secondary+' w-full'} onClick={onStudent}>O‘quvchilar akademiyasi</button></Section></>}
  {tab==='live'&&<Section title="Jonli bilim sinovi"><div className={panel+' space-y-3'}><b>Soatlik challenge</b><p className="text-sm">Toshkent vaqti bilan 05:00–22:00 oralig‘ida soatlik testlar, 23:00 da kunlik natijalar.</p><button className={action+' w-full'} disabled={busy} onClick={()=>startLive()}>{busy?'Tekshirilmoqda…':'Faol testga qo‘shilish'}</button></div><button className={secondary+' w-full'} onClick={onRanking}>Umumiy reyting</button></Section>}
