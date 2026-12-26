@@ -1259,6 +1259,7 @@ async function processTelegramUpdate(
       "Telegram update error:",
       error
     );
+    throw error;
   }
 }
 
@@ -3335,6 +3336,74 @@ async function closeExpiredChallenges(
    HEALTH
 ========================================================= */
 
+/* Telegram webhook self-repair: only from scheduled events, no public setup endpoint. */
+const WEBHOOK_REPAIR_CRON = "*/2 * * * *";
+const WEBHOOK_TARGET = WORKER_URL + WEBHOOK_PATH;
+
+async function webhookDigest(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function expectedWebhookSecret(env: Env): Promise<string | null> {
+  if (!env.TELEGRAM_BOT_TOKEN) return null;
+  const configured = env.TELEGRAM_WEBHOOK_SECRET;
+  if (configured) return /^[A-Za-z0-9_-]{1,256}$/.test(configured) ? configured : null;
+  return webhookDigest("menejerlik-webhook-v1:" + env.TELEGRAM_BOT_TOKEN);
+}
+
+type WebhookState = { status: string; fingerprint: string | null; checked_at: number; pending_updates: number };
+async function ensureWebhookState(env: Env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS telegram_webhook_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    status TEXT NOT NULL,
+    fingerprint TEXT,
+    checked_at INTEGER NOT NULL,
+    pending_updates INTEGER NOT NULL DEFAULT 0
+  )`).run();
+}
+async function saveWebhookState(env: Env, status: string, fingerprint: string | null, pending = 0) {
+  await env.DB.prepare(`INSERT INTO telegram_webhook_state (id,status,fingerprint,checked_at,pending_updates)
+    VALUES (1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,
+      fingerprint=excluded.fingerprint, checked_at=excluded.checked_at, pending_updates=excluded.pending_updates`)
+    .bind(status, fingerprint, Date.now(), pending).run();
+}
+async function readWebhookHealth(env: Env) {
+  try {
+    const state = await env.DB.prepare("SELECT status,checked_at,pending_updates FROM telegram_webhook_state WHERE id=1").first<Omit<WebhookState,"fingerprint">>();
+    return state ? {status:state.status,checkedAt:new Date(state.checked_at).toISOString(),pendingUpdates:state.pending_updates} : {status:"waiting_for_schedule"};
+  } catch { return {status:"waiting_for_schedule"}; }
+}
+
+async function repairTelegramWebhook(env: Env) {
+  await ensureWebhookState(env);
+  if (!env.TELEGRAM_BOT_TOKEN) { await saveWebhookState(env,"token_missing",null); return; }
+  const secret = await expectedWebhookSecret(env);
+  if (!secret) { await saveWebhookState(env,"invalid_webhook_secret",null); return; }
+  const bot = await telegramRequest<{username?:string}>(env,"getMe");
+  if (!bot) { await saveWebhookState(env,"token_or_telegram_api_error",null); return; }
+  if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
+    await saveWebhookState(env,"wrong_bot_token",null); return;
+  }
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v1:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
+  const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
+  if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
+  const needsUpdates = !info.allowed_updates?.includes("message") || !info.allowed_updates?.includes("callback_query");
+  const recentUnauthorized = Boolean(info.last_error_date && info.last_error_date * 1000 > Date.now()-600000 && /401|403|unauthorized|forbidden/i.test(info.last_error_message??""));
+  if (info.url !== WEBHOOK_TARGET || previous?.fingerprint !== fingerprint || needsUpdates || recentUnauthorized) {
+    const installed = await telegramRequest<boolean>(env,"setWebhook",{
+      url:WEBHOOK_TARGET,
+      secret_token:secret,
+      allowed_updates:["message","callback_query"],
+      drop_pending_updates:false
+    });
+    if (installed !== true) { await saveWebhookState(env,"webhook_setup_error",null,info.pending_update_count); return; }
+  }
+  const verified = await telegramRequest<{url:string;pending_update_count:number}>(env,"getWebhookInfo");
+  await saveWebhookState(env,verified?.url===WEBHOOK_TARGET?"ready":"webhook_verification_error",verified?.url===WEBHOOK_TARGET?fingerprint:null,verified?.pending_update_count??0);
+}
+
 async function healthResponse(
   env: Env
 ) {
@@ -3374,6 +3443,7 @@ async function healthResponse(
       Boolean(
         env.DB
       ),
+    telegramWebhook: await readWebhookHealth(env),
 
     group:
       GROUP_USERNAME,
@@ -3434,7 +3504,8 @@ async function telegramWebhook(
   request: Request,
   env: Env
 ): Promise<Response> {
-  if (env.TELEGRAM_WEBHOOK_SECRET && request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) {
+  const secret = await expectedWebhookSecret(env);
+  if (!secret || request.headers.get("x-telegram-bot-api-secret-token") !== secret) {
     return json({ ok: false }, 401);
   }
   try {
@@ -3457,14 +3528,7 @@ async function telegramWebhook(
       error
     );
 
-    /*
-     * Telegram 200 olsa qayta-qayta
-     * update yubormaydi.
-     */
-    return json({
-      ok:
-        true,
-    });
+    return json({ ok: false }, 500);
   }
 }
 
@@ -3766,10 +3830,10 @@ export default {
     ctx:
       ExecutionContext
   ) {
-    ctx.waitUntil(
-      scheduledHandler(
-        env
-      )
-    );
+    if (_controller.cron === WEBHOOK_REPAIR_CRON) {
+      ctx.waitUntil(repairTelegramWebhook(env));
+      return;
+    }
+    ctx.waitUntil(scheduledHandler(env));
   },
 };
