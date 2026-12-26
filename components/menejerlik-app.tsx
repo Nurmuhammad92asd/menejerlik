@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-
+import { STRUCTURED_PRACTICE } from './structured-practice'
 import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
 import { HomeScreen } from '@/components/home-screen'
@@ -2648,4 +2648,56 @@ function EmptyState({
       <p className="mt-2 max-w-sm text-[11px] leading-5 text-muted-foreground">{text}</p>
     </div>
   )
+}
+
+export function createExamSession(): QuizSession {
+  const pool = [
+    ...CATEGORIES
+      .filter(c => c.id !== 'matematika')
+      .flatMap(c => c.topics)
+      .flatMap(t => Object.values(t.levels).flat()),
+    ...STRUCTURED_PRACTICE,
+  ]
+
+  const unique = new Map<string, Question>()
+
+  for (const q of pool) {
+    const key = q.question.trim().toLowerCase()
+      .replace(/\s+/g, ' ')
+
+    if (!unique.has(key)) unique.set(key, q)
+  }
+
+  const keyOf = (q: Question) =>
+    q.question.trim().toLowerCase().replace(/\s+/g, ' ')
+
+  const seen = loadSeen('director-exam')
+  const all = [...unique.values()]
+
+  const fresh = shuffle(
+    all.filter(q => !seen.has(keyOf(q)))
+  )
+
+  const old = shuffle(
+    all.filter(q => seen.has(keyOf(q)))
+  )
+
+  const questions = [...fresh, ...old]
+    .slice(0, 30)
+    .map(q => shuffleOptions(q))
+
+  saveSeen(
+    'director-exam',
+    new Set(questions.map(keyOf))
+  )
+
+  return {
+    categoryId: 'director-exam',
+    topicId: '',
+    level: 'mixed',
+    title: 'Imtihon testlari',
+    questions,
+    startedAt: Date.now(),
+    timeLimitSec: 1800,
+  }
 }
