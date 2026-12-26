@@ -3375,8 +3375,17 @@ async function readWebhookHealth(env: Env) {
   } catch { return {status:"waiting_for_schedule"}; }
 }
 
-async function repairTelegramWebhook(env: Env) {
+async function repairTelegramWebhook(env: Env, onDemand = false) {
   await ensureWebhookState(env);
+  // One shared D1 lease across cron and startup requests; never accept a caller-supplied URL or secret.
+  const current = await env.DB.prepare("SELECT status FROM telegram_webhook_state WHERE id=1").first<{status:string}>();
+  if (onDemand && current?.status === "ready") return;
+  const now = Date.now();
+  const lease = await env.DB.prepare(`INSERT INTO telegram_webhook_state (id,status,fingerprint,checked_at,pending_updates)
+    VALUES (1,'checking',NULL,?,0)
+    ON CONFLICT(id) DO UPDATE SET checked_at=excluded.checked_at
+    WHERE telegram_webhook_state.checked_at < ?`).bind(now,now-90000).run();
+  if (lease.meta.changes !== 1) return;
   if (!env.TELEGRAM_BOT_TOKEN) { await saveWebhookState(env,"token_missing",null); return; }
   const secret = await expectedWebhookSecret(env);
   if (!secret) { await saveWebhookState(env,"invalid_webhook_secret",null); return; }
@@ -3409,6 +3418,10 @@ async function healthResponse(
 ) {
   const tashkent =
     getTashkentParts();
+
+  // Self-heal before reporting health, even while the new cron trigger propagates.
+  let repairFailed = false;
+  try { await repairTelegramWebhook(env, true); } catch { repairFailed = true; }
 
   return json({
     ok:
@@ -3443,7 +3456,7 @@ async function healthResponse(
       Boolean(
         env.DB
       ),
-    telegramWebhook: await readWebhookHealth(env),
+    telegramWebhook: repairFailed ? {status:"repair_internal_error"} : await readWebhookHealth(env),
 
     group:
       GROUP_USERNAME,
