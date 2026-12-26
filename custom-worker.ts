@@ -1295,14 +1295,23 @@ async function groupAdmin(env: Env, chatId: number, userId: number) {
 function groupKeyboard(token:string, selected:GroupDirection[],grade:number|null=null) {
   return {inline_keyboard:[
     ...GROUP_DIRECTION_IDS.map(id=>[{text:(selected.includes(id)?'✅ ':'⬜ ')+groupDirectionLabel(id,grade),callback_data:'gtest:'+token+':'+id}]),
-    ...(selected.includes('matematika')?Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{
-      const n=row*3+i+1
-      return {text:(grade===n?'✅ ':'')+n+'-sinf',callback_data:'gtest:'+token+':grade-'+n}
-    })):[]),
     [{text:'Barchasini tanlash',callback_data:'gtest:'+token+':all'},{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
     [{text:'💾 Saqlash va yoqish ('+selected.length+')',callback_data:'gtest:'+token+':save'}],
     [{text:'⏸ Avtomatik testlarni to‘xtatish',callback_data:'gtest:'+token+':stop'}]
   ]}
+}
+function groupGradeKeyboard(token:string,grade:number|null){
+  return {inline_keyboard:[
+    ...Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{
+      const n=row*3+i+1
+      return {text:(grade===n?'✅ ':'')+n+'-sinf',callback_data:'gtest:'+token+':grade-'+n}
+    })),
+    [{text:'⬅ Orqaga',callback_data:'gtest:'+token+':grade-back'}],
+    [{text:'Matematikani tanlovdan chiqarish',callback_data:'gtest:'+token+':grade-remove'}]
+  ]}
+}
+function groupGradeText(grade:number|null){
+  return '📐 <b>Matematika — sinfni tanlang</b>\n\nMusobaqa tanlangan sinf uchun o‘tkaziladi: 30 ta matematika va mantiqiy savol, taxminan 30 daqiqa.\n\n'+(grade?'Tanlangan: '+grade+'-sinf. Boshqa sinfni ham tanlashingiz mumkin.':'1–11-sinflardan birini tanlang.')
 }
 function groupMenuText(selected:GroupDirection[],grade:number|null=null) {
   const count = selected.length
@@ -1568,7 +1577,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions)
     if(selection==='save'){
       if(!selected.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Kamida bitta yo‘nalishni tanlang.',show_alert:true});return true}
-      if(selected.includes('matematika')&&!grade){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Matematika uchun 1–11-sinfdan birini tanlang.',show_alert:true});return true}
+      if(selected.includes('matematika')&&!grade){await answerCallback(env,cb.id,'Matematika uchun sinfni tanlang.');await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupGradeText(grade),parse_mode:'HTML',reply_markup:groupGradeKeyboard(token,grade)});return true}
       const missing=selected.filter(id=>id==='matematika'?GROUP_MATH_BANK[grade??0]?.length!==30:!validGroupPool(id).length)
       if(missing.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Hozircha test yo‘q: '+missing.map(id=>GROUP_DIRECTIONS[id]).join(', '),show_alert:true});return true}
       // The draft must still be the same one that was validated. Save atomically.
@@ -1589,15 +1598,21 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       ])
       await answerCallback(env,cb.id,'To‘xtatildi')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'⏸ Avtomatik testlar to‘xtatildi. /guruh_test orqali qayta yoqing.',reply_markup:{inline_keyboard:[]}})
-    }else if(selection==='all'||selection==='clear'||/^grade-(?:[1-9]|10|11)$/.test(selection)||isGroupDirection(selection)){
+    }else if(selection==='all'||selection==='clear'||selection==='grade-back'||selection==='grade-remove'||/^grade-(?:[1-9]|10|11)$/.test(selection)||isGroupDirection(selection)){
       const gradeMatch=selection.match(/^grade-([1-9]|10|11)$/)
       if(gradeMatch&&!selected.includes('matematika')){await answerCallback(env,cb.id,'Avval Matematika yo‘nalishini tanlang.');return true}
-      const next:GroupDirection[]=gradeMatch?selected:selection==='all'?[...GROUP_DIRECTION_IDS]:selection==='clear'?[]:selected.includes(selection as GroupDirection)?selected.filter(id=>id!==selection):GROUP_DIRECTION_IDS.filter(id=>id===selection||selected.includes(id))
+      const next:GroupDirection[]=gradeMatch?selected:
+        selection==='matematika'?GROUP_DIRECTION_IDS.filter(id=>id==='matematika'||selected.includes(id)):
+        selection==='grade-remove'||(selection==='grade-back'&&!grade)?selected.filter(id=>id!=='matematika'):
+        selection==='grade-back'?selected:
+        selection==='all'?[...GROUP_DIRECTION_IDS]:selection==='clear'?[]:
+        selected.includes(selection as GroupDirection)?selected.filter(id=>id!==selection):GROUP_DIRECTION_IDS.filter(id=>id===selection||selected.includes(id))
       const nextGrade=gradeMatch?Number(gradeMatch[1]):next.includes('matematika')?grade:null
       const changed=await env.DB.prepare('UPDATE group_test_drafts SET directions=?,updated_at=? WHERE chat_id=? AND token=? AND directions=?').bind(groupSelectionJson(next,nextGrade),Date.now(),key,token,draft.directions).run()
       if(!changed.meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi. Qayta bosing.');return true}
-      await answerCallback(env,cb.id,'Tanlangan: '+next.length+' ta')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupMenuText(next,nextGrade),parse_mode:'HTML',reply_markup:groupKeyboard(token,next,nextGrade)})
+      const showGrades=selection==='matematika'||(selection==='all'&&!nextGrade)
+      await answerCallback(env,cb.id,showGrades?'Sinfni tanlang.':gradeMatch?nextGrade+'-sinf tanlandi.':'Tanlangan: '+next.length+' ta')
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:showGrades?groupGradeText(nextGrade):groupMenuText(next,nextGrade),parse_mode:'HTML',reply_markup:showGrades?groupGradeKeyboard(token,nextGrade):groupKeyboard(token,next,nextGrade)})
     }
     return true
   }
