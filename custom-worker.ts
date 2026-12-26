@@ -566,7 +566,7 @@ function phoneKeyboard() {
       [
         {
           text:
-            "📱 TELEFON RAQAMIMNI TASDIQLASH",
+            "📱 TELEFON RAQAMIMNI YUBORISH",
 
           request_contact:
             true,
@@ -579,6 +579,7 @@ function phoneKeyboard() {
 
     one_time_keyboard:
       true,
+    is_persistent: true,
   };
 }
 
@@ -614,7 +615,7 @@ function getMiniAppStartLink(
 
 
 function accessKeyboard() {
-  return { inline_keyboard: [[{ text: "🚀 BEPUL PLATFORMANI OCHISH", web_app: { url: MINI_APP_URL } }]] };
+  return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }]] };
 }
 
 /* =========================================================
@@ -876,12 +877,12 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
   const status = await getAccessStatus(env, telegramUser.id);
   if (!status.phoneVerified) {
     await sendMessage(env, chatId,
-      "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nKirish uchun faqat Telegram akkauntingizga tegishli telefon raqamingizni tasdiqlang. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi.",
+      "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi.",
       phoneKeyboard());
     return;
   }
   await sendMessage(env, chatId,
-    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nBarcha xizmatlardan bepul foydalanishingiz mumkin.",
+    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.",
     accessKeyboard());
 }
 
