@@ -15,10 +15,6 @@ import {
         ↓
    Telefon tasdiqlash
         ↓
-   @talim_ilmfan a'zolik
-        ↓
-   5 ta verified referral
-        ↓
    Mini App
         ↓
    Daily Challenge
@@ -69,6 +65,7 @@ interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   TELEGRAM_BOT_TOKEN: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
 
   /*
    * Agar guruh private bo‘lsa:
@@ -217,8 +214,7 @@ const GROUP_URL =
 const WEBHOOK_PATH =
   "/telegram/webhook";
 
-const REQUIRED_REFERRALS =
-  5;
+const REQUIRED_REFERRALS = 0;
 
 
 /* =========================================================
@@ -617,99 +613,9 @@ function getMiniAppStartLink(
 }
 
 
-function accessKeyboard(
-  options: {
-    member: boolean;
-    referrals: number;
-    access: boolean;
-    userId: number;
-  }
-) {
-  const rows:
-    unknown[][] = [];
-
-  if (
-    !options.member
-  ) {
-    rows.push([
-      {
-        text:
-          "👥 GURUHGA QO‘SHILISH",
-
-        url:
-          GROUP_URL,
-      },
-    ]);
-
-    rows.push([
-      {
-        text:
-          "🔄 A'ZOLIKNI TEKSHIRISH",
-
-        callback_data:
-          "check_membership",
-      },
-    ]);
-  }
-
-  if (
-    options.referrals <
-    REQUIRED_REFERRALS
-  ) {
-    const referralLink =
-      `https://t.me/${BOT_USERNAME}?start=ref_${options.userId}`;
-
-    const shareUrl =
-      "https://t.me/share/url?url=" +
-      encodeURIComponent(
-        referralLink
-      ) +
-      "&text=" +
-      encodeURIComponent(
-        "Menejerlik by Nurmuhammad test platformasiga qo‘shiling!"
-      );
-
-    rows.push([
-      {
-        text:
-          "🔗 TAKLIF HAVOLAM",
-
-        url:
-          shareUrl,
-      },
-    ]);
-
-    rows.push([
-      {
-        text:
-          "🔄 HOLATNI YANGILASH",
-
-        callback_data:
-          "refresh_status",
-      },
-    ]);
-  }
-
-  if (
-    options.access
-  ) {
-    rows.push([
-      {
-        text:
-          "🚀 TESTLARNI BOSHLASH",
-
-        url:
-          getMiniAppStartLink(),
-      },
-    ]);
-  }
-
-  return {
-    inline_keyboard:
-      rows,
-  };
+function accessKeyboard() {
+  return { inline_keyboard: [[{ text: "🚀 BEPUL PLATFORMANI OCHISH", web_app: { url: MINI_APP_URL } }]] };
 }
-
 
 /* =========================================================
    DATABASE — ACCESS TABLES
@@ -888,28 +794,6 @@ async function getBotUser(
    REFERRALS
 ========================================================= */
 
-async function getReferralCount(
-  env: Env,
-  telegramId: number
-): Promise<number> {
-  const row =
-    await env.DB
-      .prepare(`
-        SELECT COUNT(*) AS count
-        FROM bot_referrals
-        WHERE referrer_id = ?
-      `)
-      .bind(
-        telegramId
-      )
-      .first<{
-        count: number;
-      }>();
-
-  return Number(
-    row?.count ?? 0
-  );
-}
 
 
 /* =========================================================
@@ -937,221 +821,23 @@ function normalizePhone(
    PENDING REFERRAL
 ========================================================= */
 
-async function savePendingReferral(
-  env: Env,
-  telegramId: number,
-  referrerId: number
-) {
-  if (
-    telegramId ===
-    referrerId
-  ) {
-    return;
-  }
-
-  const referrer =
-    await getBotUser(
-      env,
-      referrerId
-    );
-
-  if (!referrer) {
-    return;
-  }
-
-  await env.DB
-    .prepare(`
-      INSERT OR IGNORE INTO bot_pending_referrals
-      (
-        telegram_id,
-        referrer_id,
-        created_at
-      )
-      VALUES (?, ?, ?)
-    `)
-    .bind(
-      telegramId,
-      referrerId,
-      Date.now()
-    )
-    .run();
-}
 
 
 /* =========================================================
    USER REGISTRATION
 ========================================================= */
 
-async function registerUser(
-  env: Env,
-  telegramUser: TelegramUser,
-  phone: string
-) {
-  const now =
-    Date.now();
-
-  const existing =
-    await getBotUser(
-      env,
-      telegramUser.id
-    );
-
-  const normalizedPhone =
-    normalizePhone(
-      phone
-    );
-
-  if (existing) {
-    await env.DB
-      .prepare(`
-        UPDATE bot_users
-        SET
-          first_name = ?,
-          last_name = ?,
-          username = ?,
-          phone = ?,
-          updated_at = ?
-        WHERE telegram_id = ?
-      `)
-      .bind(
-        telegramUser.first_name ??
-          null,
-
-        telegramUser.last_name ??
-          null,
-
-        telegramUser.username ??
-          null,
-
-        normalizedPhone,
-
-        now,
-
-        telegramUser.id
-      )
-      .run();
-
-    return {
-      created:
-        false,
-
-      user:
-        await getBotUser(
-          env,
-          telegramUser.id
-        ),
-    };
-  }
-
-  const pending =
-    await env.DB
-      .prepare(`
-        SELECT referrer_id
-        FROM bot_pending_referrals
-        WHERE telegram_id = ?
-        LIMIT 1
-      `)
-      .bind(
-        telegramUser.id
-      )
-      .first<{
-        referrer_id: number;
-      }>();
-
-  const referredBy =
-    pending?.referrer_id ??
-    null;
-
-  await env.DB
-    .prepare(`
-      INSERT INTO bot_users
-      (
-        telegram_id,
-        first_name,
-        last_name,
-        username,
-        phone,
-        referred_by,
-        registered_at,
-        updated_at
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .bind(
-      telegramUser.id,
-
-      telegramUser.first_name ??
-        null,
-
-      telegramUser.last_name ??
-        null,
-
-      telegramUser.username ??
-        null,
-
-      normalizedPhone,
-
-      referredBy,
-
-      now,
-
-      now
-    )
-    .run();
-
-  if (
-    referredBy &&
-    referredBy !==
-      telegramUser.id
-  ) {
-    const referrer =
-      await getBotUser(
-        env,
-        referredBy
-      );
-
-    if (referrer) {
-      await env.DB
-        .prepare(`
-          INSERT OR IGNORE INTO bot_referrals
-          (
-            referred_id,
-            referrer_id,
-            created_at
-          )
-          VALUES (?, ?, ?)
-        `)
-        .bind(
-          telegramUser.id,
-          referredBy,
-          now
-        )
-        .run();
-    }
-  }
-
-  await env.DB
-    .prepare(`
-      DELETE FROM bot_pending_referrals
-      WHERE telegram_id = ?
-    `)
-    .bind(
-      telegramUser.id
-    )
-    .run();
-
-  return {
-    created:
-      true,
-
-    user:
-      await getBotUser(
-        env,
-        telegramUser.id
-      ),
-  };
+async function registerUser(env: Env, telegramUser: TelegramUser, phone: string) {
+  const now = Date.now();
+  await env.DB.prepare(`
+    INSERT INTO bot_users (telegram_id, first_name, last_name, username, phone, registered_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(telegram_id) DO UPDATE SET
+      first_name = excluded.first_name, last_name = excluded.last_name,
+      username = excluded.username, phone = excluded.phone, updated_at = excluded.updated_at
+  `).bind(telegramUser.id, telegramUser.first_name ?? null, telegramUser.last_name ?? null,
+    telegramUser.username ?? null, normalizePhone(phone), now, now).run();
 }
-
 
 /* =========================================================
    GROUP MEMBERSHIP
@@ -1167,398 +853,49 @@ function getGroupChatId(
 }
 
 
-async function checkGroupMembership(
-  env: Env,
-  telegramId: number
-) {
-  const result =
-    await telegramRequest<
-      TelegramMemberResult["result"]
-    >(
-      env,
-      "getChatMember",
-      {
-        chat_id:
-          getGroupChatId(env),
-
-        user_id:
-          telegramId,
-      }
-    );
-
-  if (!result) {
-    return {
-      member:
-        false,
-
-      status:
-        "unknown",
-    };
-  }
-
-  const status =
-    result.status;
-
-  const member =
-    status === "creator" ||
-    status === "administrator" ||
-    status === "member" ||
-    (
-      status ===
-        "restricted" &&
-      result.is_member === true
-    );
-
-  return {
-    member,
-    status,
-  };
-}
 
 
 /* =========================================================
    ACCESS STATUS
 ========================================================= */
 
-async function getAccessStatus(
-  env: Env,
-  telegramId: number
-) {
-  const user =
-    await getBotUser(
-      env,
-      telegramId
-    );
-
-  if (!user) {
-    return {
-      registered:
-        false,
-
-      phoneVerified:
-        false,
-
-      member:
-        false,
-
-      referrals:
-        0,
-
-      requiredReferrals:
-        REQUIRED_REFERRALS,
-
-      remaining:
-        REQUIRED_REFERRALS,
-
-      access:
-        false,
-    };
-  }
-
-  const membership =
-    await checkGroupMembership(
-      env,
-      telegramId
-    );
-
-  const referrals =
-    await getReferralCount(
-      env,
-      telegramId
-    );
-
-  const access =
-    Boolean(
-      user.phone
-    ) &&
-    membership.member &&
-    referrals >=
-      REQUIRED_REFERRALS;
-
+async function getAccessStatus(env: Env, telegramId: number) {
+  const user = await getBotUser(env, telegramId);
+  const phoneVerified = Boolean(user?.phone && /^\+?\d{7,15}$/.test(user.phone));
   return {
-    registered:
-      true,
-
-    phoneVerified:
-      Boolean(
-        user.phone
-      ),
-
-    member:
-      membership.member,
-
-    membershipStatus:
-      membership.status,
-
-    referrals,
-
-    requiredReferrals:
-      REQUIRED_REFERRALS,
-
-    remaining:
-      Math.max(
-        0,
-        REQUIRED_REFERRALS -
-          referrals
-      ),
-
-    access,
-
-    user,
+    registered: Boolean(user), phoneVerified, access: phoneVerified,
+    requiredReferrals: 0, remaining: 0,
   };
 }
-
 
 /* =========================================================
    ACCESS PANEL
 ========================================================= */
 
-async function sendAccessPanel(
-  env: Env,
-  telegramUser: TelegramUser,
-  chatId: number,
-  intro?: string
-) {
-  const status =
-    await getAccessStatus(
-      env,
-      telegramUser.id
-    );
-
-  if (
-    !status.registered
-  ) {
-    await sendMessage(
-      env,
-      chatId,
-`
-<b>🎓 ${BOT_NAME}</b>
-
-Assalomu alaykum, <b>${telegramUser.first_name ?? "Hurmatli foydalanuvchi"}</b>!
-
-Bu platforma menejerlik bo‘yicha bilimlaringizni sinash, rivojlantirish va natijangizni kuzatish uchun yaratilgan.
-
-<b>🔐 Platformaga kirish uchun:</b>
-
-1️⃣ Telefon raqamingizni tasdiqlang
-2️⃣ @talim_ilmfan guruhiga qo‘shiling
-3️⃣ 5 nafar yangi foydalanuvchini taklif qiling
-
-Shundan so‘ng testlar ochiladi.
-
-👇 <b>Avval telefon raqamingizni tasdiqlang:</b>
-      `.trim(),
-
-      phoneKeyboard()
-    );
-
+async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: number, intro?: string) {
+  const status = await getAccessStatus(env, telegramUser.id);
+  if (!status.phoneVerified) {
+    await sendMessage(env, chatId,
+      "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nKirish uchun faqat Telegram akkauntingizga tegishli telefon raqamingizni tasdiqlang. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi.",
+      phoneKeyboard());
     return;
   }
-
-  const referralLink =
-    `https://t.me/${BOT_USERNAME}?start=ref_${telegramUser.id}`;
-
-  let text =
-    "";
-
-  if (intro) {
-    text +=
-      `${intro}\n\n`;
-  }
-
-  text +=
-`<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>
-
-👤 <b>${telegramUser.first_name ?? "Foydalanuvchi"}</b>
-
-📱 Telefon: ${
-  status.phoneVerified
-    ? "✅ Tasdiqlangan"
-    : "❌ Tasdiqlanmagan"
+  await sendMessage(env, chatId,
+    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nBarcha xizmatlardan bepul foydalanishingiz mumkin.",
+    accessKeyboard());
 }
-
-👥 Guruh:
-${
-  status.member
-    ? "✅ @talim_ilmfan a'zosi"
-    : "❌ Guruhga a'zo emassiz"
-}
-
-👫 Takliflar:
-<b>${status.referrals}/${REQUIRED_REFERRALS}</b>
-`;
-
-  if (
-    status.remaining >
-    0
-  ) {
-    text += `
-⏳ Yana <b>${status.remaining} ta</b> foydalanuvchi kerak.
-
-🔗 <b>Sizning shaxsiy havolangiz:</b>
-<code>${referralLink}</code>
-
-Taklif qilgan foydalanuvchi botda telefon raqamini tasdiqlagandan keyingina referral hisoblanadi.
-`;
-  }
-
-  if (
-    status.access
-  ) {
-    text += `
-━━━━━━━━━━━━━━━━━━
-🎉 <b>MUVAFFAQIYAT!</b>
-
-Siz barcha talablarni bajardingiz.
-
-🚀 Endi testlarni boshlashingiz mumkin.
-━━━━━━━━━━━━━━━━━━
-`;
-  } else {
-    text += `
-━━━━━━━━━━━━━━━━━━
-🔒 Testlar hozircha yopiq.
-
-Telefon + guruh a'zoligi + ${REQUIRED_REFERRALS} ta referral talab qilinadi.
-━━━━━━━━━━━━━━━━━━
-`;
-  }
-
-  await sendMessage(
-    env,
-    chatId,
-    text.trim(),
-
-    accessKeyboard({
-      member:
-        status.member,
-
-      referrals:
-        status.referrals,
-
-      access:
-        status.access,
-
-      userId:
-        telegramUser.id,
-    })
-  );
-}
-
 
 /* =========================================================
    START PAYLOAD
 ========================================================= */
 
-function getStartPayload(
-  text?: string
-): string | null {
-  if (!text) {
-    return null;
-  }
 
-  const parts =
-    text
-      .trim()
-      .split(/\s+/);
 
-  if (
-    parts.length < 2
-  ) {
-    return null;
-  }
-
-  return parts[1];
+async function handleStart(env: Env, message: TelegramMessage) {
+  if (!message.from || message.chat.type !== "private") return;
+  await ensureAccessTables(env);
+  await sendAccessPanel(env, message.from, message.chat.id);
 }
-
-
-function parseReferralPayload(
-  payload: string | null
-): number | null {
-  if (!payload) {
-    return null;
-  }
-
-  if (
-    !payload.startsWith(
-      "ref_"
-    )
-  ) {
-    return null;
-  }
-
-  const value =
-    Number(
-      payload.slice(4)
-    );
-
-  if (
-    !Number.isSafeInteger(
-      value
-    ) ||
-    value <= 0
-  ) {
-    return null;
-  }
-
-  return value;
-}
-
-
-/* =========================================================
-   START
-========================================================= */
-
-async function handleStart(
-  env: Env,
-  message: TelegramMessage
-) {
-  const user =
-    message.from;
-
-  if (!user) {
-    return;
-  }
-
-  await ensureAccessTables(
-    env
-  );
-
-  const payload =
-    getStartPayload(
-      message.text
-    );
-
-  const referrerId =
-    parseReferralPayload(
-      payload
-    );
-
-  const existing =
-    await getBotUser(
-      env,
-      user.id
-    );
-
-  if (
-    !existing &&
-    referrerId &&
-    referrerId !== user.id
-  ) {
-    await savePendingReferral(
-      env,
-      user.id,
-      referrerId
-    );
-  }
-
-  await sendAccessPanel(
-    env,
-    user,
-    message.chat.id
-  );
-}
-
 
 /* =========================================================
    CONTACT
@@ -1575,8 +912,7 @@ async function handleContact(
     message.contact;
 
   if (
-    !user ||
-    !contact
+    !user || !contact || message.chat.type !== "private"
   ) {
     return;
   }
@@ -1586,9 +922,7 @@ async function handleContact(
    * o‘z contact'i qabul qilinadi.
    */
   if (
-    contact.user_id &&
-    contact.user_id !==
-      user.id
+    contact.user_id !== user.id || !/^\+?\d{7,15}$/.test(normalizePhone(contact.phone_number))
   ) {
     await sendMessage(
       env,
@@ -1662,107 +996,9 @@ async function handleStatus(
    REFERRAL
 ========================================================= */
 
-async function handleReferral(
-  env: Env,
-  message: TelegramMessage
-) {
-  const user =
-    message.from;
-
-  if (!user) {
-    return;
-  }
-
-  await ensureAccessTables(
-    env
-  );
-
-  const existing =
-    await getBotUser(
-      env,
-      user.id
-    );
-
-  if (!existing) {
-    await sendAccessPanel(
-      env,
-      user,
-      message.chat.id
-    );
-
-    return;
-  }
-
-  const count =
-    await getReferralCount(
-      env,
-      user.id
-    );
-
-  const link =
-    `https://t.me/${BOT_USERNAME}?start=ref_${user.id}`;
-
-  const shareUrl =
-    "https://t.me/share/url?url=" +
-    encodeURIComponent(link) +
-    "&text=" +
-    encodeURIComponent(
-      "Menejerlik by Nurmuhammad platformasiga qo‘shiling!"
-    );
-
-  await sendMessage(
-    env,
-    message.chat.id,
-`
-<b>🔗 TAKLIF TIZIMI</b>
-
-Sizning natijangiz:
-
-👫 Taklif qilinganlar:
-<b>${count}/${REQUIRED_REFERRALS}</b>
-
-${
-  count >=
-  REQUIRED_REFERRALS
-    ? "🎉 Siz referral talabini bajargansiz!"
-    : `⏳ Yana <b>${REQUIRED_REFERRALS - count} ta</b> foydalanuvchi kerak.`
+async function handleReferral(env: Env, message: TelegramMessage) {
+  await handleStart(env, message);
 }
-
-<b>Shaxsiy havolangiz:</b>
-
-<code>${link}</code>
-
-Havolani do‘stlaringizga yuboring.
-
-⚠️ Referral faqat yangi foydalanuvchi botga kirib, telefon raqamini tasdiqlagandan keyin hisoblanadi.
-`.trim(),
-
-    {
-      inline_keyboard: [
-        [
-          {
-            text:
-              "📤 ULASHISH",
-
-            url:
-              shareUrl,
-          },
-        ],
-
-        [
-          {
-            text:
-              "🔄 HOLATNI TEKSHIRISH",
-
-            callback_data:
-              "refresh_status",
-          },
-        ],
-      ],
-    }
-  );
-}
-
 
 /* =========================================================
    TEXT HANDLER
@@ -1779,6 +1015,10 @@ async function handleText(
   if (!text) {
     return;
   }
+
+  if (message.chat.type !== "private") return;
+
+  await ensureAccessTables(env);
 
   const command =
     text
@@ -1820,15 +1060,10 @@ async function handleText(
 
 /start — boshlash
 /status — holatni ko‘rish
-/ref — referral havolasi
+/test — platformani ochish
 /help — yordam
 
-<b>Platformaga kirish:</b>
-
-1️⃣ Telefon raqamini tasdiqlash
-2️⃣ @talim_ilmfan guruhiga qo‘shilish
-3️⃣ 5 ta yangi foydalanuvchini taklif qilish
-4️⃣ Testlarni boshlash
+Kirish bepul. Faqat telefon raqamingizni tasdiqlang.
 `.trim()
       );
       return;
@@ -1889,8 +1124,7 @@ Testlarni boshlash uchun quyidagi tugmani bosing.
                 text:
                   "🚀 TESTLARNI OCHISH",
 
-                url:
-                  getMiniAppStartLink(),
+                web_app: { url: MINI_APP_URL },
               },
             ],
           ],
@@ -1938,7 +1172,7 @@ async function handleCallback(
     data ===
       "check_membership" ||
     data ===
-      "refresh_status"
+      "refresh_status" || data === "check_access"
   ) {
     await answerCallback(
       env,
@@ -1951,7 +1185,7 @@ async function handleCallback(
     );
 
     if (
-      !query.message
+      !query.message || query.message.chat.type !== "private"
     ) {
       return;
     }
@@ -4147,8 +3381,10 @@ async function healthResponse(
       GROUP_URL,
 
     access: {
-      requiredReferrals:
-        REQUIRED_REFERRALS,
+      requiredReferrals: 0,
+      phoneRequired: true,
+      groupRequired: false,
+      free: true,
     },
 
     cron:
@@ -4197,6 +3433,9 @@ async function telegramWebhook(
   request: Request,
   env: Env
 ): Promise<Response> {
+  if (env.TELEGRAM_WEBHOOK_SECRET && request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) {
+    return json({ ok: false }, 401);
+  }
   try {
     const update =
       await request.json() as
@@ -4404,8 +3643,7 @@ export default {
     if (
       request.method ===
         "POST" &&
-      url.pathname ===
-        WEBHOOK_PATH
+      [WEBHOOK_PATH, "/api/telegram/webhook"].includes(url.pathname)
     ) {
       return telegramWebhook(
         request,
