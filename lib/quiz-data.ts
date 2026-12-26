@@ -1246,6 +1246,65 @@ export const PRESCHOOL_CATEGORIES: Category[] = [{id:'preschool-practice',title:
 export const TECHNICAL_CATEGORIES: Category[] = [{id:'technical-practice',title:'Professional ta’lim boshqaruvi',description:'Boshlang‘ich original mashqlar',topics:EXTRA_TOPICS.technical.map(originalTopic)}];
 const ALL_CATEGORIES = [...CATEGORIES, ...PRESCHOOL_CATEGORIES, ...TECHNICAL_CATEGORIES];
 
+const directLevelSources: Record<string, unknown> = {
+  m4t1: M4T1,
+  m4t2: M4T2,
+  m4t4: m4t4,
+  "m3-spiritual": M3T2_LEVELS,
+  m3t2: EMPTY_LEVELS,
+};
+
+const usedQuestionIds = new Set<string>();
+
+for (const category of ALL_CATEGORIES) {
+  for (const topic of category.topics) {
+    const source = directLevelSources[topic.id] ?? topic.levels;
+    const levels: TopicLevels = {
+      easy: [],
+      medium: [],
+      hard: [],
+      case: [],
+    };
+
+    if (!isRecord(source)) continue;
+
+    for (const level of LEVEL_KEYS) {
+      const items = source[level];
+      if (!Array.isArray(items)) continue;
+
+      items.forEach((raw, index) => {
+        const question = normalizeQuestion(
+          raw, index, topic.id, undefined, level
+        );
+
+        if (
+          !question ||
+          question.options.length !== 4 ||
+          question.options.some(option => !option) ||
+          new Set(
+            question.options.map(option =>
+              option.trim().toLowerCase()
+            )
+          ).size !== 4 ||
+          !Number.isInteger(question.answer) ||
+          question.answer < 0 ||
+          question.answer >= 4
+        ) return;
+
+        if (usedQuestionIds.has(question.id)) {
+          question.id =
+            `${topic.id}-${level}-${index + 1}-${question.id}`;
+        }
+
+        usedQuestionIds.add(question.id);
+        levels[level].push(question);
+      });
+    }
+
+    topic.levels = levels;
+  }
+}
+
 
 /* =========================================================
  * MODULE / TOPIC IDS
