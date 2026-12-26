@@ -1814,11 +1814,6 @@ export function getRandomMixedQuestions(
   );
 }
 
-  ).slice(
-    0,
-  
-
-
 /* =========================================================
  * BALANCED MIXED
  *
