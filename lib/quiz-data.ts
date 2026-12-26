@@ -1794,22 +1794,27 @@ export function getRandomTopicQuestions(
  * MIXED
  * ========================================================= */
 
+
 export const MIXED_ID = "mixed";
 
-export const MIXED_COUNT = 100;
-
+export const MIXED_COUNT = 30;
 
 export const MIXED_QUESTIONS: Question[] =
-  shuffleQuestions(
-    CATEGORIES
-      .flatMap(
-        (category) =>
-          category.topics,
-      )
-      .flatMap(
-        (topic) =>
-          getTopicQuestions(topic),
-      ),
+  CATEGORIES.flatMap(category =>
+    category.topics.flatMap(topic =>
+      getTopicQuestions(topic)
+    )
+  );
+
+export function getRandomMixedQuestions(
+  count = 30,
+): Question[] {
+  return getRandomQuestions(
+    MIXED_QUESTIONS,
+    count
+  );
+}
+
   ).slice(
     0,
     MIXED_COUNT,
