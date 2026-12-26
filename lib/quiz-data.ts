@@ -1748,6 +1748,8 @@ export function getRandomQuestions(
 
   return shuffleQuestions(
     questions,
+  ).slice(0, count);
+}
 
 
 
