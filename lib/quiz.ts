@@ -1,3 +1,4 @@
+import { takeExamQuestions } from './imtihon-testlari'
 import {
   CATEGORIES,
   getLevelQuestions,
@@ -7,7 +8,6 @@ import {
   MIXED_ID,
   type Question,
 } from './quiz-data'
-import { STRUCTURED_PRACTICE } from './structured-practice'
 /*
  * =========================================================
  * TYPES
@@ -1661,50 +1661,12 @@ export const QUIZ_LEVELS: Array<{
   },
 ]
 export function createExamSession(): QuizSession {
-  const pool = [
-    ...CATEGORIES
-      .filter(c => c.id !== 'matematika')
-      .flatMap(c => c.topics)
-      .flatMap(t => Object.values(t.levels).flat()),
-    ...STRUCTURED_PRACTICE,
-  ]
-
-  const unique = new Map<string, Question>()
-
-  const keyOf = (q: Question) =>
-    q.question.trim().toLowerCase().replace(/\s+/g, ' ')
-
-  for (const q of pool) {
-    const key = keyOf(q)
-    if (!unique.has(key)) unique.set(key, q)
-  }
-
-  const seen = loadSeen('director-exam')
-  const all = [...unique.values()]
-
-  const fresh = shuffle(
-    all.filter(q => !seen.has(keyOf(q)))
-  )
-
-  const old = shuffle(
-    all.filter(q => seen.has(keyOf(q)))
-  )
-
-  const questions = [...fresh, ...old]
-    .slice(0, 30)
-    .map(q => shuffleOptions(q))
-
-  saveSeen(
-    'director-exam',
-    new Set(questions.map(keyOf))
-  )
-
   return {
     categoryId: 'director-exam',
     topicId: '',
     level: 'mixed',
     title: 'Imtihon testlari',
-    questions,
+    questions: takeExamQuestions().map(q => shuffleOptions(q)),
     startedAt: Date.now(),
     timeLimitSec: 1800,
   }

@@ -70,6 +70,41 @@ export async function GET(request: Request) {
       )
     }
 
+    const period = url.searchParams.get('period')
+    const direction = url.searchParams.get('direction') ?? 'all'
+    if (period) {
+      if (!['day','week','month','year','all'].includes(period) || !['all','school','director-exam','preschool','technical','matematika'].includes(direction)) {
+        return Response.json({success:false,error:'Noto‘g‘ri filtr'},{status:400})
+      }
+      const offset=5*3600000
+      const local=new Date(Date.now()+offset)
+      local.setUTCHours(0,0,0,0)
+      if(period==='week')local.setUTCDate(local.getUTCDate()-(local.getUTCDay()+6)%7)
+      else if(period==='month')local.setUTCDate(1)
+      else if(period==='year')local.setUTCMonth(0,1)
+      const since=period==='all'?0:local.getTime()-offset
+      const categories:Record<string,string[]>={all:[],school:['school','director-exam',...Array.from({length:10},(_,i)=>'m'+(i+1))],'director-exam':['director-exam'],preschool:['preschool','preschool-practice'],technical:['technical','technical-practice'],matematika:['matematika']}
+      const ids=categories[direction]
+      const filter=ids.length?' AND a.category_id IN ('+ids.map(()=>'?').join(',')+')':''
+      const query=`WITH totals AS (
+        SELECT a.telegram_id, SUM(CASE WHEN a.score>=90 THEN 100 WHEN a.score>=80 THEN 80 WHEN a.score>=70 THEN 60 WHEN a.score>=60 THEN 40 WHEN a.score>=50 THEN 25 ELSE 10 END) AS xp,
+        COUNT(*) AS tests_count,SUM(a.correct) AS total_correct,SUM(a.total) AS total_questions,MAX(a.score) AS best_score,MAX(a.created_at) AS updated_at
+        FROM attempts a WHERE a.created_at>=? ${filter} GROUP BY a.telegram_id
+      ), ranked AS (
+        SELECT totals.*,u.first_name,u.last_name,u.username,
+        CASE WHEN totals.xp>=5000 THEN 6 WHEN totals.xp>=3000 THEN 5 WHEN totals.xp>=1800 THEN 4 WHEN totals.xp>=1000 THEN 3 WHEN totals.xp>=500 THEN 2 ELSE 1 END AS level,
+        ROW_NUMBER() OVER (ORDER BY totals.xp DESC,totals.best_score DESC,totals.tests_count DESC,totals.updated_at ASC,totals.telegram_id ASC) AS rank,
+        COUNT(*) OVER () AS population,
+        LAG(totals.xp) OVER (ORDER BY totals.xp DESC,totals.best_score DESC,totals.tests_count DESC,totals.updated_at ASC,totals.telegram_id ASC) AS previous_xp
+        FROM totals JOIN users u ON u.telegram_id=totals.telegram_id
+      ) SELECT * FROM ranked WHERE rank<=30 OR telegram_id=? ORDER BY rank`
+      type Ranked=RankingUser & {rank:number;population:number;previous_xp:number|null}
+      const rows=(await db.prepare(query).bind(since,...ids,telegramId??'').all<Ranked>()).results??[]
+      const totalUsers=Number(rows[0]?.population??0)
+      const my=rows.find(r=>String(r.telegram_id)===telegramId)
+      return Response.json({success:true,ranking:rows.filter(r=>r.rank<=30).map(r=>formatUser(r,r.rank)),totalUsers,me:my?{...formatUser(my,my.rank),totalUsers}:null,xpToNextRank:my?Math.max(0,Number(my.previous_xp??my.xp)-Number(my.xp)):0,updatedAt:Date.now()},{headers:{'Cache-Control':'no-store'}})
+    }
+
     // Reytingning yagona tartiblash mezoni.
     const ORDER_BY = `
       xp DESC,

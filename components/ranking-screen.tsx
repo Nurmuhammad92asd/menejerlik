@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useState,
+  useRef,
 } from 'react'
 
 import {
@@ -85,8 +86,12 @@ export function RankingScreen({
   const [error, setError] =
     useState<string | null>(null)
 
+  const [period,setPeriod]=useState('day')
+  const [direction,setDirection]=useState('all')
+  const requestSeq=useRef(0)
   const loadRanking = useCallback(
     async (silent = false) => {
+      const seq=++requestSeq.current
       try {
         if (silent) {
           setRefreshing(true)
@@ -102,11 +107,9 @@ export function RankingScreen({
         const telegramId =
           telegramUser?.id
 
-        const url = telegramId
-          ? `/api/ranking?telegramId=${encodeURIComponent(
-              String(telegramId),
-            )}`
-          : '/api/ranking'
+        const params=new URLSearchParams({period,direction})
+        if(telegramId)params.set('telegramId',String(telegramId))
+        const url='/api/ranking?'+params.toString()
 
         const response =
           await fetch(url, {
@@ -127,24 +130,23 @@ export function RankingScreen({
           )
         }
 
-        setData(result)
+        if(seq===requestSeq.current)setData(result)
       } catch (err) {
         console.error(
           'Ranking load error:',
           err,
         )
 
-        setError(
+        if(seq===requestSeq.current)setError(
           err instanceof Error
             ? err.message
             : 'Reytingni yuklashda xatolik yuz berdi',
         )
       } finally {
-        setLoading(false)
-        setRefreshing(false)
+        if(seq===requestSeq.current){setLoading(false);setRefreshing(false)}
       }
     },
-    [],
+    [period,direction],
   )
 
   useEffect(() => {
@@ -213,6 +215,18 @@ export function RankingScreen({
       {/* =====================================================
           ERROR
       ====================================================== */}
+
+      <div className="space-y-3 rounded-2xl border bg-card p-3">
+        <label className="block text-sm font-semibold">Yo‘nalish
+          <select className="mt-1 block w-full rounded-xl border bg-background p-2.5" value={direction} onChange={e=>{setData(null);setDirection(e.target.value)}}>
+            <option value="all">Barcha yo‘nalishlar</option><option value="school">Maktab boshqaruvi</option><option value="director-exam">Direktor imtihoni</option><option value="preschool">Maktabgacha ta’lim</option><option value="technical">Texnikum</option><option value="matematika">Matematika</option>
+          </select>
+        </label>
+        <div className="grid grid-cols-4 gap-1" aria-label="Reyting davri">
+          {([['day','Kunlik'],['week','Haftalik'],['month','Oylik'],['year','Yillik']] as const).map(([id,label])=><button key={id} aria-pressed={period===id} onClick={()=>{if(id!==period){setData(null);setPeriod(id)}}} className={'rounded-lg py-2 text-xs font-semibold '+(period===id?'bg-emerald-700 text-white':'bg-muted text-muted-foreground')}>{label}</button>)}
+        </div>
+        <button aria-pressed={period==='all'} onClick={()=>{if(period!=='all'){setData(null);setPeriod('all')}}} className={'w-full rounded-lg py-1.5 text-xs '+(period==='all'?'bg-emerald-700 text-white':'text-muted-foreground')}>Barcha vaqt</button>
+      </div>
 
       {error && (
         <section className="rounded-3xl border border-red-200 bg-red-50 p-5">
