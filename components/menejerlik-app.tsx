@@ -8,6 +8,7 @@ import {
 } from 'react'
 
 import { AIAssistant } from '@/components/ai-assistant'
+import { MenejerlikHub } from '@/components/menejerlik-hub'
 import { HomeScreen } from '@/components/home-screen'
 import { QuizScreen } from '@/components/quiz-screen'
 import ResultScreen from '@/components/result-screen'
@@ -74,6 +75,7 @@ type RoleId =
 
 type Screen =
   | 'home'
+  | 'legacy-home'
   | 'student-academy'
   | 'pisa'
   | 'logic'
@@ -1024,6 +1026,7 @@ export function MenejerlikApp() {
         goHome()
         return
 
+      case 'legacy-home':
       case 'ranking':
       case 'ai':
       case 'education':
@@ -1295,10 +1298,11 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (
+        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={()=>setScreen('legacy-home')} onSlides={openSlides} onStudent={openStudentAcademy} />)}
+        {screen === 'legacy-home' && (
           <HomeScreen
             user={getTelegramUser()}
-            history={history.attempts}
+            history={history.history}
             stats={{
               count: history.stats.count,
               average: history.stats.average,
@@ -1356,7 +1360,6 @@ export function MenejerlikApp() {
 
         {screen === 'slides' && !presentation && (
           <SlideCreator
-            onGenerate={(data) => setPresentation(data)}
             onBack={goBack}
           />
         )}

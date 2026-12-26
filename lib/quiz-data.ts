@@ -1,3 +1,4 @@
+import { originalLevels, originalTopic, EXTRA_TOPICS } from './original-practice'
 /* =========================================================
  * MENEJERLIK BY NURMUHAMMAD
  * QUIZ DATA CORE
@@ -1034,253 +1035,154 @@ export const MODULE_4: Category = {
  * ========================================================= */
 
 export const MODULE_5: Category = {
-
-  id: "m5",
-
-  title:
-    "5-MODUL. Ta’lim tashkilotida hamkorlik va kommunikatsiya",
-
-  description:
-    "Ta’lim tashkilotida ichki va tashqi hamkorlik, kommunikatsiya va manfaatdor tomonlar bilan ishlash.",
-
-  topics: [
-
+  "id": "m5",
+  "title": "V. Ish yuritish va hisobdorlik moduli",
+  "description": "V. Ish yuritish va hisobdorlik moduli",
+  "topics": [
     {
-      id: "m5t1",
-      title:
-        "Hamkorlik va kommunikatsiya",
-      description:
-        "Ta’lim tashkilotida samarali hamkorlik va kommunikatsiyani tashkil etish.",
-      levels: EMPTY_LEVELS,
+      "id": "m5t1",
+      "title": "Boshqaruvda normativ-huquqiy hujjatlar bilan ishlash",
+      "description": "Boshqaruvda normativ-huquqiy hujjatlar bilan ishlash",
+      "levels": originalLevels("m5t1")
     },
-
     {
-      id: "m5t2",
-      title:
-        "Ota-onalar va jamoatchilik bilan hamkorlik",
-      description:
-        "Ota-onalar, mahalla va jamoatchilik bilan samarali hamkorlik.",
-      levels: EMPTY_LEVELS,
-    },
-
-  ],
+      "id": "m5t2",
+      "title": "Maktabda ish yuritish hujjatlari bilan ishlash va hisobdorlik",
+      "description": "Maktabda ish yuritish hujjatlari bilan ishlash va hisobdorlik",
+      "levels": originalLevels("m5t2")
+    }
+  ]
 };
-
 
 export const MODULE_6: Category = {
-
-  id: "m6",
-
-  title:
-    "6-MODUL. Innovatsion boshqaruv",
-
-  description:
-    "Ta’lim tashkilotida innovatsiyalar, raqamli texnologiyalar va rivojlanish loyihalarini boshqarish.",
-
-  topics: [
-
+  "id": "m6",
+  "title": "VI. Jamoatchilik va ota-onalar bilan oʻzaro hamkorlik moduli",
+  "description": "VI. Jamoatchilik va ota-onalar bilan oʻzaro hamkorlik moduli",
+  "topics": [
     {
-      id: "m6t1",
-      title:
-        "Innovatsion boshqaruv",
-      description:
-        "Innovatsion g‘oyalarni boshqarish va amaliyotga joriy etish.",
-      levels: EMPTY_LEVELS,
+      "id": "m6t1",
+      "title": "Maktabning ota-onalar va jamoatchilik bilan hamkorligi",
+      "description": "Maktabning ota-onalar va jamoatchilik bilan hamkorligi",
+      "levels": originalLevels("m6t1")
     },
-
     {
-      id: "m6t2",
-      title:
-        "Raqamli transformatsiya",
-      description:
-        "Ta’lim tashkilotini raqamlashtirish va ma’lumotlardan samarali foydalanish.",
-      levels: EMPTY_LEVELS,
+      "id": "m6t2",
+      "title": "Maktabning davlat va jamoat tashkilotlari bilan hamkorligi",
+      "description": "Maktabning davlat va jamoat tashkilotlari bilan hamkorligi",
+      "levels": originalLevels("m6t2")
     },
-
     {
-      id: "m6t3",
-      title:
-        "Rivojlanish loyihalarini boshqarish",
-      description:
-        "Ta’lim tashkilotini rivojlantirish loyihalarini rejalashtirish va amalga oshirish.",
-      levels: EMPTY_LEVELS,
-    },
-
-  ],
+      "id": "m6t3",
+      "title": "Boshqaruvda mediasavodxonlik",
+      "description": "Boshqaruvda mediasavodxonlik",
+      "levels": originalLevels("m6t3")
+    }
+  ]
 };
-
 
 export const MODULE_7: Category = {
-
-  id: "m7",
-
-  title:
-    "7-MODUL. Ma’lumotlarga asoslangan boshqaruv",
-
-  description:
-    "Ma’lumotlarni yig‘ish, tahlil qilish va boshqaruv qarorlarida foydalanish.",
-
-  topics: [
-
+  "id": "m7",
+  "title": "VII. Boshqaruvda raqamli texnologiyalar va sun’iy intellekt (AI) moduli",
+  "description": "VII. Boshqaruvda raqamli texnologiyalar va sun’iy intellekt (AI) moduli",
+  "topics": [
     {
-      id: "m7t1",
-      title:
-        "Ma’lumotlarga asoslangan boshqaruv",
-      description:
-        "Ma’lumotlar asosida muammolarni aniqlash va qaror qabul qilish.",
-      levels: EMPTY_LEVELS,
+      "id": "m7t1",
+      "title": "Boshqaruvda raqamli kompetentlik",
+      "description": "Boshqaruvda raqamli kompetentlik",
+      "levels": originalLevels("m7t1")
     },
-
     {
-      id: "m7t2",
-      title:
-        "Monitoring va tahlil",
-      description:
-        "Ta’lim jarayonlari monitoringi va natijalarni tahlil qilish.",
-      levels: EMPTY_LEVELS,
-    },
-
-  ],
+      "id": "m7t2",
+      "title": "Sun’iy intellekt tizimlaridan foydalanish",
+      "description": "Sun’iy intellekt tizimlaridan foydalanish",
+      "levels": originalLevels("m7t2")
+    }
+  ]
 };
-
 
 export const MODULE_8: Category = {
-
-  id: "m8",
-
-  title:
-    "8-MODUL. Maktab rivojlanishini strategik boshqarish",
-
-  description:
-    "Maktab rivojlanish strategiyasi, maqsadlar va natijadorlikni boshqarish.",
-
-  topics: [
-
+  "id": "m8",
+  "title": "VIII. Taʼlimda liderlik va oʻzgarishlarni boshqarish moduli",
+  "description": "VIII. Taʼlimda liderlik va oʻzgarishlarni boshqarish moduli",
+  "topics": [
     {
-      id: "m8t1",
-      title:
-        "Maktab rivojlanish strategiyasi",
-      description:
-        "Maktabni rivojlantirish strategiyasini ishlab chiqish.",
-      levels: EMPTY_LEVELS,
+      "id": "m8t1",
+      "title": "O‘zgarishlar sharoitida qiyinchiliklarni boshqarish",
+      "description": "O‘zgarishlar sharoitida qiyinchiliklarni boshqarish",
+      "levels": originalLevels("m8t1")
     },
-
     {
-      id: "m8t2",
-      title:
-        "Maqsad va natijadorlik",
-      description:
-        "Strategik maqsadlar va natijadorlik ko‘rsatkichlarini belgilash.",
-      levels: EMPTY_LEVELS,
+      "id": "m8t2",
+      "title": "Jamoada sog‘lom muhitni tashkil etish va ahil jamoani shakllantirish",
+      "description": "Jamoada sog‘lom muhitni tashkil etish va ahil jamoani shakllantirish",
+      "levels": originalLevels("m8t2")
     },
-
     {
-      id: "m8t3",
-      title:
-        "Strategik monitoring",
-      description:
-        "Rivojlanish strategiyasi ijrosini monitoring qilish.",
-      levels: EMPTY_LEVELS,
-    },
-
-  ],
+      "id": "m8t3",
+      "title": "Ta’lim muassasasida risk va xavf-xatarlarni boshqarish",
+      "description": "Ta’lim muassasasida risk va xavf-xatarlarni boshqarish",
+      "levels": originalLevels("m8t3")
+    }
+  ]
 };
-
 
 export const MODULE_9: Category = {
-
-  id: "m9",
-
-  title:
-    "9-MODUL. Ta’lim tashkilotida sifat va samaradorlik",
-
-  description:
-    "Ta’lim jarayonlari samaradorligini oshirish va sifatni uzluksiz takomillashtirish.",
-
-  topics: [
-
+  "id": "m9",
+  "title": "IX. Inklyuziv taʼlimni tashkil etish moduli",
+  "description": "IX. Inklyuziv taʼlimni tashkil etish moduli",
+  "topics": [
     {
-      id: "m9t1",
-      title:
-        "Sifatni boshqarish",
-      description:
-        "Ta’lim sifatini tizimli boshqarish.",
-      levels: EMPTY_LEVELS,
+      "id": "m9t1",
+      "title": "Inklyuziv ta’limning mazmun-mohiyati va ahamiyati",
+      "description": "Inklyuziv ta’limning mazmun-mohiyati va ahamiyati",
+      "levels": originalLevels("m9t1")
     },
-
     {
-      id: "m9t2",
-      title:
-        "Samaradorlikni baholash",
-      description:
-        "Ta’lim tashkiloti faoliyati samaradorligini baholash.",
-      levels: EMPTY_LEVELS,
+      "id": "m9t2",
+      "title": "Inklyuziv ta’limni tashkil etish mexanizmi",
+      "description": "Inklyuziv ta’limni tashkil etish mexanizmi",
+      "levels": originalLevels("m9t2")
     },
-
     {
-      id: "m9t3",
-      title:
-        "Uzluksiz takomillashtirish",
-      description:
-        "Ta’lim jarayonlarini doimiy takomillashtirish mexanizmlari.",
-      levels: EMPTY_LEVELS,
-    },
-
-  ],
+      "id": "m9t3",
+      "title": "Gospital pedagogika",
+      "description": "Gospital pedagogika",
+      "levels": originalLevels("m9t3")
+    }
+  ]
 };
-
 
 export const MODULE_10: Category = {
-
-  id: "m10",
-
-  title:
-    "10-MODUL. Zamonaviy ta’lim boshqaruvi",
-
-  description:
-    "Zamonaviy ta’lim boshqaruvi, liderlik va kelajak kompetensiyalari.",
-
-  topics: [
-
+  "id": "m10",
+  "title": "X. Moliyaviy munosabatlarni boshqarish moduli",
+  "description": "X. Moliyaviy munosabatlarni boshqarish moduli",
+  "topics": [
     {
-      id: "m10t1",
-      title:
-        "Zamonaviy ta’lim boshqaruvi",
-      description:
-        "Zamonaviy ta’lim boshqaruvi tamoyillari.",
-      levels: EMPTY_LEVELS,
+      "id": "m10t1",
+      "title": "Ta’lim muassasasi moliyasi",
+      "description": "Ta’lim muassasasi moliyasi",
+      "levels": originalLevels("m10t1")
     },
-
     {
-      id: "m10t2",
-      title:
-        "Ta’lim liderligi",
-      description:
-        "Ta’lim liderligi va jamoani rivojlantirish.",
-      levels: EMPTY_LEVELS,
+      "id": "m10t2",
+      "title": "Xodimlar mehnatiga haq to‘lash va tarifikatsiyalarni me’yor asosida tuzish",
+      "description": "Xodimlar mehnatiga haq to‘lash va tarifikatsiyalarni me’yor asosida tuzish",
+      "levels": originalLevels("m10t2")
     },
-
     {
-      id: "m10t3",
-      title:
-        "Kelajak kompetensiyalari",
-      description:
-        "Rahbar va pedagoglar uchun kelajak kompetensiyalari.",
-      levels: EMPTY_LEVELS,
+      "id": "m10t3",
+      "title": "Budjetdan tashqari mablag‘lar topish",
+      "description": "Budjetdan tashqari mablag‘lar topish",
+      "levels": originalLevels("m10t3")
     },
-
     {
-      id: "m10t4",
-      title:
-        "Ta’lim boshqaruvida ilg‘or tajribalar",
-      description:
-        "Ilg‘or xalqaro tajribalarni ta’lim boshqaruviga tatbiq etish.",
-      levels: EMPTY_LEVELS,
-    },
-
-  ],
+      "id": "m10t4",
+      "title": "Ta’lim xizmatlari",
+      "description": "Ta’lim xizmatlari",
+      "levels": originalLevels("m10t4")
+    }
+  ]
 };
-
 
 /* =========================================================
  * MATEMATIKA
@@ -1317,6 +1219,8 @@ export const MATEMATIKA: Category = {
  * CENTRAL CATEGORY REGISTRY
  * ========================================================= */
 
+MODULE_3.topics.splice(1, 0, originalTopic('m3-spiritual'));
+
 export const CATEGORIES: Category[] = [
 
   MODULE_1,
@@ -1338,7 +1242,9 @@ export const CATEGORIES: Category[] = [
  * PRESCHOOL
  * ========================================================= */
 
-export const PRESCHOOL_CATEGORIES: Category[] = [];
+export const PRESCHOOL_CATEGORIES: Category[] = [{id:'preschool-practice',title:'Maktabgacha ta’lim boshqaruvi',description:'Boshlang‘ich original mashqlar',topics:EXTRA_TOPICS.preschool.map(originalTopic)}];
+export const TECHNICAL_CATEGORIES: Category[] = [{id:'technical-practice',title:'Professional ta’lim boshqaruvi',description:'Boshlang‘ich original mashqlar',topics:EXTRA_TOPICS.technical.map(originalTopic)}];
+const ALL_CATEGORIES = [...CATEGORIES, ...PRESCHOOL_CATEGORIES, ...TECHNICAL_CATEGORIES];
 
 
 /* =========================================================
@@ -1377,7 +1283,7 @@ export function getModuleById(
   moduleId: string,
 ): Category | undefined {
 
-  return CATEGORIES.find(
+  return ALL_CATEGORIES.find(
     (category) =>
       category.id === moduleId,
   );
@@ -1388,7 +1294,7 @@ export function getTopicById(
   topicId: string,
 ): Topic | undefined {
 
-  for (const category of CATEGORIES) {
+  for (const category of ALL_CATEGORIES) {
 
     const topic =
       category.topics.find(
@@ -1480,7 +1386,7 @@ export function getQuestionById(
   questionId: string,
 ): Question | undefined {
 
-  for (const category of CATEGORIES) {
+  for (const category of ALL_CATEGORIES) {
 
     for (const topic of category.topics) {
 

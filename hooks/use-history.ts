@@ -25,7 +25,7 @@ function cloud() {
 
 function loadHistory(): Promise<Attempt[]> {
   const storage = cloud()
-  if (!storage) return Promise.resolve(sessionStore)
+  if (!storage) { try { const cached = localStorage.getItem(STORAGE_KEY); if (cached) { const parsed = JSON.parse(cached); if (Array.isArray(parsed)) return Promise.resolve(parsed) } } catch {} return Promise.resolve(sessionStore) }
   return new Promise((resolve) => {
     storage.getItem(STORAGE_KEY, (error, value) => {
       if (error || !value) return resolve([])
@@ -43,7 +43,7 @@ function saveHistory(list: Attempt[]): Promise<void> {
   const storage = cloud()
   if (!storage) {
     sessionStore = list
-    return Promise.resolve()
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)) } catch {}    return Promise.resolve()
   }
   return new Promise((resolve) => {
     storage.setItem(STORAGE_KEY, JSON.stringify(list), () => resolve())
