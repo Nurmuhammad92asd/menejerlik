@@ -1,6 +1,6 @@
 import type { Question } from './quiz-data'
 
-// Photo transcriptions and high-confidence matches to supplied text. Unresolved records are in data/imtihon-ocr-review.json.
+// Complete photo review: unique text-based questions, including explicitly labeled context-reconstructed practice. Full source audit: data/imtihon-ocr-review.json.
 export const IMTIHON_TESTLARI: Question[] = [
   {
     "question": "Direktor yangi qonun qabul qilinganidan keyin tashkilot faoliyatida xatoliklarga yo‘l qo‘ymaslikni xohlaydi. U qonun va qarorlarni muntazam o‘rganish hamda amaldagi tahrirlarni kuzatishni rejalashtirmoqda. Bunda qaysi yo‘l uning huquqiy savodxonligini oshirishga eng mos keladi?",
@@ -59,6 +59,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-004"
   },
   {
+    "id": "photo-005",
+    "question": "Umumiy o‘rta ta’lim maktabida o‘quvchilarning chorak yakunlari bo‘yicha belgilangan ko‘rsatkichlari kutilgan natijaga erishilmadi. Maktab rahbari ushbu holatni tahlil qilib, ichki monitoring natijalari, pedagoglar fikri va o‘quvchilar ehtiyojlarini o‘rgandi. Bir nechta muqobil yechimlar ishlab chiqildi va ular pedagogik kengashda muhokama qilindi. Qabul qilingan qaror ijrosi uchun aniq muddatlar belgilandi, mas’ul ijrochilar ko‘rsatildi hamda nazorat va baholash mexanizmlari rejalashtirildi. Ushbu vaziyatda maktab rahbari tomonidan qabul qilingan qarorning eng aniq ilmiy boshqaruv tavsifi to‘g‘ri ko‘rsatilgan javob variantini aniqlang.",
+    "options": [
+      "Bu ma’muriy topshiriqlarni tezkor taqsimlashga asoslangan, ichki nazorat ustuvor qo‘yilgan va ijro intizomini kuchaytirishga qaratilgan boshqaruv qaroridir",
+      "Bu natijalarni qisqa muddatda yaxshilashga qaratilgan, pedagoglar faoliyatini qayta taqsimlaydigan va operativ boshqaruv vositalariga tayangan qarordir",
+      "Bu tashkiliy jarayonlarni umumiy tartibga solishga yo‘naltirilgan, hujjatlar ijrosini nazorat qiluvchi va ichki muvofiqlashtirishni kuchaytiruvchi boshqaruv qaroridir",
+      "Bu pedagogik maqsadga yo‘naltirilgan, jamoaviy muhokamaga tayangan va qaror qabul qilish jarayonining asosiy bosqichlari ishtirok etgan boshqaruv qaroridir"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Bu pedagogik maqsadga yo‘naltirilgan, jamoaviy muhokamaga tayangan va qaror qabul qilish jarayonining asosiy bosqichlari ishtirok etgan boshqaruv qaroridir."
+  },
+  {
     "question": "Maktabda o‘quv dasturlariga yangi metodik yondashuv joriy etilishi rejalashtirildi. Direktor buyruq chiqardi, lekin jamoa bilan muhokama o‘tkazilmadi. Ba’zi tajribali pedagoglar o‘zini qadrsiz his qila boshladi. Trening va metodik yordam yetarli tashkil etilmadi, jamoada “yana bir o‘zgartirishga tashabbus” degan kayfiyat shakllandi. Natijada yangilik qog‘ozda qoldi. Rahbar qaysi tamoyilni yetarli darajada amalga oshirmagan?",
     "options": [
       "Vazifalarni tezkor taqsimlash va ijro intizomini ta’minlash tamoyilini",
@@ -71,6 +85,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Ochiq muloqot va jamoani jarayonga jalb etish tamoyilini. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-006"
+  },
+  {
+    "id": "photo-007",
+    "question": "Maktab direktori tarix o‘qituvchisining darsini kuzatdi. Kuzatuv davomida o‘quvchilar intizomli bo‘lishiga qaramay, savol-javoblar yuzaki o‘tkazilganini, darsning asosiy qismi monolog tarzida tashkil etilganini ko‘rdi. Dars tugagach, direktor o‘qituvchiga qisqa og‘zaki mulohaza bildirdi: “Hammasi yaxshi, faqat darsni jonlantiring, yana-da rivojlantiring”. O‘qituvchi bu fikrdan keyin nimani jonlantirishi, nimaning ustida ishlash kerakligini tushunmadi. Natijada kuzatuv natijalari o‘qituvchiga amaliy foyda bermadi. U o‘zini rivojlantirish yo‘lida aniq yo‘nalishni bilmay qoldi. Savol: Bu vaziyatda maktab direktori o‘qituvchining faoliyatini rivojlantirish va samarali baholash tizimini mustahkamlash uchun qanday yondashuvni qo‘llashi kerak?",
+    "options": [
+      "Dars yuzasidan umumiy tavsiyalar berib, keyingi kuzatuvgacha o‘qituvchidan mustaqil ravishda usullarni yangilashni kutish va natijani keyinroq umumiy tarzda baholash",
+      "Davlat ta’lim standartlariga asoslangan mezonlar orqali darsni tahlil qilib, SWOT asosida kuchli va zaif tomonlarga aniq konstruktiv fikr-mulohaza berish",
+      "O‘qituvchining dars jarayonidagi kamchiliklarini pedagogik kengashda muhokama qilib, ularga mos umumiy metodik tavsiyalar ishlab chiqish va jamoaviy nazoratni kuchaytirish",
+      "Darsni qayta kuzatishdan oldin o‘qituvchiga namunaviy ishlanmalar yuborib, keyingi safar faollik, tartib va savol-javoblarni umumiy mezonlar asosida og‘zaki baholash"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Davlat ta’lim standartlariga asoslangan mezonlar orqali darsni tahlil qilib, SWOT asosida kuchli va zaif tomonlarga aniq konstruktiv fikr-mulohaza berish."
   },
   {
     "question": "Moslashtiring:\n1) Emotsional-irodaviy sohasida qiyinchiliklari bo‘lgan bolalar\n2) Ijtimoiy kelib chiqishi sabab ta’limda qiyinchilikka duch kelayotgan bolalar\n3) Deviant xulqli bolalar.\nA) Individual qo‘llab-quvvatlash, tashqi omillarga moslashgan yondashuv\nB) Xavfsiz psixologik muhit va barqaror pedagogik yondashuv\nC) Profilaktika, ijtimoiy-pedagogik va psixologik qo‘llab-quvvatlash\nD) Nazorat, tartib va umumiy intizom choralarini kuchaytirish",
@@ -115,6 +143,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-010"
   },
   {
+    "id": "photo-011",
+    "question": "Moslashtiring.\n1. Ijtimoiy o‘zaro ta’sirning yetishmasligi\n2. Chalg‘itish imkoniyati\n3. O‘quvchilarning izolyatsiya qilinishi\nA) Kam motivatsiyaga ega o‘quvchilar diqqatini o‘qishdan ko‘ra boshqa faoliyatga qaratib, o‘quv jarayonidan chetlashadi\nB) O‘quvchilar tashqi dunyodan uzilib, o‘zlarini yolg‘iz va ajratilgan his qiladi, olgan bilimi o‘qituvchi bilimigagina bog‘liq bo‘lib qoladi\nC) Onlayn o‘quv kurslari yakka tartibda o‘tilgani sabab o‘quvchilarning tengdoshlari bilan muloqoti cheklanib, ijtimoiy ko‘nikmalar rivoji qiyinlashadi\nD) O‘quvchilarda bilimlarni baholash jarayoni sustlashib, nazorat mexanizmlari samarasizlashadi",
+    "options": [
+      "1-C, 2-B, 3-D",
+      "1-B, 2-C, 3-A",
+      "1-A, 2-B, 3-C",
+      "1-C, 2-A, 3-B"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-C, 2-A, 3-B."
+  },
+  {
+    "id": "photo-012",
+    "question": "Maktab direktoriga Microsoft Excelda quyidagi jadval taqdim etildi. Ushbu ma’lumot asosida rahbar ta’lim sifati ko‘rsatkichlari haqida diagramma tayyorlash uchun Excel dasturida qanday ishlar amalga oshiriladi?\nKo‘rsatkichlar: I chorak | II chorak | III chorak | IV chorak | Yillik\nMaktabda o‘zlashtirish ko‘rsatkichi: 97% | 98% | 99% | 98% | 98%\nMaktabda sifat ko‘rsatkichi: 27% | 30% | 31% | 28% | 29%",
+    "options": [
+      "Jadvaldagi ma’lumotlarni alohida ustunlarga ajratib, “Glavnaya” menyusidan “Avtosumma” tugmasini bosadi va hosil bo‘lgan natijalarni diagrammaga aylantiradi",
+      "Ko‘rsatkichlar nomini belgilab, “Razmetka stranitsy” bo‘limiga kiradi, jadval uslubini tanlaydi va grafik ko‘rinishini saqlash orqali diagramma hosil qiladi",
+      "Barcha foiz ko‘rsatkichlarini qo‘lda qayta yozib, “Fayl” menyusidan eksport funksiyasini tanlaydi va tayyor shaklni grafik ko‘rinishda chiqaradi",
+      "Sichqonchaning o‘ng tugmasini bosgan holda jadvaldagi barcha ma’lumotlarni belgilab, “Vstavka” menyusidagi “Rekomenduyemye diagrammy” bo‘limiga kiradi va u yerdan mos diagramma turini tanlaydi"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Sichqonchaning o‘ng tugmasini bosgan holda jadvaldagi barcha ma’lumotlarni belgilab, “Vstavka” menyusidagi “Rekomenduyemye diagrammy” bo‘limiga kiradi va u yerdan mos diagramma turini tanlaydi."
+  },
+  {
     "question": "Moslashtiring:\n1) Jarayon yondashuvi\n2) Dalilga asoslangan boshqaruv\n3) Doimiy takomillashtirish.\nA) “Menimcha” emas, monitoring, diagnostika va ko‘rsatkichlar asosida qaror qabul qilish\nB) Natija jarayonlardan kelib chiqadi\nC) Har chorak va yil yakunida kamchiliklarni tahlil qilib, aniq chora-tadbirlarni belgilash\nD) Ta’lim jarayonida vazifalarni umumiy tarzda taqsimlab, ijro intizomini kuzatib borish",
     "options": [
       "1-B, 2-A, 3-C",
@@ -141,20 +197,6 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Ilmiy-metodik faoliyat. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-017"
-  },
-  {
-    "question": "Direktor o‘zini mukammal rahbar deb hisoblar edi. Biroq so‘nggi vaqtlarda xodimlarning rahbar faoliyati haqidagi salbiy fikrlari sezila boshladi. Direktor o‘z kamchiliklarini aniqlab, ularni tuzatmoqchi bo‘ldi.\n\nSavol: Direktor o‘z faoliyatini xolis baholash uchun qaysi yo‘lni tanlagani maqsadga muvofiq?",
-    "options": [
-      "Refleksiya",
-      "360 daraja baholash",
-      "O‘zini o‘zi tahlil qilish",
-      "Ichki nazoratni kuchaytirish"
-    ],
-    "answer": 1,
-    "topicId": "director-exam",
-    "level": "case",
-    "explanation": "Rasmda belgilangan javob.",
-    "id": "photo-018"
   },
   {
     "question": "Moslashtiring:\n1) Emotsional beqaror bolalar\n2) Deviant xulqli bolalar\n3) Iqtidorli bolalar.\nA) Barqaror psixologik muhit yaratish\nB) Mustaqil va tanqidiy fikrlashni rivojlantirish\nC) Individual ta’lim yo‘nalishlarini bosqichma-bosqich kuchaytirish\nD) Psixologik va ijtimoiy profilaktika",
@@ -283,18 +325,32 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-027"
   },
   {
-    "question": "Maktab direktori ish rejasini strategik, taktik va operatsion darajaga bo‘ladi. Ushbu yondashuv qaysi boshqaruv prinsipiga mos keladi?",
+    "id": "photo-029",
+    "question": "Moslashtiring.\n1. Shaxs tarbiyasidagi nuqsonlar\n2. Yoshlar o‘rtasidagi deviant xulq-atvor\n3. Ijtimoiy tengsizlik\nA) Huquqbuzarlik, zo‘ravonlik, giyohvandlik va internetga qaramlik kuchayadi\nB) Yoshlarning ta’lim natijalari pastlab, kasbiy yo‘nalishga qiziqishi susayadi\nC) Mas’uliyat, ijtimoiy faollik va axloqiy me’yorlar yetarli shakllanmaydi\nD) Sifatli ta’limdan chetda qolgan yoshlar jamiyatda faol bo‘la olmaydi",
     "options": [
-      "Vaqt va resurslarni boshqarish hamda rejalashtirish",
-      "Ichki hujjatlar aylanishini tezlashtirish",
-      "Tashkiliy nazoratni kuchaytirish",
-      "Vazifalarni tasodifiy taqsimlash"
+      "1-C, 2-B, 3-D",
+      "1-C, 2-A, 3-D",
+      "1-D, 2-A, 3-C",
+      "1-A, 2-C, 3-B"
     ],
-    "answer": 0,
+    "answer": 1,
     "topicId": "director-exam",
     "level": "case",
-    "explanation": "Rasmda belgilangan javob.",
-    "id": "photo-028"
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-C, 2-A, 3-D."
+  },
+  {
+    "id": "photo-030",
+    "question": "Maktabda yangi raqamli platforma joriy qilindi. Maqsad — o‘quvchilar va o‘qituvchilar faoliyatini onlayn nazorat qilish va tahlil qilish. Rahbar platformaning izchil ishlashini ta’minlash uchun trening tashkil qildi, mas’ullar tayinlandi va dastlabki ma’lumotlar yuklandi. Biroq bir necha oy o‘tib, platforma foydalanuvchilari texnik yordam va yo‘riqnomalarga ehtiyoj sezgani, ayrim ma’lumotlar noto‘g‘ri kiritilgani, jamoada kamchiliklar yuzaga kelgani va platforma samarasi pasaygani aniqlandi. Rahbar tizimdan kelayotgan ma’lumotlarni tahlil qilish va tuzatish bo‘yicha yetarli ish olib bormagan. Ushbu vaziyatda qaysi bosqich yetarli darajada amalga oshirilmagan?",
+    "options": [
+      "Dastlabki rejalashtirish va texnik tanlov bosqichi yetarli darajada amalga oshirilmagan",
+      "Vazifalarni taqsimlash va ijro intizomini nazorat qilish bosqichi yetarli darajada amalga oshirilmagan",
+      "Platformani ishga tushirish va boshlang‘ich ma’lumotlarni yuklash bosqichi yetarli darajada amalga oshirilmagan",
+      "Qo‘llab-quvvatlash va o‘qitish bosqichi yetarli darajada amalga oshirilmagan"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Qo‘llab-quvvatlash va o‘qitish bosqichi yetarli darajada amalga oshirilmagan."
   },
   {
     "question": "Zamonaviy ta’lim tizimida CPD kasbiy rivojlanishning o‘rni to‘g‘ri ifodalangan javob variantini aniqlang.",
@@ -339,6 +395,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-033"
   },
   {
+    "id": "photo-034",
+    "question": "Pedagogik xodimlarni baholashda quyidagi mezonlardan qaysi biri ichki tartib qoidalariga rioya qilish hamda pedagogik odob-axloq normalariga moslikni o‘lchaydi?",
+    "options": [
+      "Jamoatchilik bilan aloqalar samaradorligi",
+      "Kasbiy etika va intizom",
+      "Metodik mahorat va innovatsion yondashuv",
+      "Ta’lim natijalarining monitoringi va tahlili"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Kasbiy etika va intizom."
+  },
+  {
+    "id": "photo-035",
+    "question": "Kasbiy rivojlanish kuni tadbirlarini tashkil qilishda qanday ta’lim shakllaridan foydalaniladi?",
+    "options": [
+      "Mustaqil ta’lim, nazariy mashg‘ulotlar, amaliy kuzatuv va yakuniy nazorat",
+      "Masofaviy ta’lim, ishlab chiqarishdan ajralgan holda ta’lim olish, dual ta’lim va mustaqil ta’lim",
+      "Kunduzgi ta’lim, sirtqi ta’lim, oilaviy ta’lim va eksternat shakli",
+      "Auditoriya mashg‘ulotlari, laboratoriya ishlari, sinfdan tashqari tadbirlar va seminarlar"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Masofaviy ta’lim, ishlab chiqarishdan ajralgan holda ta’lim olish, dual ta’lim va mustaqil ta’lim."
+  },
+  {
+    "id": "photo-036",
+    "question": "Kasb tushunchasini tavsiflovchi asosiy tamoyillar qaysi javobda to‘liq va to‘g‘ri belgilangan?",
+    "options": [
+      "Kasb mehnat qilish, topshiriq bajarish, nazorat va hisobdorlik bilan belgilanadi",
+      "Kasb faqat malaka oshirishni, intizomni, nazoratni va daromad olishni talab etadi",
+      "Kasb asosan tajriba, buyruqbozlik, ijro va bo‘ysunishga asoslanadi",
+      "Kasb tarixiylikni, qonuniylikni, foyda keltirishni, ixtiyoriylikni talab etadi va faoliyat turi boshqasidan farqlanishi zarur"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Kasb tarixiylikni, qonuniylikni, foyda keltirishni, ixtiyoriylikni talab etadi va faoliyat turi boshqasidan farqlanishi zarur."
+  },
+  {
     "question": "Tashkilot direktori huquqiy jarayonlarda xatoliklarga yo‘l qo‘ymaslik, huquqiy qarorlar samaradorligini oshirish maqsadida rahbarlar uchun maxsus huquqiy kurslarda qatnashish, seminar va treninglarda muntazam ishtirok etishni rejalashtirdi. Bunda qaysi yo‘l uning huquqiy savodxonligi oshishiga bevosita xizmat qiladi?",
     "options": [
       "Boshqaruv topshiriqlarining ijro muddatini qisqartirish",
@@ -351,6 +449,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Malaka oshirish va qayta tayyorlash kurslari. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-037"
+  },
+  {
+    "id": "photo-038",
+    "question": "Maktab direktori o‘qituvchilarning malakasini muntazam ravishda oshirib borib, yetakchi o‘qituvchilarni kelajakdagi boshqaruv lavozimlariga tayyorlamoqda. Shu bilan birga, u kadrlar tarkibini rejalashtirish va maktabning barqaror rivojlanishini ta’minlashga harakat qilmoqda. Ushbu faoliyat qaysi yo‘nalishga mos keladi?",
+    "options": [
+      "Ma’muriy hujjatlar boshqaruvi",
+      "Strategik HR boshqaruvi",
+      "Operativ nazorat boshqaruvi",
+      "Moliyaviy resurslar boshqaruvi"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Strategik HR boshqaruvi."
+  },
+  {
+    "id": "photo-039",
+    "question": "Pedagogning maqomi to‘g‘risidagi 901-sonli Qonunga ko‘ra, maktab direktori tomonidan unda belgilangan taqiqlar buzilganida, bu holat maktabda ta’lim sifatining pasayishiga olib kelishi sababli qaysi turdagi javobgarlikka tortilishi mumkin?",
+    "options": [
+      "Moddiy javobgarlik",
+      "Ma’muriy javobgarlik",
+      "Fuqarolik javobgarligi",
+      "Intizomiy javobgarlik"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Ma’muriy javobgarlik."
   },
   {
     "question": "Yangi baholash tizimida formativ baholash qanday maqsadda qo‘llaniladi?",
@@ -367,6 +493,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-040"
   },
   {
+    "id": "photo-041",
+    "question": "Davlat ta’lim standartlariga rioya etilishini nazorat qilish qanday nazorat turlari orqali amalga oshiriladi?",
+    "options": [
+      "Ichki nazorat, tashqi nazorat, davlat-jamoatchilik nazorati, milliy va xalqaro baholash",
+      "Tashqi nazorat, joriy nazorat, oraliq nazorat va yakuniy nazorat",
+      "Pedagogik nazorat, ma’muriy nazorat, moliyaviy nazorat va auditorlik tekshiruvi",
+      "Ichki nazorat, moliyaviy nazorat, attestatsiya va tarifikatsiya"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Ichki nazorat, tashqi nazorat, davlat-jamoatchilik nazorati, milliy va xalqaro baholash."
+  },
+  {
+    "id": "photo-042",
+    "question": "Strategik rejalashtirish jarayonida ishchi guruh rasmiy hujjatlarni tayyorlamoqda. Ushbu hujjatlarda missiya, vizyon, strategik vazifalar va qadriyatlar alohida ko‘rsatilishi lozim. Maqsad aynan missiyani tanlash bo‘lsa, qaysi variant missiyaga eng mos?",
+    "options": [
+      "Har bir o‘quvchining qobiliyatini rivojlantirib, uni bilimli, mas’uliyatli va raqobatbardosh shaxs sifatida tarbiyalashga xizmat qilamiz",
+      "O‘quvchilar natijadorligini yaqin uch yil ichida sezilarli oshirishni ko‘zlaymiz",
+      "2030-yilgacha hududdagi eng ilg‘or maktablardan biriga aylanishni rejalashtiramiz",
+      "Maktab infratuzilmasini zamonaviy talablar asosida takomillashtirishni maqsad qilamiz"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Har bir o‘quvchining qobiliyatini rivojlantirib, uni bilimli, mas’uliyatli va raqobatbardosh shaxs sifatida tarbiyalashga xizmat qilamiz."
+  },
+  {
     "question": "Maktabning loyiha asosida boshqaruv jarayoni bosqichlari to‘g‘ri ketma-ketligini aniqlang:\n1) Loyihaning vizyon va strategik maqsadlarga mosligini aniqlash\n2) Reja asosida bosqichma-bosqich amalga oshirish\n3) KPIlar orqali natijalarni baholash\n4) Resurslar, muddat va mas’ullarni belgilash\n5) Muvaffaqiyatli loyihani barqaror strategiyaga aylantirish",
     "options": [
       "1-4-2-3-5",
@@ -379,6 +533,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "hard",
     "explanation": "Manba faylidagi javob kaliti: 1-4-2-3-5. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-043"
+  },
+  {
+    "id": "photo-044",
+    "question": "Moliyaviy boshqaruvning asosiy tamoyillari qaysi javobda to‘g‘ri va to‘liq keltirilgan?",
+    "options": [
+      "Rejalilik, moliyaviy intizom, hujjatlashtirish, tejamkorlik va nazorat",
+      "Qonuniylik, tezkorlik, tejamkorlik, joriy nazorat va hisobotlilik",
+      "Qonuniylik va me’yoriylik, maqsadli sarflash, shaffoflik va hisobdorlik, samaradorlik, riskka sezgir boshqaruv",
+      "Me’yoriylik, markazlashuv, nazorat, iqtisodiylik va audit tizimi"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Qonuniylik va me’yoriylik, maqsadli sarflash, shaffoflik va hisobdorlik, samaradorlik, riskka sezgir boshqaruv."
+  },
+  {
+    "id": "photo-045",
+    "question": "Direktor matematika darsini kuzatmoqda. Darsda foizlar mavzusi o‘tilib, o‘qituvchi o‘quvchilarga do‘kondagi chegirmalar, bank omonatlari va kredit foizlari orqali masalalar yechtirdi. Ushbu holatda qaysi yondashuv amalga oshirilgan?",
+    "options": [
+      "Ma’ruza usulidagi yondashuv",
+      "Nazoratga asoslangan yondashuv",
+      "Mavzular integratsiyasi",
+      "Reproduktiv yondashuv"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Mavzular integratsiyasi."
   },
   {
     "question": "Missiya asosan qaysi savolga javob beradi?",
@@ -423,6 +605,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-048"
   },
   {
+    "id": "photo-049",
+    "question": "Maktabda to‘rtinchi sinflarda o‘quvchi savodxonligi pastligi aniqlandi. Direktor “uch yil ichida natija ko‘rsatadi” degan aniq maqsad qo‘yishni xohlaydi. Bunda qaysi variant aniq va o‘lchanadigan strategik maqsadga eng mos?",
+    "options": [
+      "2026–2028-yillarda to‘rtinchi sinf o‘quvchilarida matnni tushunish va tahlil qilish ko‘nikmalarini bosqichma-bosqich rivojlantiramiz.",
+      "Uch yil davomida boshlang‘ich ta’limda savodxonlikni oshirishga qaratilgan metodik choralarni tizimli joriy qilamiz.",
+      "2026–2028-yillarda to‘rtinchi sinf o‘quvchilari savodxonligi ko‘rsatkichini kamida 15 foizga oshiramiz.",
+      "2028-yilga qadar to‘rtinchi sinf o‘quvchilarining o‘qish savodxonligi natijalarini belgilangan indikatorlar asosida yaxshilaymiz."
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 2026–2028-yillarda to‘rtinchi sinf o‘quvchilari savodxonligi ko‘rsatkichini kamida 15 foizga oshiramiz.. Rasmdagi savolning salbiy shakli yashil javob bilan ziddiyatli bo‘lgani uchun savol mazmuni moslashtirildi."
+  },
+  {
     "question": "Ota-onalarning ta’lim jarayonida faol ishtirok etishi kerak bo‘lgan asosiy yondashuv qaysi?",
     "options": [
       "O‘quvchilarning ta’lim-tarbiyasini nazorat qilish",
@@ -435,6 +631,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: O‘quvchilarning ta’lim-tarbiyasini nazorat qilish. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-052"
+  },
+  {
+    "id": "photo-054",
+    "question": "Summativ baholashda qatnashmagan o‘quvchilar qayta topshirishdan uning ballari qayd etiladigan holatni aniqlang.",
+    "options": [
+      "Sinfdoshlaridan ko‘chirishga uringani uchun chiqarilgan bo‘lsa",
+      "Uy vazifasini bajarmagani uchun kiritilmagan bo‘lsa",
+      "Darsga kechikib kelgani sababli qatnashmagan bo‘lsa",
+      "Respublika miqyosidagi tanlovda qatnashganligi sababli kelmagan bo‘lsa"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Respublika miqyosidagi tanlovda qatnashganligi sababli kelmagan bo‘lsa."
+  },
+  {
+    "id": "photo-055",
+    "question": "Maktabda turli ijtimoiy sharoit, xulq-atvor va emotsional holatga ega o‘quvchilarning birgalikda ta’lim olayotgani natijasida o‘quvchilar va ota-onalarda “farqlilik — bu tabiiy holat” degan qarash shakllanmoqda. Ushbu holat inklyuziv ta’limning qaysi ijtimoiy ta’sirini eng to‘g‘ri ifodalaydi?",
+    "options": [
+      "Ijtimoiy nazorat mexanizmlarining kuchayishi",
+      "Insonparvarlik tafakkurining shakllanishi",
+      "Ta’lim jarayonida yagona talablarning ustuvorligi",
+      "O‘quvchilarni psixologik jihatdan saralash zarurati"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Insonparvarlik tafakkurining shakllanishi."
   },
   {
     "question": "Boshqaruv qarorini qabul qilish jarayonining to‘g‘ri ketma-ketligini aniqlang:\n1) Monitoring\n2) Qaror qabul qilish\n3) Teskari aloqa\n4) Tahlil",
@@ -465,6 +689,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-057"
   },
   {
+    "id": "photo-058",
+    "question": "Umumiy o‘rta ta’lim maktablarida ta’lim jarayoni asosan qaysi me’yoriy hujjat asosida amalga oshiriladi?",
+    "options": [
+      "Pedagogik kengash qarori",
+      "Hududiy boshqarma tavsiyalari",
+      "Davlat ta’lim standarti",
+      "Maktab ichki tartib qoidalari"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Davlat ta’lim standarti."
+  },
+  {
     "question": "Maktab direktori yangi o‘quv yiliga tayyorgarlik ko‘rish uchun vaqtni boshqarish jarayonini tashkil qilishda qaysi ketma-ketlik to‘g‘ri hisoblanadi?",
     "options": [
       "Rejalashtirish, tahlil, nazorat, maqsad qo‘yish, amaliy o‘zlashtirish",
@@ -477,6 +715,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Tahlil, maqsad qo‘yish, rejalashtirish, amaliy o‘zlashtirish, nazorat. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-059"
+  },
+  {
+    "id": "photo-060",
+    "question": "Qaysi tamoyil qarorlarning tahlil va dalillarga asoslanishini talab etadi?",
+    "options": [
+      "Tejamkorlik",
+      "Izchillik",
+      "Ilmiylik",
+      "Adolatlilik"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Ilmiylik."
   },
   {
     "question": "Direktor o‘z ish kunining birinchi 90 daqiqasini strategik rejalashtirish va o‘qituvchilarni murabbiylik qilishga ajratdi, kutilmagan telefon qo‘ng‘iroqlari va majlislardan uzoq turdi. Ushbu faoliyat qaysi samaradorlik tamoyiliga mos keladi?",
@@ -507,6 +759,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-062"
   },
   {
+    "id": "photo-063",
+    "question": "Direktor TALIS tavsiyalari va milliy islohotlar bilan uyg‘un holda maktab boshqaruvini transformatsiya qilish rejasini ishlab chiqmoqda. Qaysi variant boshqaruvda eng maqbul strategik yo‘nalishlarni ifodalaydi?",
+    "options": [
+      "Tashqi nazoratni kuchaytirish, moliyaviy hisobotlarni kengaytirish, o‘qituvchilar faoliyatini qat’iy tartibga solish, markazlashgan boshqaruvni kuchaytirish",
+      "Infratuzilmani yangilash, sinf xonalarini ta’mirlash, ichki tartib-qoidalarni kuchaytirish, asosiy qarorlarni rahbar tomonidan qabul qilish",
+      "Reyting ko‘rsatkichlariga yo‘naltirilgan ishlarni kuchaytirish, hujjatlar hajmini oshirish, ota-onalar ishtirokini cheklash, pedagogik tashabbuslarni kamaytirish",
+      "Kadrlar zaxirasini shakllantirish, avtonomiya va hisobdorlik muvozanatini saqlash, jamoatchilik ishtirokini kengaytirish, pedagogik yetakchilikni ustuvor qilish, ilg‘or tajribalarni moslashtirish"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Kadrlar zaxirasini shakllantirish, avtonomiya va hisobdorlik muvozanatini saqlash, jamoatchilik ishtirokini kengaytirish, pedagogik yetakchilikni ustuvor qilish, ilg‘or tajribalarni moslashtirish."
+  },
+  {
     "question": "Moslashtiring:\n1) Ma’muriy maqsad\n2) Motivatsion maqsad\n3) Rivojlantirish maqsadi.\nA) Xodimning kasbiy ehtiyojlarini aniqlash va individual rivojlanish yo‘nalishini belgilash\nB) Lavozimga tayinlash, boshqa ishga o‘tkazish, shartnomani bekor qilish uchun asos yaratish\nC) Yuqori natijaga erishgan xodimlarni rag‘batlantirish orqali raqobat muhitini shakllantirish\nD) Xodim faoliyati natijalari bo‘yicha obyektiv ma’lumot berish va kamchiliklarni tushuntirish",
     "options": [
       "1-C, 2-A, 3-D",
@@ -535,6 +801,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-065"
   },
   {
+    "id": "photo-066",
+    "question": "Quyidagi sun’iy intellekt yordamchilarini vazifalari bilan moslashtiring.\n1. ChatGPT\n2. Grok\n3. Microsoft Copilot\nA) Google tomonidan yaratilgan kuchli sun’iy intellekt tizimi bo‘lib, u tabiiy tilni tushunish va turli vazifalarni bajarish (matn, kod, suhbat) uchun xizmat qiladi.\nB) Musk kompaniyasi tomonidan ishlab chiqarilgan sun’iy intellekt chat-boti bo‘lib, u tezkor javoblar, ijodiy matnlar, fikrlash va suhbat uchun xizmat qiladi.\nC) Microsoft tomonidan ishlab chiqarilgan sun’iy intellekt yordamchisi bo‘lib, u dasturlashda yordam berish, kod yozish, takliflar berish va tahlil qilishga xizmat qiladi.\nD) OpenAI tomonidan ishlab chiqarilgan sun’iy intellekt asosidagi chat-bot bo‘lib, u inson bilan muloqot qilish, matn yaratish, tushuntirish va maslahat berishga xizmat qiladi.",
+    "options": [
+      "1-D, 2-C, 3-B",
+      "1-D, 2-B, 3-C",
+      "1-A, 2-D, 3-C",
+      "1-C, 2-B, 3-D"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 1-D, 2-B, 3-C."
+  },
+  {
     "question": "Kuzatuv kengashining asosiy vazifasi nimadan iborat?",
     "options": [
       "Maktabdagi barcha buyruqlarni mustaqil tasdiqlash",
@@ -561,20 +841,6 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Kommunikatsiya bo‘shlig‘ini. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-068"
-  },
-  {
-    "question": "Ma’muriy IIR boshqaruvi ustun bo‘lgan maktabda qanday xavf yuzaga kelishi mumkin?",
-    "options": [
-      "Vazifalarning tezroq bajarilishi",
-      "Nazorat mexanizmlarining kuchayishi",
-      "Rivojlanishning sekinlashuvi",
-      "Hujjat aylanishining ortib borishi"
-    ],
-    "answer": 2,
-    "topicId": "m4t1",
-    "level": "case",
-    "explanation": "Manba faylidagi javob kaliti: Rivojlanishning sekinlashuvi. Manba: deepseek_html_20261019_ffe15d (4).html.",
-    "id": "photo-069"
   },
   {
     "question": "Ma’muriy HR boshqaruvi ustun bo‘lgan maktabda qanday xavf yuzaga kelishi mumkin?",
@@ -631,6 +897,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Hissiy intellekt. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-075"
+  },
+  {
+    "id": "photo-076",
+    "question": "Maktab direktori ish rejasini strategik, taktik va operatsion darajaga bo‘ldi. Ushbu yondashuv nimani ifodalaydi?",
+    "options": [
+      "Pedagogik faoliyatni faqat qisqa muddatli natijalarga yo‘naltirishni",
+      "Vazifalarning tasodifiy taqsimlanishini va kundalik boshqaruvni soddalashtirishni",
+      "Ichki nazorat tizimini kuchaytirish va hisobotlarni ko‘paytirishni",
+      "Vaqt va resurslarni boshqarish hamda rejalashtirish ierarxiyasini"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Vaqt va resurslarni boshqarish hamda rejalashtirish ierarxiyasini."
+  },
+  {
+    "id": "photo-077",
+    "question": "Umumiy o‘rta ta’lim muassasasini boshqarishda quyidagi tamoyillar va ularning natijalari o‘rtasidagi moslikni aniqlang.\n1. Adolatlilik\n2. Ilmiylik\n3. Demokratiklik\nA) Mas’uliyatning bo‘linishi\nB) Ishonch muhitining shakllanishi\nC) Asosli qarorlarning qabul qilinishi\nD) Maktabning ijtimoiy nufuzi oshishi",
+    "options": [
+      "1-B, 2-A, 3-D",
+      "1-B, 2-C, 3-A",
+      "1-A, 2-C, 3-B",
+      "1-C, 2-B, 3-D"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-B, 2-C, 3-A."
   },
   {
     "question": "Qaysi holatda “5 nega?” usuli eng samarador hisoblanadi?",
@@ -731,6 +1025,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-086"
   },
   {
+    "id": "photo-087",
+    "question": "Siz maktab rahbarisiz. Dars kuzatuviga kirganingizda o‘qituvchi 45 daqiqa davomida o‘z nutqini asosiy qismga aylantirgan, o‘quvchilarning faol ishtiroki esa kam bo‘lgan. Siz sifat mezoni bo‘yicha eng katta kamchilikni belgilang.",
+    "options": [
+      "Vaqt taqsimotida nazariy tushuntirish ulushining yuqori bo‘lgani",
+      "O‘qituvchining mavzuni izchil va tartibli bayon etishga ortiqcha urg‘u bergani",
+      "Darsda o‘quvchi markazlashuvining yetarli darajada ta’minlanmagani",
+      "Baholash va nazorat elementlarining dars jarayoniga sust integratsiya qilingani"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Darsda o‘quvchi markazlashuvining yetarli darajada ta’minlanmagani."
+  },
+  {
     "question": "Maktabda faqat hujjat yuritish va ichki qoidalarga amal qilishga urg‘u berilib, o‘qituvchilarning rivojlanishiga e’tibor chetda qolmoqda. Bu holat qaysi muammoni ko‘rsatadi?",
     "options": [
       "Ichki nazorat mexanizmlarining sustligini",
@@ -815,6 +1123,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-094"
   },
   {
+    "id": "photo-095",
+    "question": "Direktor o‘zgarishni tez amalga oshirish uchun barcha topshiriqlarni bir vaqtning o‘zida jamoaga yuklaydi. Natijada charchoq va qarshilik kuchayadi. Bunda qaysi tamoyil buzilgan?",
+    "options": [
+      "Ketma-ketlik tamoyili",
+      "Moslashuvchanlik tamoyili",
+      "Ishtirokchilik tamoyili",
+      "Shaffoflik tamoyili"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Ketma-ketlik tamoyili."
+  },
+  {
     "question": "Tashkilot rahbari buyruq va farmoyishlarni qonuniy asosda rasmiylashtirishni, hujjatlar bilan ishlash madaniyatini rivojlantirishni maqsad qilmoqda. Amaliy-huquqiy tahlil, hujjatlarni tekshirish va takomillashtirish ishlarini yo‘lga qo‘ymoqda. Bunda qaysi yo‘l uning huquqiy savodxonligini bevosita mustahkamlaydi?",
     "options": [
       "Amaliy huquqiy ko‘nikmalarni shakllantirish",
@@ -827,6 +1149,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Amaliy huquqiy ko‘nikmalarni shakllantirish. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-096"
+  },
+  {
+    "id": "photo-097",
+    "question": "Xodimni ishga qabul qilishga oid harakatlar va ularning maqsadlarini moslashtiring.\n1. Nomzodni ish tartibi va ishga qabul qilish buyrug‘i bilan tanishtirish\n2. Mehnat munosabatlarini rasmiylashtirish va hisobga olish\n3. Mehnat shartnomasini tayyorlash va imzolash\nA) Mehnatni huquqiy tartibga solish, rasmiylashtirish va hisobga olish\nB) Tomonlarning manfaatlari muvozanati va kelishuv munosabatlarini ta’minlash\nC) Nomzodni ichki tartib bilan tanishtirish va ma’muriy buyruqlarni rasmiylashtirish\nD) Axborot etikasi va huquqiy oqibatlarning oldini olish",
+    "options": [
+      "1-C, 2-D, 3-B",
+      "1-A, 2-B, 3-C",
+      "1-B, 2-D, 3-A",
+      "1-C, 2-A, 3-B"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 1-C, 2-A, 3-B."
+  },
+  {
+    "id": "photo-098",
+    "question": "O‘zgarishlarni boshqarish bosqichlarini ta’riflari bilan moslashtiring.\n1. Strategik yo‘nalishni belgilash va jamoani tayyorlash\n2. O‘zgarishlarni amalda joriy etish va monitoring\n3. Natijalarni mustahkamlash va baholash\nTa’riflar:\nA) Qadamlar va amaliy harakat holatini tekshirish, yangi yondashuvlarni sinab ko‘rish, ko‘rsatkichlarni tahlil qilish va jamoaga tushuntirish.\nB) Nizolashayotgan tomonlarni individual o‘rganish, dalillarni to‘plash, muqobil yechimlar ishlab chiqish va kelishuvni nazorat qilish.\nC) Faoliyat natijalarining o‘zaro bog‘liqligini ta’minlash, tajribali jamoani shakllantirish va qarorlar ta’sir kuchini baholash va natijalarni jamoatchilikka ma’lum qilish.\nD) Kelgusidagi rivojlanish strategiyalarini belgilash, umumiy holatni to‘g‘ri anglash va ishonch muhitini mustahkamlash hamda xodimlarni umumiy maqsad atrofida birlashtirish.",
+    "options": [
+      "1-D, 2-C, 3-B",
+      "1-C, 2-B, 3-A",
+      "1-D, 2-A, 3-C",
+      "1-C, 2-A, 3-D"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 1-D, 2-A, 3-C."
+  },
+  {
+    "id": "photo-099",
+    "question": "935-sonli umumiy o‘rta ta’lim maktabida yangi baholash mezonlari, raqamli platforma va metodik talablar bir vaqtning o‘zida joriy etilishi rejalashtirildi. Dastlab rahbariyat bu yangiliklar ta’lim sifatini oshirish, nazoratni kuchaytirish va hisobotlarni soddalashtirishga xizmat qilishini ta’kidladi. Biroq jamoada turli munosabatlar yuzaga keldi: ayrim o‘qituvchilar yangi tartiblarning mohiyatini yetarli tushunmadi, ba’zilari esa avvalgi muvaffaqiyatli ish usullari yo‘qolib ketishidan xavotir bildirdi. Yana bir guruh xodimlar vaqt, texnika va amaliy ko‘nikmalar yetishmasligini asosiy muammo sifatida ko‘rsatdi. Ayrim ota-onalar esa yangilikning mazmuni va uning farzandlariga qanday ta’sir qilishini aniq bilmagani sabab savollar bilan murojaat qila boshladi. Direktor ushbu holatni oddiy “yangilik kiritish” emas, balki puxta rejalashtirilishi, dalillar bilan asoslanishi, resurslari baholanishi va jamoaning moslashuvchanligini hisobga olgan holda bosqichma-bosqich amalga oshirilishi kerak bo‘lgan o‘zgarish jarayoni sifatida ko‘rmoqda.\nSavol: Ushbu vaziyatdan kelib chiqib, o‘zgarish sharoitida qiyinchiliklarni boshqarishning eng to‘g‘ri yondashuvi qaysi variantda berilgan?",
+    "options": [
+      "O‘zgarishni boshqarishda avvalo uning mavjud holatni yaxshilashiga doir dalillar, amalga oshirish mexanizmi, ta’sir doirasi, zarur resurslar va ehtimoliy xavflar baholanib, so‘ng jarayon rejalashtirilgan, izchil va muloqotga tayangan holda amalga oshirilishi lozim.",
+      "O‘zgarishni boshqarishda jamoaning qarshiligini kamaytirish, resurslarni taqsimlash va yangi vazifalarni tushuntirish muhim bo‘lsa-da, amaliy jihatdan eng asosiy natija o‘zgarishning qisqa muddatda qo‘llana boshlashi va ichki jarayonlarga tez singib ketishi bilan belgilanadi.",
+      "O‘zgarishni boshqarishda rahbarning asosiy vazifasi jamoani ruhlantirish, mavjud xavotirlarni pasaytirish va yangiliklarni avvalgi faoliyat turlariga zarar yetkazmaydigan shaklda joriy etishdan iborat bo‘lib, qolgan tashkiliy va resurs masalalari keyingi bosqichlarda aniqlashtirilishi mumkin.",
+      "O‘zgarishni boshqarishda asosiy e’tibor yangi talablarni tez joriy etishga, jamoaning moslashuvini esa amaliy jarayon davomida shakllantirishga qaratilishi kerak, chunki o‘zgarishning haqiqiy samarasi ko‘pincha bevosita qo‘llash boshlanganidan keyin aniq ko‘rina boshlaydi."
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: O‘zgarishni boshqarishda avvalo uning mavjud holatni yaxshilashiga doir dalillar, amalga oshirish mexanizmi, ta’sir doirasi, zarur resurslar va ehtimoliy xavflar baholanib, so‘ng jarayon rejalashtirilgan, izchil va muloqotga tayangan holda amalga oshirilishi lozim.."
   },
   {
     "question": "Qaysi davlatda aniqlangan muammolar shaxsga emas, tizimga bog‘lanadi?",
@@ -843,6 +1207,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-111"
   },
   {
+    "id": "photo-112",
+    "question": "Baholash turlarini subyektivlikni kamaytirish mexanizmlarini to‘g‘ri moslashtiring.\n1. 360 darajali baholash\n2. Vaziyatli baholash\n3. O‘z-o‘zini baholash\nMexanizmlar:\nA) Faoliyatni tahlil qilish va refleksiya orqali anglashni chuqurlashtirish\nB) Aniq vazifa natijalariga tayangan holda baholash\nC) Turli manbalar fikrlarini solishtirish orqali xolislikni oshirish\nD) Oldindan belgilangan mezonlar asosida tahlil o‘tkazish",
+    "options": [
+      "1-A, 2-B, 3-D",
+      "1-D, 2-C, 3-B",
+      "1-C, 2-B, 3-A",
+      "1-B, 2-A, 3-C"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-C, 2-B, 3-A."
+  },
+  {
     "question": "Maktab innovatsion dars metodlarini sinovi boshlanmoqda. Direktor jamoani bir maqsad atrofida birlashtirib, yangilikni qabul qilish muhitini yaratmoqchi. Ushbu holat qaysi tamoyilga mos keladi?",
     "options": [
       "Maktab vizyonini jamoaga tushuntirib, yangiliklarni sinovdan o'tkazish uchun sharoit yaratish",
@@ -855,6 +1233,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Maktab vizyonini jamoaga tushuntirib, yangiliklarni sinovdan o'tkazish uchun sharoit yaratish. Manba: Test_savollari_Menejerlik (4).docx.",
     "id": "photo-113"
+  },
+  {
+    "id": "photo-114",
+    "question": "Rahbarning temperamentidan kelib chiqadigan boshqaruv uslubini moslashtiring.\n1. O‘zini va boshqalarni doimiy tahlil qiladigan ehtiyotkor rahbar\n2. Tinch, sabrli va boshqarish qobiliyati yuqori bo‘lgan rahbar\n3. Ijtimoiy energiya bilan to‘la va har doim faol bo‘lgan rahbar\nTa’riflar:\nA. Flegmatik\nB. Sangvinik\nC. Melanxolik\nD. Xolerik",
+    "options": [
+      "1-C, 2-A, 3-B",
+      "1-D, 2-A, 3-C",
+      "1-A, 2-D, 3-C",
+      "1-B, 2-C, 3-A"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-C, 2-A, 3-B."
+  },
+  {
+    "id": "photo-115",
+    "question": "Qaysi xalqaro tadqiqotda o‘quvchilarning akademik bilimlarining amaliyotga bog‘lanishi qiyosiy tahlil qilinadi?",
+    "options": [
+      "TALIS",
+      "PISA",
+      "TIMSS",
+      "PIRLS"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: PISA."
   },
   {
     "question": "Texnologik evolutsiyaning gipotetik bosqichida sun’iy tizimlar o‘z-o‘zini avtonom tarzda qayta loyihalash va siklik ravishda takomillashtirish qobiliyatiga ega bo‘ladi. Bu jarayon global miqyosda kognitiv portlashni keltirib chiqarishi hamda insoniyat boshqaruvi va nazorat mexanizmlarining butkul yo‘qolishi xavfini yuzaga keltiradi. Ushbu prognozlarda qayd etilgan, inson nazoratidan tashqaridagi avtonom evolutsion tizim konsepsiyasi qaysi atama bilan ifodalanadi?",
@@ -871,6 +1277,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-116"
   },
   {
+    "id": "photo-117",
+    "question": "PISA 2022 natijalarida o‘qish savodxonligi va tabiiy fanlar savodxonligi ko‘rsatkichini tanlang.",
+    "options": [
+      "O‘qish savodxonligi 336 ball (79-o‘rin), tabiiy fan savodxonligi 359 ball (79-o‘rin)",
+      "O‘qish savodxonligi 336 ball (76-o‘rin), tabiiy fan savodxonligi 357 ball (77-o‘rin)",
+      "O‘qish savodxonligi 336 ball (80-o‘rin), tabiiy fan savodxonligi 354 ball (80-o‘rin)",
+      "O‘qish savodxonligi 336 ball (80-o‘rin), tabiiy fan savodxonligi 355 ball (80-o‘rin)"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: O‘qish savodxonligi 336 ball (80-o‘rin), tabiiy fan savodxonligi 355 ball (80-o‘rin)."
+  },
+  {
+    "id": "photo-118",
+    "question": "Quyidagi islohot yo‘nalishlarini ularning asosiy maqsadli natijalari bilan moslashtiring.\nYo‘nalish:\n1. Kompetensiyaviy yondashuv\n2. Raqamli ta’limni joriy etish\n3. Boshqaruv tizimini takomillashtirish\n4. O‘quvchilarni har tomonlama rivojlantirish\nNatijalar:\nA. Ta’lim jarayonining ochiqligi va samaradorligini oshirish\nB. Mustaqil fikrlash va amaliy ko‘nikmalarni shakllantirish\nC. Ichki nazorat, monitoring va rahbarlik samaradorligini kuchaytirish\nD. Ma’naviy-axloqiy tarbiya, vatanparvarlik, sport va madaniyatga jalb etish",
+    "options": [
+      "1-B, 2-C, 3-A, 4-D",
+      "1-C, 2-A, 3-B, 4-D",
+      "1-B, 2-A, 3-C, 4-D",
+      "1-A, 2-B, 3-C, 4-D"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-B, 2-A, 3-C, 4-D."
+  },
+  {
+    "id": "photo-119",
+    "question": "O‘quvchi xavfsizligi va huquqbuzarlik profilaktikasi yo‘nalishining maktab boshqaruvidagi strategik mohiyati asosan qaysi jihatda namoyon bo‘ladi?",
+    "options": [
+      "O‘quvchilarning ta’lim jarayonidagi raqobatbardoshligini oshirish va reyting ko‘rsatkichlarini yaxshilashda",
+      "O‘quvchilarni ijtimoiy faollikka jalb etish orqali ularning bo‘sh vaqtini samarali tashkil etishda va profilaktik boshqaruv yondashuvini kuchaytirishda",
+      "Xavfli xatti-harakatlarni erta aniqlash, ularning oldini olish va profilaktik boshqaruv yondashuvini kuchaytirishda",
+      "Intizomiy choralarni huquqiy asosda qo‘llash, javobgarlik mexanizmlarini tartibga solishda va profilaktik boshqaruv yondashuvini kuchaytirishda"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Xavfli xatti-harakatlarni erta aniqlash, ularning oldini olish va profilaktik boshqaruv yondashuvini kuchaytirishda."
+  },
+  {
     "question": "Google akkauntdagi dasturlar:\n1) Google Slides\n2) Google Keep\n3) Google Sheets. Vazifalar:\nA) Rasm, diagramma, chizmalar va sxemalar yaratish uchun onlayn grafik vosita\nB) Jadval va ma’lumotlar bilan ishlash uchun elektron jadval (spreadsheet) dasturi\nC) Tezkor eslatmalar, ro‘yxatlar va g‘oyalarni saqlash uchun ilova\nD) Taqdimotlarni yaratish va ko‘rsatish uchun dastur",
     "options": [
       "1-D, 2-C, 3-B",
@@ -883,6 +1331,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: 1-D, 2-C, 3-B. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-120"
+  },
+  {
+    "id": "photo-121",
+    "question": "Maktab direktori o‘quvchilarning kasbiy ehtiyojlarini aniqlash va maktabdagi umumiy muhitni xalqaro standartlar darajasida tahlil qilish maqsadida TALIS tadqiqot metodologiyasidan foydalanishga qaror qildi. Ushbu tadqiqot doirasida olinadigan ma’lumotlarning ishonchliligini qanday usul bilan ta’minlash mumkin?",
+    "options": [
+      "Ta’lim oluvchilar o‘rtasida o‘qitish sifati va maktab muhiti bo‘yicha testlar o‘tkazish orqali",
+      "Yuqori turuvchi tashkilotlar tomonidan berilgan rasmiy hisobotlarni qiyosiy tahlil qilish orqali",
+      "Maktab rahbarlari va pedagoglarning dars jarayonlarini bevosita ekspertlar tomonidan kuzatish orqali",
+      "O‘qituvchilar va direktorlarning kasbiy faoliyati yuzasidan anonim so‘rovnomalar o‘tkazish orqali"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: O‘qituvchilar va direktorlarning kasbiy faoliyati yuzasidan anonim so‘rovnomalar o‘tkazish orqali."
   },
   {
     "question": "Maktab direktori dars jarayonlarida o'qituvchi va o'quvchilarning darslikdagi mavzularni vizual media shakliga o'tkazish, ularni qiziqarli uslubda talqin etish va yangi raqamli mahsulotlar yaratish faoliyatini tahlil qildi. Ushbu yondashuv o'qituvchilarda o'quv materiallarini ijodiy anglash darajasini ko'rsatuvchi eng samarali mezon sifatida baholandi. Shu metodik tahlilda o'qituvchilarning axborotni o'ziga xos tarzda qayta ishlashi va taqdim etishi orqali namoyon bo'ladigan qaysi ko'nikmaning ta'limiy qiymati asoslab berilgan?",
@@ -913,6 +1375,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-124"
   },
   {
+    "id": "photo-125",
+    "question": "Maqsadlilik tamoyili maktab boshqaruvida qaysi boshqaruv muammosining oldini olishga xizmat qiladi?",
+    "options": [
+      "Faoliyatning tashqi talablar bilan haddan tashqari cheklanishiga",
+      "Faoliyatning bir-biriga bog‘lanmagan vazifalar asosida olib borilishiga",
+      "Faoliyatning nazorat mexanizmlariga ortiqcha tayanib qolishiga",
+      "Faoliyatning aniq maqsad va vazifalardan uzilib qolishiga"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Faoliyatning aniq maqsad va vazifalardan uzilib qolishiga."
+  },
+  {
+    "id": "photo-126",
+    "question": "Maktabda yangi tizim tezkor ravishda ishga tushirildi, biroq ko‘p o‘tmay bir qator muammolar yuzaga chiqdi: ayrim o‘qituvchilar yangi tizimning maqsadini to‘liq anglamadi, boshqalarda esa ish hajmi ortishi haqidagi xavotir kuchaydi. Ayrim sinflarda noto‘g‘ri xabarlar tarqalib, ota-onalar orasida ham savollar ko‘paydi. Yana bir muammo shundaki, mas’ullar ayrim yo‘nalishlarda belgilangan bo‘lsa-da, ularning vazifalari aniq chegaralanmagani sabab jarayon izchil ketmadi. Direktor vaziyatni tahlil qilib, muammo faqat bitta omil bilan emas, balki o‘zgarish davrida bir nechta turdagi qiyinchiliklarning bir-biriga ta’siri bilan kuchayganini tushundi.\nSavol: Axborot, kadrlar va bir-birini kuchaytiruvchi omillar bilan bog‘liq qiyinchiliklarni aks ettiruvchi uchta holatni belgilang.\n1. Reja va mas’ullar to‘liq aniqlanmaganligi sabab jarayonning ayrim bo‘g‘inlarida tashkiliy qiyinchilik yuzaga kelgan.\n2. Ota-onalar savollarining ortishi asosan tashqi qiyinchilik bo‘lib, u ichki boshqaruvdagi boshqa muammolardan mustaqil ravishda yuzaga keladi.\n3. Yangi tizim maqsadining yetarli tushuntirilmagani va noto‘g‘ri xabarlar tarqalishi axborot bilan bog‘liq qiyinchilikni kuchaytirgan.\n4. Ish hajmi ortishi haqidagi xavotir va yangi talablarni to‘liq tushunmaslik faqat psixologik omil bo‘lib, kadrlar bilan bog‘liq qiyinchilikka kirmaydi.\n5. O‘qituvchilarda yangi tartibni qabul qilishdagi ikkilanish, o‘z kuchiga ishonchsizlik va motivatsiya pasayishi kadrlar bilan bog‘liq qiyinchilik belgisi bo‘lishi mumkin.\n6. Jarayondagi qiyinchiliklar bir necha turdagi omillar bir-birini kuchaytirganda yanada murakkablashishi mumkin.",
+    "options": [
+      "1, 3, 6",
+      "1, 3, 5, 6",
+      "3, 5, 6",
+      "1, 2, 4, 6"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 3, 5, 6. Rasmdagi barcha mulohazalar va yashil javob orasidagi ziddiyatni bartaraf etish uchun savol doirasi aniqlashtirildi."
+  },
+  {
     "question": "Maktabda yangi ish boshlagan o'qituvchilar birinchi yil ichida yuqori darajada ishni tark etmoqda. Tahlil shuni ko'rsatdiki, ularga yuklama darhol to'liq berilgan va yetarli metodik yordam tashkil etilmagan. Savol: Quyidagi choralardan qaysi biri ushbu muammoni eng samarali bartaraf etadi?",
     "options": [
       "Yuklamani bosqichli oshirish va mentor biriktirish",
@@ -925,6 +1415,62 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Yuklamani bosqichli oshirish va mentor biriktirish. Manba: Test_savollari_Menejerlik (4).docx.",
     "id": "photo-127"
+  },
+  {
+    "id": "photo-128",
+    "question": "KPI tizimining ta’lim menejmentidagi asosiy akademik ustunligi matnda qaysi yondashuv orqali ochib berilgan?",
+    "options": [
+      "Pedagog faoliyatini umumiy tavsiflar asosida baholash imkoniyat rejasi bilan integratsiya qilish bilan",
+      "O‘qituvchilar faoliyatini standartlashtirish va bir xil mezonlarga bo‘ysundirish bilan",
+      "Maktab strategik maqsadlarini pedagogning individual ish rejasi bilan integratsiya qilish bilan",
+      "Baholashni faqat miqdoriy natijalarga tayanib olib borish rejasi bilan integratsiya qilish bilan"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Maktab strategik maqsadlarini pedagogning individual ish rejasi bilan integratsiya qilish bilan."
+  },
+  {
+    "id": "photo-131",
+    "question": "Direktor keskin vaziyatda qarorni tez qabul qilishi kerak edi, lekin u hissiyotga berilmay, vaziyatni tahlil qilib, xodimlar bilan muloqot orqali yechim topdi.\nSavol: Bu qaysi jihatga ko‘proq mos?",
+    "options": [
+      "Professional intizom",
+      "Rahbar pozitsiyasi",
+      "Emotsional intellekt",
+      "O‘zini boshqarish"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Emotsional intellekt."
+  },
+  {
+    "id": "photo-132",
+    "question": "Maktab direktori o‘quv ishlari bo‘yicha o‘rinbosariga 9-sinflarda bir kunda matematika (CHSB), ingliz tili, biologiya va fizika (BSB) fanlaridan summativ baholashlarni o‘tkazish bo‘yicha jadvalni tasdiqlashni buyurdi. Maktab ta’limi vazirligining amaldagi buyruqlari hamda summativ baholash tartibiga ko‘ra, ushbu vaziyatda qaysi me’yoriy talab buzilmoqda?",
+    "options": [
+      "BSB va CHSB tadbirlarini o‘tkazishda belgilangan baholash shakllari (test, loyiha, esse va boshqalar)ning o‘zaro mos kelmasligi holati.",
+      "Direktor o‘rinbosari tomonidan summativ baholashlarni o‘tkazishning texnologik xaritasi noto‘g‘ri shakllantirilganligi",
+      "Bir o‘quv kuni davomida bitta sinf uchun uch fandan ortiq summativ baholash tadbirlarini o‘tkazish taqiqlanganligi bilan bog‘liq me’yorning buzilishi.",
+      "Summativ baholash turlari (BSB va CHSB) ularning maksimal ballar miqdorining o‘zaro mutanosibligi"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Bir o‘quv kuni davomida bitta sinf uchun uch fandan ortiq summativ baholash tadbirlarini o‘tkazish taqiqlanganligi bilan bog‘liq me’yorning buzilishi.."
+  },
+  {
+    "id": "photo-134",
+    "question": "Hujjatlar va ularning mazmunini moslashtiring.\n1. Prezident farmonlari va qarorlari\n2. Vazirlar Mahkamasi qarorlari\n3. Maktabgacha va maktab ta’limi vazirligi buyruqlari\nA) Ta’lim tizimini isloh qilish, rahbar kadrlar mas’uliyatini oshirish, ta’lim samaradorligini yuksaltirish\nB) Hududiy boshqaruv organlari vakolatlari, moliyalashtirish tartibi va hisobot mexanizmlarini belgilash\nC) Maktab faoliyatini tashkil etish, o‘quv yuklamalari, boshqaruv tuzilmasi, nazorat va monitoringni belgilash\nD) Direktor va o‘rinbosarlar vazifalari, ichki nazorat, hujjat yuritish, pedagoglar faoliyatini baholash",
+    "options": [
+      "1-A, 2-C, 3-D",
+      "1-B, 2-A, 3-D",
+      "1-B, 2-C, 3-A",
+      "1-D, 2-A, 3-C"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-A, 2-C, 3-D."
   },
   {
     "question": "Maktab rahbari har bir pedagogni KPI asosida baholashni xohlaydi. Agar maqsad o'quvchilarning ta'lim darajasini oshirish va sifat ko'rsatkichlarini monitoring qilish bo'lsa, qaysi ko'rsatkich asosiy hisoblanadi?",
@@ -941,6 +1487,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-135"
   },
   {
+    "id": "photo-136",
+    "question": "Davolanayotgan bolalar ta’limini tashkil qilish mexanizmlarini moslashtiring.\n1. O‘quv jarayonini moslashtirish mexanizmi\n2. Individual yondashuv mexanizmi\n3. Baholash tizimini tashkil etish mexanizmlari\nA) Sinovlar hajmini kamaytirish, jamlovchi usullardan voz kechish, og‘zaki fikr-mulohazalar hamda o‘quvchining shaxsiy ishlari, jamlanmasi, portfolio orqali rivojlanish dinamikasini kuzatish.\nB) O‘quv materiallarini qisqa, 30 daqiqalik modullarga bo‘lish, fanlar hajmini qisqartirish, asosiy mavzular ketma-ketligini tibbiy muolajalar vaqtiga ko‘ra kechiktirish yoki jadvalga solish.\nC) Bolaning kognitiv, ruhiy-emotsional holati va shifokor tashxisi asosida uning haftalik yuklama darajasini, darslar davomiyligini hamda fanlar ustuvorligini qat’iy shaxsiylashtirish.\nD) Ta’lim jarayonining davolash muolajalariga xalaqit bermasligini ta’minlash, tibbiyot xodimlari bilan doimiy hamkorlik qilish hamda bolalarda kasallikka nisbatan ijobiy munosabatni shakllantirish.",
+    "options": [
+      "1-C, 2-D, 3-A",
+      "1-B, 2-C, 3-A",
+      "1-A, 2-C, 3-D",
+      "1-D, 2-B, 3-C"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 1-B, 2-C, 3-A."
+  },
+  {
     "question": "Quyidagilardan qaysilari ta’lim xizmatlari sifatini ta’minlash yo‘llari sifatida ko‘rsatilgan?\nA) Baholash natijalarini yakuniy nazorat bilan umumlashtirib tahlil qilish\nB) O‘qituvchilarning kasbiy rivojlanishi va metodik hamkorligini yo‘lga qo‘yish\nC) O‘quv dasturi, dars ishlanmalari va baholash mezonlarining uyg‘unligini ta’minlash\nD) Xavfsiz va sog‘lom psixologik muhitni shakllantirish\nE) O‘quvchi va ota-onalar bilan muntazam teskari aloqa o‘rnatish",
     "options": [
       "B, C, D, E",
@@ -955,6 +1515,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-138"
   },
   {
+    "id": "photo-139",
+    "question": "Pedagog davlat tizimidagi bo‘sh ish o‘rinlarini qidirayotgan bo‘lib, u faqat milliy vakansiyalar bazasi va ijtimoiy himoya tizimi orqali ish topishni maqsad qilmoqda. Ushbu vaziyat qaysi portalga mos keladi?",
+    "options": [
+      "Tanlov.uzedu.uz / Vacancy.argos.uz",
+      "Ishplus.uz / ish.plus.uz",
+      "It.uzedu.uz (Vacancy)",
+      "Ish.mehnat.uz (My.Mehnat.uz)"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Ish.mehnat.uz (My.Mehnat.uz)."
+  },
+  {
     "question": "Maktabda moliyaviy ehtiyojlar ko‘p, ammo rejalashtirishda barcha xarajatlar bir qatorda ko‘rildi. Natijada zarur to‘lovlar bilan ta’lim sifatiga ta’sir qiluvchi sarflar o‘rtasidagi ustuvorlik chalkashdi. Bu holatda qaysi yondashuv yetarli ishlamagan?",
     "options": [
       "Xarajatlarni majburiylik va natijadorlik bo‘yicha ajratish yondashuvi",
@@ -967,6 +1541,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Xarajatlarni majburiylik va natijadorlik bo‘yicha ajratish yondashuvi. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-140"
+  },
+  {
+    "id": "photo-141",
+    "question": "Yagona identifikatsiya tizimidan (OneID) yuridik shaxs sifatida foydalanishning boshqaruvdagi asosiy afzalligi nimada namoyon bo‘ladi?",
+    "options": [
+      "Maktab rahbariga barcha elektron platformalarda cheklanmagan huquqlar berilishida",
+      "Davlat va xo‘jalik boshqaruvi portallariga yagona autentifikatsiya orqali kirish imkoniyatida",
+      "Elektron raqamli imzoni tizim ichida majburiy yangilash autentifikatsiya orqali kirish imkoniyatida",
+      "Ta’lim muassasasining barcha ichki hujjatlarini avtomatik tasdiqlash autentifikatsiya orqali kirish imkoniyatida"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Davlat va xo‘jalik boshqaruvi portallariga yagona autentifikatsiya orqali kirish imkoniyatida."
   },
   {
     "question": "Boshqaruv qarorlarini qabul qilish va qarorlarning bajarilishini tashkil etish bosqichlarining to‘g‘ri ketma-ketligini aniqlang:\n1) Mezonlarini tanlash\n2) Vaziyatni tahlil qilish\n3) Muammoni aniqlash\n4) Muqobil variantlarni tanlash\n5) Muqobil variantlarni aniqlash",
@@ -995,6 +1583,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Shartnoma tuzish hamda hisobot berish majburiyatlarini belgilash. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-143"
+  },
+  {
+    "id": "photo-144",
+    "question": "Maktab direktori o‘z muassasasining hududiy o‘ziga xosligi va o‘qituvchilar jamoasining real imkoniyatlarini chuqur tahlil qilmasdan, yuqori turuvchi organlar tomonidan berilgan umumiy tavsiyalarni tahlilsiz “qolip” ko‘rinishida tatbiq etishda davom etmoqda. Natijada esa maktabdagi real muammolar yechilmay qolmoqda. Ushbu holatda boshqaruv jarayonida qaysi turdagi muammo yoki kamchilik namoyon bo‘lmoqda?",
+    "options": [
+      "Nazorat va korrupsiyaga oid xavflar",
+      "Malaka va boshqaruv ko‘nikmalarining yetishmasligi",
+      "Jamoa bilan ishlashdagi muammolar",
+      "Statistika va axborotni boshqarishdagi noaniqlik"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Malaka va boshqaruv ko‘nikmalarining yetishmasligi."
   },
   {
     "question": "Maktab direktori yangi o‘quv yili uchun rivojlanish dasturini ishlab chiqmoqda. U “Dalilga asoslangan boshqaruv” tamoyiliga tayanib, shaxsiy taxminlarga tayanmaslik va muassasasidagi muhit hamda resurslar holatini aniq o‘lchanadigan ko‘rsatkichlar asosida xolis baholashni maqsad qilmoqda. Monitoring jarayonida direktor birinchi navbatda qaysi ko‘rsatkichlar bazasiga tayanishi lozim?",
@@ -1081,6 +1683,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-152"
   },
   {
+    "id": "photo-153",
+    "question": "Maktabda uzoq muddatli reja asosida ish olib borilgach, ota-onalar va hamkorlar ishonchi sezilarli oshdi.\nSavol: Bu qaysi natijaga ko‘proq mos?",
+    "options": [
+      "Obro‘",
+      "Tejamkorlik",
+      "Barqarorlik",
+      "Samaradorlik"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Obro‘."
+  },
+  {
     "question": "Tushunchalarni ta’riflari bilan moslashtiring:\n1) Moslashuvchanlik\n2) O‘zgarish.\nA) Jarayon, u tadbir yoki hodisa emas; innovatsiya o‘z-o‘zidan yakunlanmaydi va inqirozga uchragan tashabbusning aksi sifatida qaraladi\nB) Tashkiliy tuzilmani tubdan isloh qilish, lavozim yo‘riqnomalarini majburiy yangilash va krizis davrida qat’iy ma’muriy nazorat o‘rnatish choralari majmuasi\nC) O‘zgarish jarayoniga va uni joriy etish harakatiga munosabat; moslashuvchanlik holati yagona emas",
     "options": [
       "1-A, 2-C",
@@ -1093,6 +1709,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "hard",
     "explanation": "Manba faylidagi javob kaliti: 1-C, 2-A. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-154"
+  },
+  {
+    "id": "photo-155",
+    "question": "Inklyuziv sinfda o‘quvchilarni kichik guruhlarga ajratadi. Vazifa bajarish jarayonida o‘quvchilar bir-biriga yordam berish, fikr almashish va umumiy mas’uliyatni his qilish orqali jamoaviy loyihalarni yakunladilar. Natijada o‘quvchilarda hamkorlik darajasi sezilarli darajada oshdi. Ushbu natija jadvalning qaysi bandi bilan izohlanadi?",
+    "options": [
+      "Ijtimoiy tafakkur barqarorligi",
+      "Ijtimoiy va kommunikativ ko‘nikmalarni rivojlantirish",
+      "Ijtimoiy lift funksiyasi",
+      "Ta’limdagi cheklovlar talqinining o‘zgartirilishi"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Ijtimoiy va kommunikativ ko‘nikmalarni rivojlantirish."
+  },
+  {
+    "id": "photo-156",
+    "question": "Maktabda kadrlar barqarorligini ta’minlash va strategik inson resurslarini boshqarish uchun qaysi chora-tadbirlar eng maqbul?\nA) Fanlar kesimida o‘rta muddatli kadrlar ehtiyojini tahlil qilish, ehtimoliy bo‘shliqlarni oldindan ko‘rish va ichki kadrlar zaxirasini shakllantirish imkoniyatlarini belgilash\nB) Mehnat intizomini mustahkamlash maqsadida umumiy talablarni qayta ko‘rib chiqish va barcha bo‘limlarda nazorat mexanizmlarini bir xilda qo‘llash\nC) Yangi o‘qituvchilar uchun moslashuv jarayonini tizimlashtirish: mentorlik, bosqichma-bosqich yuklama, dars tahlili va rivojlantiruvchi fikr-mulohazalarni joriy etish\nD) Faoliyatni boshqarish tizimini rivojlanishga yo‘naltirish: aniq kutilmalar, muntazam kuzatuv, shaffof mezonlar va takomillashtirishga xizmat qiluvchi feedback\nE) Motivatsiya siyosatida moddiy rag‘batlantirish mexanizmlarini asosiy tayanch sifatida ko‘rib chiqish\nF) O‘qituvchilarning maktabda qolishiga ta’sir etuvchi nomoddiy omillarni kuchaytirish: kasbiy yutuqlarni tan olish, ishtirokni oshirish, muloqot va qo‘llab-quvvatlash muhitini rivojlantirish\nG) Ichki yetakchilarni aniqlash va ularni strategik delegatsiya orqali rahbarlik va metodik yetakchilik rollariga tayyorlash",
+    "options": [
+      "A, B, C, D, G",
+      "A, C, D, E, F",
+      "A, C, D, F, G",
+      "B, C, D, E, F"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: A, C, D, F, G."
   },
   {
     "question": "Kasb tushunchasining mazmuniy chegaralariga eng mos keluvchi faoliyat tavsifi qaysi variantda ifodalangan?",
@@ -1151,6 +1795,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-162"
   },
   {
+    "id": "photo-163",
+    "question": "Kelajakda insondek fikrlash va qaror qabul qilish bilan birga, o‘zini o‘zi uzluksiz takomillashtira oladigan hamda barcha sohalarda inson aql-idrokidan ustun bo‘ladigan sun’iy intellekt turi qaysi javobda to‘g‘ri ko‘rsatilgan?",
+    "options": [
+      "Super SI",
+      "Tor SI",
+      "Umumiy SI",
+      "Neyro SI"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Super SI."
+  },
+  {
+    "id": "photo-165",
+    "question": "Maktab direktori o‘zini har tomonlama mukammal rahbar deb hisoblar edi. Biroq so‘nggi vaqtlarda jamoa hamda xodimlar orasida rahbar faoliyatiga nisbatan yashirin va ochiq salbiy fikrlar sezila boshladi. O‘zidagi kamchiliklarni xolis aniqlab, o‘z ustida ishlash uchun rahbar eng avvalo qaysi baholash usulini tanlashi to‘g‘ri bo‘ladi?",
+    "options": [
+      "360 darajali baholash",
+      "Individual refleksiya",
+      "O‘zini o‘zi tahlil qilish",
+      "Tashqi ma’muriy audit"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 360 darajali baholash."
+  },
+  {
+    "id": "photo-166",
+    "question": "6-sinf o‘quvchilarining kasbiy faoliyati va qiziqishlarini rivojlantirishning asosiy maqsadi qaysi javobda to‘g‘ri va aniq ko‘rsatilgan?",
+    "options": [
+      "O‘quvchilar uchun chuqurlashtirilgan akademik ta’lim muhiti yaratiladi hamda muayyan fanlar bo‘yicha tor mutaxassislik beriladi",
+      "O‘quvchilar uchun turli kasb-hunar maskanlariga ekskursiya tashkil etiladi hamda ishlab chiqarish obyektlari bilan tanishtiriladi",
+      "O‘quvchilarda mehnat va turli kasblar haqida ilk tasavvur shakllantiriladi hamda boshlang‘ich amaliy ko‘nikmalar poydevori yaratiladi",
+      "O‘quvchilarning kasbiy faoliyati va qiziqishlari rivojlantiriladi hamda kelajakdagi kasbiy tanlovga tayyorgarlikning asosi yaratiladi"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: O‘quvchilarning kasbiy faoliyati va qiziqishlari rivojlantiriladi hamda kelajakdagi kasbiy tanlovga tayyorgarlikning asosi yaratiladi."
+  },
+  {
     "question": "Reintegratsiya tushunchasiga berilgan eng to‘g‘ri ta’rifni aniqlang.",
     "options": [
       "Alohida ehtiyojli o‘quvchining umumta’lim maktabi muhitiga va sinf jamoasiga qo‘shilishi",
@@ -1163,6 +1849,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "case",
     "explanation": "Manba faylidagi javob kaliti: Uzoq muddatli davolanishdan so‘ng o‘quvchining asosiy ta’lim muhitiga, ijtimoiy hayotga va tengdoshlar jamoasiga bosqichma-bosqich qaytishi. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-168"
+  },
+  {
+    "id": "photo-169",
+    "question": "Xalqaro baholash tadqiqotlari va ularning davriyligi haqida berilgan to‘g‘ri ma’lumotni aniqlang.",
+    "options": [
+      "Boshlang‘ich sinf o‘quvchilarining matnni tushunish va o‘qish savodxonligi darajasini baholash xalqaro tadqiqoti 2000-yildan yo‘lga qo‘yilgan bo‘lib, har 3 yilda (2025-yildan e’tiboran har 4 yilda) o‘tkaziladi",
+      "O‘quvchi yoshlarning o‘qish, matematika, tabiiy fanlar bo‘yicha savodxonligi va hayotiy ko‘nikmalarini baholash tadqiqoti 2000-yildan yo‘lga qo‘yilgan bo‘lib, har 3 yilda (2025-yildan e’tiboran har 4 yilda) o‘tkaziladi",
+      "O‘quvchi yoshlarning raqamli savodxonlik hamda kreativ fikrlash ko‘nikmalarini baholash xalqaro tadqiqoti 2000-yildan yo‘lga qo‘yilgan bo‘lib, har 3 yilda (2025-yildan e’tiboran har 4 yilda) o‘tkaziladi",
+      "4 va 8-sinf o‘quvchilarining matematika hamda tabiiy fanlar bo‘yicha bilim va ko‘nikmalarini baholash tadqiqoti 2000-yildan yo‘lga qo‘yilgan bo‘lib, har 3 yilda (2025-yildan e’tiboran har 4 yilda) o‘tkaziladi"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: O‘quvchi yoshlarning o‘qish, matematika, tabiiy fanlar bo‘yicha savodxonligi va hayotiy ko‘nikmalarini baholash tadqiqoti 2000-yildan yo‘lga qo‘yilgan bo‘lib, har 3 yilda (2025-yildan e’tiboran har 4 yilda) o‘tkaziladi."
+  },
+  {
+    "id": "photo-170",
+    "question": "Maktab direktori o‘quv yili davomida tasdiqlangan smeta hamda me’yoriy hujjatlarga muvofiq maktab ehtiyojlari uchun zaruriy moddiy boyliklarni xarid qilish va tegishli to‘lovlarni o‘z vaqtida amalga oshirish jarayonini belgilangan me’yorlar hamda moliyaviy intizomga qat’iy rioya etgan holda tashkil etdi. Ushbu holatda moliyaviy boshqaruvning qaysi tamoyili eng avvalo namoyon bo‘ladi?",
+    "options": [
+      "Samaradorlik",
+      "Shaffoflik va hisobdorlik",
+      "Riskka sezgir boshqaruv",
+      "Qonuniylik va me’yoriylik"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Qonuniylik va me’yoriylik."
+  },
+  {
+    "id": "photo-171",
+    "question": "Tashkilot direktori huquqiy qarorlarni qabul qilish jarayonida xatoliklardan saqlanish va boshqarish sifatini oshirishni maqsad qilgan, shu maqsadda u yuqori tashkilotlar bilan muntazam aloqani yo‘lga qo‘ymoqchi va tajribali mutaxassislarning ekspert fikrini hisobga oladigan mexanizmlarni joriy etishni rejalashtirdi. Bunda qaysi yo‘l uning huquqiy savodxonligini bevosita mustahkamlaydi?",
+    "options": [
+      "Maslahat va hamkorlikni yo‘lga qo‘yish",
+      "Doimiy huquqiy bilimlarni yangilab borish",
+      "Amaliy huquqiy ko‘nikmalarni shakllantirish",
+      "Malaka oshirish va tajriba almashish seminarlari"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Maslahat va hamkorlikni yo‘lga qo‘yish."
   },
   {
     "question": "Past o‘zlashtirish sabablarini diagnostika qilish yo‘nalishlarini ta’riflari bilan moslashtiring:\n1) Kognitiv to‘siqlar\n2) Psixologik muhit\n3) Metodik xatolar.\nA) O‘qituvchi tushuntirish usuli o‘quvchining qabul qilish xususiyatiga mos kelmasligi natijasida mavzu yetarli o‘zlashtirilmaydi\nB) O‘quvchilarning past natijasi ortida nosog‘lom muhit, tazyiq yoki salbiy ijtimoiy omillar yotadi\nC) Past baholarning asosiy sababi sifatida avvalgi bosqichlarda mavzular o‘rtasida bilim uzilishi va bo‘shliqlar paydo bo‘lgan bo‘ladi\nD) O‘quvchilar davomat ko‘rsatkichlari asosida umumiy noto‘g‘ri xulosa chiqarilib, intizomiy choralar qo‘llanilmaydi",
@@ -1207,6 +1935,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-174"
   },
   {
+    "id": "photo-175",
+    "question": "Maktabda rag‘batlantirish ayrim rahbarlarga yaqin bo‘lgan xodimlarga berilmoqda, yuqori natija ko‘rsatgan ayrim o‘qituvchilar e’tibordan chetda qolmoqda. Jamoada adolatsizlik hissi shakllanib, ichki nizolar ortgan, ba’zi pedagoglar o‘quvchilar manfaatidan ko‘ra shaxsiy manfaatini ustun qo‘ya boshlagan. Baholash jarayonida ham xolislik pasaygani sezilmoqda. O‘qituvchilar o‘z qarorlarining maktab obro‘siga ta’siri haqida yetarlicha o‘ylamayapti. Natijada ta’lim sifati va ota-onalar ishonchi pasaymoqda. Rahbar vaziyatni tahlil qilib muammoni chuqurroq omillar bilan bog‘liqligini anglaydi.\nSavol: Mazkur vaziyatda manfaatlar to‘qnashuvining ildiz sababini bartaraf etish uchun eng maqbul chora qaysi?",
+    "options": [
+      "Fiziologik omillarni bartaraf etish, xolislikni tiklash bo‘yicha tizimli choralarni amalga oshirish",
+      "Axloqiy va ijtimoiy omillarni adolatli bartaraf etish bo‘yicha izchil choralarni amalga oshirish",
+      "Moliyaviy va iqtisodiy omillarni nazorat va qoidabuzarliklarga nisbatan choralarni amalga oshirish",
+      "Tashkiliy omillarni bartaraf etish va moddiy rag‘batni kuchaytirish choralarini amalga oshirish"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: Axloqiy va ijtimoiy omillarni adolatli bartaraf etish bo‘yicha izchil choralarni amalga oshirish. Rasmda A belgilangan, lekin berilgan vaziyat axloqiy va ijtimoiy omillarga tegishli. Mashqda B tanlandi."
+  },
+  {
+    "id": "photo-176",
+    "question": "Gospital maktabda (shifoxona huzuridagi ta’lim muassasasida) o‘quv jarayonini tashkil etish mezonlari va ularning tub mazmuniga xos bo‘lgan ta’riflarni to‘g‘ri moslashtiring.\n1. O‘quv reja va dasturlarini moslashtirish mezonlari\n2. Individual yondashish mezonlari\n3. Boladagi ehtiyojlarni e’tiborga olish mezonlari\nA) Sinovlar hajmini kamaytirish, baholashda o‘quvchining shaxsiy ishlar natijasini (portfolio) o‘rganish va erishilgan rivojlanish dinamikasini baholab borish\nB) O‘quv materiallarini qisqa 30 daqiqalik modullarga bo‘lish, asosiy mavzular ketma-ketligini tibbiy muolajalar vaqtiga ko‘ra moslashtirilgan jadvalga solish\nC) Bolaning kognitiv, ruhiy-emotsional holati hamda joriy tashxisi asosida uning faollik yuklamasini va darslar davomiyligini qayta shakllantirish\nD) Ta’lim jarayonining davolash muolajalariga xalaqit bermasligini ta’minlash, tibbiyot xodimlari bilan doimiy hamkorlik qilish va bolada kasallikka nisbatan ijobiy munosabatni shakllantirish",
+    "options": [
+      "1-B, 2-D, 3-A",
+      "1-C, 2-A, 3-D",
+      "1-B, 2-C, 3-D",
+      "1-A, 2-B, 3-C"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 1-B, 2-C, 3-D. Rasmda 1-B, 2-D, 3-A belgilangan. Ta’riflar mazmuniga muvofiq 1-B, 2-C, 3-D tanlandi."
+  },
+  {
+    "id": "photo-177",
+    "question": "Kasb standartiga muvofiq umumiy o‘rta ta’lim muassasasini rivojlantirish hamda o‘quv-tarbiya jarayoniga doir mehnat vazifalari mazmuni qaysi javobda to‘g‘ri va aniq ko‘rsatilgan?",
+    "options": [
+      "Natijaga erishish uchun moliyaviy, moddiy va kadrlar resurslarini safarbar etuvchi hamda samarali ta’minlovchi menejer vazifasini bajaradi",
+      "O‘quvchilarning DTS talablarini bajarishini ta’minlovchi va ta’lim sifatini oshirishga yo‘naltirilgan rejasini tuzuvchi metodist vazifasini bajaradi",
+      "O‘quv jarayonini metodik jihatdan muvofiqlashtiruvchi va jamoa intizomi hamda kasbiy faoliyatni qat’iy nazorat qiluvchi tashkilotchi vazifasini bajaradi",
+      "Ta’lim muassasasining ochiqligini ta’minlovchi va kuzatuv kengashi bilan hamkorlikda jamoatchilik nazoratini o‘rnatuvchi hisobdor vazifasini bajaradi"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Natijaga erishish uchun moliyaviy, moddiy va kadrlar resurslarini safarbar etuvchi hamda samarali ta’minlovchi menejer vazifasini bajaradi."
+  },
+  {
     "question": "Maktabda yangi elektron jurnal tizimini joriy etish jarayonida ikki nafar tajribali o‘qituvchi o‘rtasida kelishmovchilik yuzaga keldi. Maktab direktori vaziyatni chuqur o‘rganmasdan turib, yig‘ilishda har ikki tomonni bir vaqtning o‘zida muhokamaga chaqirdi va zudlik bilan murosaga kelishni talab qildi. Natijada tomonlar o‘z pozitsiyalarida qoldi, konflikt yanada kuchaydi. Mazkur vaziyatda konfliktni samarali hal etish uchun maktab rahbari harakatlarni qaysi ketma-ketlikda amalga oshirishi lozim edi?\n1) Muqobil yechimlarni belgilash\n2) Holat bo‘yicha faktlarni aniqlash\n3) Tomonlarni tinglash\n4) Kelishuvga erishish va monitoring",
     "options": [
       "3-2-1-4",
@@ -1221,6 +1991,48 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-178"
   },
   {
+    "id": "photo-179",
+    "question": "Maktab direktori muassasada yangi o‘zgarish va islohotlarni joriy etish uchun mas’ullarni tayinladi, aniq muddatlarni belgiladi va zaruriy sharoitlarni yaratib berdi. Dastlabki bosqichda ishlar ko‘zlanganidek rivojlandi, biroq vaqt o‘tishi bilan nazorat va e’tibor susayganligi sababli jarayonda o‘sish sekinlashdi. Ushbu holatda rahbar faoliyatida eng avvalo boshqaruvning qaysi tamoyili yetishmadi?",
+    "options": [
+      "Boshqaruv faoliyatida qarorlar ijrosining qonuniy va me’yoriy asoslarga to‘liq mosligini ta’minlash",
+      "Boshqaruv faoliyatida monitoring va qo‘llab-quvvatlashning uzluksizligi hamda uzviyligini ta’minlash",
+      "Boshqaruv faoliyatida jamoaviy mas’uliyat va vakolatlarni adolatli taqsimlash ko‘nikmasini namoyon etish",
+      "Boshqaruv faoliyatida topshiriqlar ijrosini va resurslar taqsimotini qat’iy izchillikda tashkil etish"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Boshqaruv faoliyatida monitoring va qo‘llab-quvvatlashning uzluksizligi hamda uzviyligini ta’minlash."
+  },
+  {
+    "id": "photo-180",
+    "question": "Mediasavodxonlik ko‘nikmalarini ta’riflari bilan moslashtiring.\n1. Ijodiy media ko‘nikmasi\n2. Ijtimoiy-kommunikativ ko‘nikma\n3. Tanqidiy tahlil ko‘nikmasi\nA) Ota-onalar va jamoatchilik bilan elektron tizimlar orqali avtomatik tarzda xabar hamda ma’lumot almashish\nB) Media kontentlarini va axborot oqimini tahliliy vositalar orqali mazmunli, mantiqiy va xolis talqin qilish\nC) Media muhiti orqali faol muloqotga kirishish, o‘zaro hamkorlik qilish hamda turli media rollarini bajarish\nD) Media mahsulotlarini ijodiy jihatdan idrok etish, ularni mustaqil yaratish va badiiy-vizual shaklda talqin etish",
+    "options": [
+      "1-A, 2-B, 3-C",
+      "1-D, 2-C, 3-B",
+      "1-C, 2-D, 3-A",
+      "1-B, 2-D, 3-C"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 1-D, 2-C, 3-B."
+  },
+  {
+    "id": "photo-181",
+    "question": "Maktab direktori o‘z muassasasining hududiy o‘ziga xosligi va o‘qituvchilar jamoasining real imkoniyatlarini tahlil qilmasdan, yuqori turuvchi organlar tomonidan berilgan umumiy ko‘rsatmalarni tahlilsiz, “qolip” ko‘rinishida tatbiq etishda davom etmoqda. Bu esa maktabdagi real muammolarning yechilmay qolishiga sabab bo‘lmoqda. Mazkur vaziyatda rahbar faoliyatida eng avvalo qaysi boshqaruv bo‘shlig‘i (nuqsoni) yaqqol namoyon bo‘lmoqda?",
+    "options": [
+      "Boshqaruv faoliyatida vakolatlarni o‘z vaqtida va adolatli taqsimlay olmaslikda namoyon bo‘ladigan avtoritarizm va bosim",
+      "Boshqaruv faoliyatida kelgusi rivojlanish bosqichlarini to‘liq ko‘ra bilmaslikda namoyon bo‘ladigan strategik bo‘shliq",
+      "Boshqaruv faoliyatida topshiriqlarni ko‘r-ko‘rona va yuzaki ijro etishda namoyon bo‘ladigan formalizm va rasmiyatchilik",
+      "Boshqaruv faoliyatida jamoaning emotsional holati hamda ehtiyojini anglamaslikda namoyon bo‘ladigan sovuqqonlik"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Boshqaruv faoliyatida topshiriqlarni ko‘r-ko‘rona va yuzaki ijro etishda namoyon bo‘ladigan formalizm va rasmiyatchilik."
+  },
+  {
     "question": "Maktabning strategik boshqaruvida qo‘llaniladigan tahlil va boshqaruv vositalarini to‘g‘ri tarifi bilan moslashtiring:\n1) SWOT\n2) PEST\n3) SMART.\nA) Ta’lim muassasasi faoliyatiga ta’sir etuvchi siyosiy, iqtisodiy, ijtimoiy va texnologik omillarni tahlil qilish usuli\nB) Maktabning kuchli va zaif tomonlari, tashqi imkoniyat va xavf-xatarlarni aniqlashga xizmat qiluvchi tahlil modeli\nC) Maqsadlarni aniq, o‘lchovli, erishish mumkin, muhim va vaqt bilan bog‘langan holda belgilash mezonlari majmui\nD) Rahbar faoliyati va mavjud infratuzilma resurslarini taqsimlash va ko‘rsatkichlarini baholash mezoni",
     "options": [
       "1-B, 2-A, 3-C",
@@ -1233,6 +2045,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "hard",
     "explanation": "Manba faylidagi javob kaliti: 1-B, 2-A, 3-C. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-182"
+  },
+  {
+    "id": "photo-183",
+    "question": "Ingliz tili o‘qituvchisi dars jarayonida zamonaviy pedagogik va axborot-kommunikatsiya texnologiyalaridan, interaktiv metodlardan unumli foydalangan holda mashg‘ulotlarni tashkil etmoqda. Ushbu holat pedagoglar faoliyatini baholashning qaysi mezoniga muvofiq baholanadi?",
+    "options": [
+      "Dars mashg‘ulotlarida o‘quvchilarning o‘zlashtirish va bilim darajasini ifodalovchi o‘quv-tarbiya natijadorligi",
+      "Dars mashg‘ulotlarida va faoliyatda mehnat intizomi hamda odob normalarini ifodalovchi kasbiy etika va intizomi",
+      "Dars mashg‘ulotlaridan tashqari tashabbuskorlik hamda amaliy faollikni ifodalovchi ijtimoiy-pedagogik faolligi",
+      "Dars mashg‘ulotlarini interaktiv usullar va AKT bilan tashkil etishni ifodalovchi kasbiy bilim va kompetensiyasi"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Dars mashg‘ulotlarini interaktiv usullar va AKT bilan tashkil etishni ifodalovchi kasbiy bilim va kompetensiyasi."
   },
   {
     "question": "O‘quvchilarning alohida toifalari va ularga xos bo‘lgan pedagogik-psixologik xususiyatlarni to‘g‘ri moslashtiring:\n1) Til to‘sig‘i mavjud bolalar\n2) Iqtidorli va intellektual salohiyatli bolalar\n3) Deviant xulqli bolalar.\nA) Davlat tilini yetarli darajada bilmaslik, soddalashtirilgan tushuntirish va qo‘shimcha til ko‘maklariga muhtojlik\nB) Mustaqil va tanqidiy fikrlash ko‘nikmasi yuqori, tez o‘zlashtiruvchi, ammo moslashuvchanlikda alohida yondashuv talab etilishi\nC) Ijtimoiy-axloqiy va huquqiy me’yorlardan chetga chiqish, profilaktik hamda psixologik qo‘llab-quvvatlashga ehtiyojdorlik",
@@ -1277,6 +2103,62 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-186"
   },
   {
+    "id": "photo-187",
+    "question": "Umumiy o‘rta ta’lim muassasasida rahbarning ichki nazorat va teskari aloqa (feedback) jarayonining to‘g‘ri ketma-ketligini aniqlang.\n1. Kamchiliklar aniqlanadi va muammolar tahlil qilinadi.\n2. Rahbar tavsiyalar beradi va tuzatish choralarini belgilaydi.\n3. Rahbar darslarni kuzatadi va nazorat jarayonini amalga oshiradi.\n4. Rahbar zarur yordamni ko‘rsatadi va jarayonni yaxshilaydi.",
+    "options": [
+      "3–1–2–4",
+      "1–2–4–3",
+      "1–4–2–3",
+      "2–3–4–1"
+    ],
+    "answer": 0,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 3–1–2–4. Rasmda 3-2-1-4 belgilangan. Kuzatuv, tahlil, tavsiya va yordam ketma-ketligi 3-1-2-4 qilib tuzatildi."
+  },
+  {
+    "id": "photo-188",
+    "question": "Zamonaviy ta’lim tizimining kamchiliklarini izohlari bilan moslashtiring.\n1. Ijtimoiy o‘zaro munosabatlarning yetishmasligi\n2. Chalg‘ish imkoniyati\n3. O‘quvchilarning izolyatsiya qilinishi\nA) Kam motivatsiyaga ega o‘quvchilar diqqatini o‘qishdan ko‘ra boshqa faoliyatga ham qaratadi va o‘qish jarayonida chetlashadi.\nB) O‘quvchilar tashqi dunyodan uzilib, o‘zlarini yolg‘iz, ajralgan his qiladi, ularning olgan bilimi o‘quvchining bilishigagina bog‘liq bo‘ladi.\nC) Onlayn o‘quv kurslari mustaqil o‘tkazilganligi o‘quvchilarning tengdoshlari bilan muloqotini cheklab, ijtimoiy ko‘nikmalarni rivojlantirishini qiyinlashtiradi.\nD) O‘quvchilarning qiziqishi va bilimini oshirish uchun o‘qituvchilarni jalb etgan holda faqat nazariy mashg‘ulotlarni o‘zlashtiradi.",
+    "options": [
+      "1-A, 2-C, 3-D",
+      "1-C, 2-B, 3-D",
+      "1-C, 2-A, 3-B",
+      "1-D, 2-A, 3-C"
+    ],
+    "answer": 2,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: 1-C, 2-A, 3-B."
+  },
+  {
+    "id": "photo-189",
+    "question": "Moliyaviy resurslarni boshqarish bosqichlarining to‘g‘ri ketma-ketligini belgilang.\n1. Mablag‘ ajratish\n2. Ehtiyojni aniqlash\n3. Nazorat\n4. Reja tuzish\n5. Tahlil va takomillashtirish\n6. Xarid / ijro",
+    "options": [
+      "2–1–4–6–3–5",
+      "2–4–1–6–3–5",
+      "4–2–1–6–5–3",
+      "2–4–6–1–3–5"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmning o‘qilmagan qismi mazmun asosida tiklangan mashq. Javob: 2–4–1–6–3–5."
+  },
+  {
+    "id": "photo-192",
+    "question": "Maktab direktori muassasani rivojlantirish va ta’lim sifatini oshirish bo‘yicha muhim strategik qarorlar qabul qilish jarayonida soha mutaxassislaridan iborat ekspertlar fikrini oldi. Ushbu amaliyot rahbar faoliyatida eng avvalo qaysi maqsadga xizmat qiladi?",
+    "options": [
+      "Boshqaruv jarayonida intizomni kuchaytirish uchun me’yoriy va ijro intizomini ta’minlash",
+      "Boshqaruv jarayonida adolatni ta’minlash uchun ma’muriy va ishchanlik muhitini saqlash",
+      "Boshqaruv jarayonida ochiqlikni oshirish uchun monitoring va jamoat nazoratini o‘rnatish",
+      "Boshqaruv jarayonida samaradorlikka erishish uchun maslahat va hamkorlikni yo‘lga qo‘yish"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Boshqaruv jarayonida samaradorlikka erishish uchun maslahat va hamkorlikni yo‘lga qo‘yish."
+  },
+  {
     "question": "Maktab hisob raqamida yetarli mablag‘ bo‘lishiga qaramay, direktor tomonidan imzolangan to‘lov topshiriqnomasi yuqori turuvchi moliya organi tomonidan rad etildi. Sababi, amalga oshirilgan xarajat tasdiqlangan smeta bandida ko‘rsatilmagan va tegishli dalolatnomalar bilan asoslanmaganligi edi. Ushbu holatda rahbar qaysi tizimli xavf nuqtasiga e’tibor bermagan?",
     "options": [
       "Korrupsiyaviy risk",
@@ -1305,6 +2187,34 @@ export const IMTIHON_TESTLARI: Question[] = [
     "id": "photo-195"
   },
   {
+    "id": "photo-196",
+    "question": "Maktab o‘quvchilari va o‘qituvchilar dars jarayonida ma’lumotlarni qidirish va tahlil qilish uchun zamonaviy sun’iy intellekt texnologiyalaridan foydalanishni boshladilar. Maktab direktori ushbu yangiliklarning dars o‘tishga xalaqit beruvchi omil sifatida taqiqlash o‘rniga mazkur vositalardan o‘qituvchilarning ish samaradorligini oshirish va vaqtni tejashda qanday foydalanish mumkinligi bo‘yicha maxsus seminar tashkil etdi. Direktorning ushbu yondashuvi rahbar shaxsining qay bir xususiyatini ifodalaydi?",
+    "options": [
+      "Ish va hayot muvozanati",
+      "Muvaffaqiyatsizlikka munosabat",
+      "Hissiy intellekt",
+      "Moslashuvchanlik"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Moslashuvchanlik."
+  },
+  {
+    "id": "photo-197",
+    "question": "Direktor yangi tartib bo‘yicha buyruq chiqardi, ammo unda huquqiy asos aniq ko‘rsatilmagan. Keyin ayrim xodimlar buyruqning qo‘llanishiga e’tiroz bildirdi. Bu holatda qaysi xulosa kuchayadi?",
+    "options": [
+      "Buyruq ijrosi bo‘yicha nazorat shakli sust belgilangan",
+      "Buyruqni tushuntirish mexanizmi yetarli rejalashtirilmagan",
+      "Buyruq mazmuni ichki tartib bilan yetarli uyg‘unlashmagan",
+      "Buyruqning huquqiy tayanchi yetarli aniqlashtirilmagan"
+    ],
+    "answer": 3,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Buyruqning huquqiy tayanchi yetarli aniqlashtirilmagan."
+  },
+  {
     "question": "Ta’lim sifatini baholash indikatorlari va ularning tarkibiy qismlarini to‘g‘ri moslashtiring:\n1) Natija indikatorlari\n2) Jarayon indikatorlari\n3) Muhit va resurs indikatorlari.\nA) O‘quvchilarning yutuqlari, umumiy ta’limiy jarayon, tarbiyaviy holat\nB) Davomat, xavfsizlik, psixologik iqlim, metodik ta’minot\nC) Yillik sifat reja, metodik kengash, intizom, baholash dinamikasi\nD) Dars sifati, o‘quv dasturlari ijrosi va baholashning mezonliligi",
     "options": [
       "1-A, 2-D, 3-B",
@@ -1317,6 +2227,20 @@ export const IMTIHON_TESTLARI: Question[] = [
     "level": "hard",
     "explanation": "Manba faylidagi javob kaliti: 1-A, 2-D, 3-B. Manba: deepseek_html_20261019_ffe15d (4).html.",
     "id": "photo-198"
+  },
+  {
+    "id": "photo-199",
+    "question": "Texnologik laboratoriyada ishlayotgan yangi tizim o‘quvchilar va jismoniy matematik masalalarni mustaqil ravishda yechish, badiiy matn yozish va turli xil vaziyatlarga moslashgan holda yangi bilimlarni o‘zlashtirish qobiliyatini namoyon etmoqdaki, hali to‘liq amalda mavjud bo‘lmagan bo‘lsa-da, ChatGPT va Claude AI kabi vositalar ushbu darajaga qisman yaqinlashgan deb hisoblanadi. Inson intellektual darajasidagi ushbu SI tizimi qaysi guruhga kiradi?",
+    "options": [
+      "Super SI (Super AI)",
+      "Umumiy SI (General AI)",
+      "Tor SI (Narrow AI)",
+      "Neyronli SI (Neural AI)"
+    ],
+    "answer": 1,
+    "topicId": "director-exam",
+    "level": "case",
+    "explanation": "Rasmda belgilangan to‘g‘ri javob: Umumiy SI (General AI)."
   },
   {
     "question": "\"Inson inson tomonidan yetarli aks ettirilmasligi qonuni\" rahbar uchun qaysi psixologik xulosani talab qiladi?",
@@ -1338,7 +2262,7 @@ export const IMTIHON_TESTLARI: Question[] = [
 export function takeExamQuestions(count = 30, userId = 'guest'): Question[] {
   const all = IMTIHON_TESTLARI
   if (all.length < count) return []
-  const key = 'director-exam-rotation-v2:' + userId
+  const key = 'director-exam-rotation-v3:' + userId
   const byId = new Map(all.map(q => [q.id, q]))
   const shuffleIds = () => {
     const ids = [...byId.keys()]
