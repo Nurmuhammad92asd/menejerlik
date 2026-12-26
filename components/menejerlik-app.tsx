@@ -6,7 +6,6 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { STRUCTURED_PRACTICE } from './structured-practice'
 import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
 import { HomeScreen } from '@/components/home-screen'
@@ -2696,7 +2695,6 @@ function EmptyState({
   )
 }
 
-export function createExamSession(): QuizSession {
   const pool = [
     ...CATEGORIES
       .filter(c => c.id !== 'matematika')
