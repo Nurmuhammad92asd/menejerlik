@@ -49,9 +49,52 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent}:{onAI
  useEffect(()=>{const s=read<Sector|null>('sector',null);if(s&&s in sectors)setSector(s);setDaily(read('daily',{}));setReady(true);void checkAccess()},[])
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[])
  useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start.startsWith('challenge=')){setTab('live');void startLive(start.slice(10))}},[ready])
- function begin(s:Session){if(!s.questions.length){setError('Bu mavzuda hozircha savol mavjud emas. Dars materialini o‘qing.');return}finishing.current=false;started.current=Date.now();setNow(started.current);setDeadline(s.end??started.current+s.minutes*60000);setSession(s);setAnswers({});setIdx(0);setResult(null);setError('')}
- function startExam(e:typeof exams[number]){begin({title:e.title,questions:sample(pool,e.n),minutes:e.min,kind:'practice'})}
- function startTopic(t:MaterialTopic){begin({title:t.title,questions:sample(getTopicQuestions(t.quizId),30),minutes:40,kind:'practice'})}
+function begin(s:Session){
+  if(s.kind !== 'live'){
+    s = {
+      ...s,
+      questions: s.questions.map(q => {
+        const shuffled = sample(
+          q.options.map((value,index)=>({value,index})),
+          q.options.length
+        );
+        return {
+          ...q,
+          options: shuffled.map(x=>x.value),
+          answer: shuffled.findIndex(x=>x.index===q.answer)
+        };
+      })
+    };
+  }
+ function topicPool(
+  t:MaterialTopic,
+  mode:string
+){
+  const qs = getTopicQuestions(t.quizId);
+  if(mode==='theory') return qs.filter(q=>q.level==='easy');
+  if(mode==='analysis') return qs.filter(q=>q.level==='medium'||q.level==='hard');
+  if(mode==='case') return qs.filter(q=>q.level==='case');
+  return qs;
+}
+
+function startTopic(
+  t:MaterialTopic,
+  mode:string='mixed'
+){
+  const labels:Record<string,string> = {
+    theory:'Nazariy test',
+    analysis:'Tahliliy test',
+    case:'Vaziyatli test',
+    mixed:'Aralash test'
+  };
+
+  begin({
+    title:t.title+' — '+labels[mode],
+    questions:sample(topicPool(t,mode),30),
+    minutes:40,
+    kind:'practice'
+  });
+}
  function startDaily(){if(daily[today])return;const n=Number(today.replace(/-/g,''))%Math.max(pool.length,1);begin({title:'Kunlik bilim mashqi',questions:pool.slice(n,n+1),minutes:10,kind:'daily'})}
  async function startLive(provided?:string){
   setBusy(true);setError('')
