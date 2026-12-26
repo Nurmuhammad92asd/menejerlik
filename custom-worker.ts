@@ -1216,7 +1216,7 @@ async function handleCallback(
    TELEGRAM UPDATE
 ========================================================= */
 
-// Administrator-controlled free group quizzes. No messages to members in private.
+// Group quizzes are opt-in: a group admin can choose any number of directions.
 const GROUP_DIRECTIONS = {
   'director-exam': 'Maktab direktorlari — imtihon',
   school: 'Maktab boshqaruvi',
@@ -1225,17 +1225,36 @@ const GROUP_DIRECTIONS = {
   matematika: 'Matematika',
 } as const
 type GroupDirection = keyof typeof GROUP_DIRECTIONS
+const GROUP_DIRECTION_IDS = Object.keys(GROUP_DIRECTIONS) as GroupDirection[]
+function isGroupDirection(value: unknown): value is GroupDirection {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(GROUP_DIRECTIONS,value)
+}
+function parseGroupDirections(value: string | null | undefined): GroupDirection[] {
+  if (!value) return []
+  let raw: unknown = value
+  try { raw = JSON.parse(value) } catch {} // Existing single-direction settings remain valid.
+  const selected = Array.isArray(raw) ? raw : [raw]
+  return GROUP_DIRECTION_IDS.filter(id => selected.includes(id))
+}
 function directionPool(direction: GroupDirection): Question[] {
   if (direction === 'director-exam') return IMTIHON_TESTLARI
   if (direction === 'school') return getStructuredQuestions()
   const categories = direction === 'preschool' ? PRESCHOOL_CATEGORIES : direction === 'technical' ? TECHNICAL_CATEGORIES : CATEGORIES.filter(c => c.id === 'matematika')
   return categories.flatMap(c => c.topics.flatMap(t => getTopicQuestions(t)))
 }
+function validGroupPool(direction: GroupDirection) {
+  return directionPool(direction).filter(q=>q.options.length===4 && Number.isInteger(q.answer) && q.answer>=0 && q.answer<4 && q.question.length+q.options.join('').length<3200)
+}
 async function ensureGroupSettings(env: Env) {
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_test_settings (
-    chat_id TEXT PRIMARY KEY, direction TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
-    last_sent_date TEXT, updated_at INTEGER NOT NULL
-  )`).run()
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_test_settings (
+      chat_id TEXT PRIMARY KEY, direction TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
+      last_sent_date TEXT, updated_at INTEGER NOT NULL
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_test_drafts (
+      chat_id TEXT PRIMARY KEY, token TEXT NOT NULL, directions TEXT NOT NULL, updated_at INTEGER NOT NULL
+    )`)
+  ])
 }
 function isGroup(chat: TelegramChat) { return chat.type === 'group' || chat.type === 'supergroup' }
 function isAdmin(status?: string) { return status === 'administrator' || status === 'creator' }
@@ -1243,75 +1262,147 @@ async function groupAdmin(env: Env, chatId: number, userId: number) {
   const member = await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
   return isAdmin(member?.status)
 }
+function groupKeyboard(token:string, selected:GroupDirection[]) {
+  return {inline_keyboard:[
+    ...GROUP_DIRECTION_IDS.map(id=>[{text:(selected.includes(id)?'✅ ':'⬜ ')+GROUP_DIRECTIONS[id],callback_data:'gtest:'+token+':'+id}]),
+    [{text:'Barchasini tanlash',callback_data:'gtest:'+token+':all'},{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
+    [{text:'💾 Saqlash va yoqish ('+selected.length+')',callback_data:'gtest:'+token+':save'}],
+    [{text:'⏸ Avtomatik testlarni to‘xtatish',callback_data:'gtest:'+token+':stop'}]
+  ]}
+}
+function groupMenuText(selected:GroupDirection[]) {
+  const count = selected.length
+  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da tanlangan har bir yo‘nalishdan kamida bittadan, jami kamida 3 ta test yuboraman.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+GROUP_DIRECTIONS[id]).join('\n'):'')+'\n\nSozlamalarni o‘zgartirish: /guruh_test'
+}
 async function groupMenu(env: Env, chatId: number) {
-  await sendMessage(env,chatId,'Qaysi yo‘nalishdan bepul test beray? Yo‘nalishni tanlasangiz, har kuni Toshkent vaqti bilan 09:00 da 3 ta savol yuboraman. To‘xtatish va o‘zgartirish: /guruh_test.',{
-    inline_keyboard:[...Object.entries(GROUP_DIRECTIONS).map(([id,label])=>[{text:label,callback_data:'gtest:'+id}]),[{text:'Avtomatik testlarni to‘xtatish',callback_data:'gtest:stop'}]]
-  })
+  await ensureGroupSettings(env)
+  const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=?').bind(String(chatId)).first<{direction:string}>()
+  const selected=parseGroupDirections(row?.direction)
+  const token=crypto.randomUUID().replace(/-/g,'').slice(0,12)
+  await env.DB.prepare(`INSERT INTO group_test_drafts(chat_id,token,directions,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(chat_id) DO UPDATE SET token=excluded.token,directions=excluded.directions,updated_at=excluded.updated_at`).bind(String(chatId),token,JSON.stringify(selected),Date.now()).run()
+  await sendMessage(env,chatId,groupMenuText(selected),groupKeyboard(token,selected))
 }
-async function sendGroupBatch(env: Env, chatId: string, direction: GroupDirection, date: string) {
-  const pool = directionPool(direction).filter(q=>q.options.length===4 && Number.isInteger(q.answer) && q.answer>=0 && q.answer<4 && q.question.length+q.options.join('').length<3200)
-  if (!pool.length) return
-  // Claim once per group/day before sending; concurrent cron runs cannot duplicate a batch.
-  const claim = await env.DB.prepare("UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND enabled=1 AND direction=? AND (last_sent_date IS NULL OR last_sent_date<>?)").bind(date,chatId,direction,date).run()
-  if (!claim.meta.changes) return
-  const picked = [...pool].sort(()=>Math.random()-.5).slice(0,3)
-  const keys:string[]=[]
-  for (const [i,q] of picked.entries()) {
-    const options = q.options.map((value,index)=>({value,index})).sort(()=>Math.random()-.5)
-    const answer = options.findIndex(v=>v.index===q.answer)
-    const message = [GROUP_DIRECTIONS[direction]+' · '+(i+1)+'/'+picked.length,q.question,...options.map((v,j)=>String.fromCharCode(65+j)+') '+v.value)].join('\n\n')
-    const sent = await telegramRequest(env,'sendMessage',{chat_id:chatId,text:message})
-    if (sent) keys.push((i+1)+'-'+String.fromCharCode(65+answer))
+function shuffleGroup<T>(items:T[]):T[] {
+  const list=[...items]
+  for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
+  return list
+}
+function selectGroupQuestions(directions:GroupDirection[],date:string) {
+  const offset=Math.floor(Date.parse(date+'T00:00:00Z')/86400000)%Math.max(1,directions.length)
+  const rotated=[...directions.slice(offset),...directions.slice(0,offset)]
+  const pools=rotated.map(direction=>({direction,items:shuffleGroup(validGroupPool(direction))}))
+  const total=Math.max(3,directions.length), picked:{direction:GroupDirection;q:Question}[]=[], used=new Set<string>()
+  // Round robin: one question from every selected direction before extra questions.
+  while(picked.length<total){
+    let added=false
+    for(const {direction,items} of pools){
+      if(picked.length>=total)break
+      let q=items.shift()
+      while(q&&used.has(q.id))q=items.shift()
+      if(!q)continue
+      used.add(q.id);picked.push({direction,q});added=true
+    }
+    if(!added)break
   }
-  if (keys.length) await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Javoblar: '+keys.join(', ')+'\n\nYana bepul testlar va imtihon mashqlari uchun guruhimizga qo‘shiling:',reply_markup:{inline_keyboard:[[{text:'Bepul testlar guruhi',url:GROUP_URL}],[{text:'Menejerlik botini ochish',url:'https://t.me/'+BOT_USERNAME}]]}})
+  return picked
 }
-async function groupUpdate(env:Env, update:TelegramUpdate):Promise<boolean>{
-  const change = update.my_chat_member
-  if(change && isGroup(change.chat)){
+async function sendGroupBatch(env: Env, chatId: string, rawDirections: string, date: string) {
+  const directions=parseGroupDirections(rawDirections)
+  const picked=selectGroupQuestions(directions,date)
+  if(!picked.length)return
+  // Claim once per group/day, including legacy single-direction rows.
+  const claim=await env.DB.prepare("UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND enabled=1 AND direction=? AND (last_sent_date IS NULL OR last_sent_date<?)").bind(date,chatId,rawDirections,date).run()
+  if(!claim.meta.changes)return
+  const keys:string[]=[]
+  for(const [i,{direction,q}] of picked.entries()){
+    const options=shuffleGroup(q.options.map((value,index)=>({value,index})))
+    const answer=options.findIndex(v=>v.index===q.answer)
+    const message=[GROUP_DIRECTIONS[direction]+' · '+(i+1)+'/'+picked.length,q.question,...options.map((v,j)=>String.fromCharCode(65+j)+') '+v.value)].join('\n\n')
+    const sent=await telegramRequest(env,'sendMessage',{chat_id:chatId,text:message})
+    if(sent)keys.push((i+1)+'-'+String.fromCharCode(65+answer))
+  }
+  if(keys.length)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Javoblar: '+keys.join(', ')+'\n\nYana bepul testlar va imtihon mashqlari uchun guruhimizga qo‘shiling:',reply_markup:{inline_keyboard:[[{text:'Bepul testlar guruhi',url:GROUP_URL}],[{text:'Menejerlik botini ochish',url:'https://t.me/'+BOT_USERNAME}]]}})
+  else await env.DB.prepare('UPDATE group_test_settings SET last_sent_date=NULL WHERE chat_id=? AND last_sent_date=? AND direction=?').bind(chatId,date,rawDirections).run()
+}
+async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
+  const change=update.my_chat_member
+  if(change&&isGroup(change.chat)){
     await ensureGroupSettings(env)
-    if(isAdmin(change.new_chat_member.status)&&!isAdmin(change.old_chat_member.status)) await groupMenu(env,change.chat.id)
-    else if(!isAdmin(change.new_chat_member.status)) await env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)).run()
+    if(isAdmin(change.new_chat_member.status)&&!isAdmin(change.old_chat_member.status))await groupMenu(env,change.chat.id)
+    else if(!isAdmin(change.new_chat_member.status))await env.DB.batch([
+      env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)),
+      env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=?').bind(String(change.chat.id))
+    ])
     return true
   }
   const cb=update.callback_query
-  if(cb?.data?.startsWith('gtest:') && cb.message && isGroup(cb.message.chat)){
-    const chatId=cb.message.chat.id
+  if(cb?.data?.startsWith('gtest:')&&cb.message&&isGroup(cb.message.chat)){
+    const chatId=cb.message.chat.id,key=String(chatId)
     const bot=await telegramRequest<{id:number}>(env,'getMe')
-    if(!bot || !await groupAdmin(env,chatId,bot.id) || !await groupAdmin(env,chatId,cb.from.id)){
+    if(!bot||!await groupAdmin(env,chatId,bot.id)||!await groupAdmin(env,chatId,cb.from.id)){
       await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Faqat guruh administratori sozlay oladi; bot ham admin bo‘lishi kerak.',show_alert:true});return true
     }
     await ensureGroupSettings(env)
-    const selection=cb.data.slice(6)
-    if(selection==='stop'){
-      await env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=?').bind(String(chatId)).run()
-      await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'To‘xtatildi'})
-      await sendMessage(env,chatId,'Avtomatik testlar to‘xtatildi. /guruh_test orqali qayta yoqing.')
-    }else if(Object.prototype.hasOwnProperty.call(GROUP_DIRECTIONS,selection)){
-      const direction=selection as GroupDirection
-      await env.DB.prepare(`INSERT INTO group_test_settings(chat_id,direction,enabled,updated_at) VALUES(?,?,1,?)
-       ON CONFLICT(chat_id) DO UPDATE SET direction=excluded.direction,enabled=1,updated_at=excluded.updated_at`).bind(String(chatId),direction,Date.now()).run()
-      await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Bepul testlar yoqildi'})
-      await sendMessage(env,chatId,'Bepul testlar yoqildi: '+GROUP_DIRECTIONS[direction]+'. Har kuni 09:00 da.')
-      await sendGroupBatch(env,String(chatId),direction,getTashkentParts().date)
+    const [,token,selection]=cb.data.split(':')
+    const draft=await env.DB.prepare('SELECT token,directions FROM group_test_drafts WHERE chat_id=?').bind(key).first<{token:string;directions:string}>()
+    if(!draft||!selection||draft.token!==token){
+      await answerCallback(env,cb.id,'Bu menyu eskirgan. /guruh_test orqali yangi menyu oching.');return true
+    }
+    const selected=parseGroupDirections(draft.directions)
+    if(selection==='save'){
+      if(!selected.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Kamida bitta yo‘nalishni tanlang.',show_alert:true});return true}
+      const missing=selected.filter(id=>!validGroupPool(id).length)
+      if(missing.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Hozircha test yo‘q: '+missing.map(id=>GROUP_DIRECTIONS[id]).join(', '),show_alert:true});return true}
+      // The draft must still be the same one that was validated. Save atomically.
+      const saved=await env.DB.batch([
+        env.DB.prepare(`INSERT INTO group_test_settings(chat_id,direction,enabled,updated_at)
+          SELECT chat_id,directions,1,? FROM group_test_drafts WHERE chat_id=? AND token=? AND directions=?
+          ON CONFLICT(chat_id) DO UPDATE SET direction=excluded.direction,enabled=1,updated_at=excluded.updated_at`).bind(Date.now(),key,token,draft.directions),
+        env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=? AND token=? AND directions=?').bind(key,token,draft.directions)
+      ])
+      if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
+      await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+selected.map(id=>'• '+GROUP_DIRECTIONS[id]).join('\n')+'\n\nHar kuni 09:00 · bepul.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[]}})
+      await sendGroupBatch(env,key,draft.directions,getTashkentParts().date)
+    }else if(selection==='stop'){
+      await env.DB.batch([
+        env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=? AND EXISTS (SELECT 1 FROM group_test_drafts WHERE chat_id=? AND token=?)').bind(key,key,token),
+        env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=? AND token=?').bind(key,token)
+      ])
+      await answerCallback(env,cb.id,'To‘xtatildi')
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'⏸ Avtomatik testlar to‘xtatildi. /guruh_test orqali qayta yoqing.',reply_markup:{inline_keyboard:[]}})
+    }else if(selection==='all'||selection==='clear'||isGroupDirection(selection)){
+      const next:GroupDirection[]=selection==='all'?[...GROUP_DIRECTION_IDS]:selection==='clear'?[]:selected.includes(selection)?selected.filter(id=>id!==selection):GROUP_DIRECTION_IDS.filter(id=>id===selection||selected.includes(id))
+      const changed=await env.DB.prepare('UPDATE group_test_drafts SET directions=?,updated_at=? WHERE chat_id=? AND token=? AND directions=?').bind(JSON.stringify(next),Date.now(),key,token,draft.directions).run()
+      if(!changed.meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi. Qayta bosing.');return true}
+      await answerCallback(env,cb.id,'Tanlangan: '+next.length+' ta')
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupMenuText(next),parse_mode:'HTML',reply_markup:groupKeyboard(token,next)})
     }
     return true
   }
   const msg=update.message
-  if(msg && isGroup(msg.chat) && /^\/guruh_test(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
-    if(msg.from && await groupAdmin(env,msg.chat.id,msg.from.id)) await groupMenu(env,msg.chat.id)
+  if(msg&&isGroup(msg.chat)&&/^\/guruh_test(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
+    const addressed=msg.text?.match(/^\/guruh_test@(\w+)/)?.[1]
+    if(addressed&&addressed.toLowerCase()!==BOT_USERNAME.toLowerCase())return true
+    if(msg.from&&await groupAdmin(env,msg.chat.id,msg.from.id)){
+      const bot=await telegramRequest<{id:number}>(env,'getMe')
+      if(bot&&await groupAdmin(env,msg.chat.id,bot.id))await groupMenu(env,msg.chat.id)
+      else await sendMessage(env,msg.chat.id,'Testlarni sozlash uchun botga guruh administratori huquqini bering.')
+    }
     return true
   }
   return false
 }
 async function scheduledGroups(env:Env,date:string){
   await ensureGroupSettings(env)
-  const rows=await env.DB.prepare('SELECT chat_id,direction FROM group_test_settings WHERE enabled=1').all<{chat_id:string;direction:GroupDirection}>()
+  const rows=await env.DB.prepare('SELECT chat_id,direction FROM group_test_settings WHERE enabled=1').all<{chat_id:string;direction:string}>()
   const bot=await telegramRequest<{id:number}>(env,'getMe')
   if(!bot)return
   for(const row of rows.results??[]){
     try{
       if(!await groupAdmin(env,Number(row.chat_id),bot.id))continue
-      if(Object.prototype.hasOwnProperty.call(GROUP_DIRECTIONS,row.direction))await sendGroupBatch(env,row.chat_id,row.direction,date)
+      await sendGroupBatch(env,row.chat_id,row.direction,date)
     }catch(error){console.error('Group quiz failed',error)}
   }
 }
@@ -1323,9 +1414,7 @@ async function practiceResultApi(request:Request,env:Env){
   if(!Object.prototype.hasOwnProperty.call(GROUP_DIRECTIONS,body.categoryId)||!Array.isArray(body.answers)||body.answers.length<1||body.answers.length>100||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
   if(body.categoryId==='director-exam'&&body.answers.length!==30)return Response.json({success:false},{status:400})
   const pool=directionPool(body.categoryId)
-  // Some existing legacy topic questions are also used in the sector practice pool.
-  const all=[...pool,...(body.categoryId==='preschool'||body.categoryId==='technical'?CATEGORIES.flatMap(c=>c.topics.flatMap(t=>getTopicQuestions(t))):[])]
-  const map=new Map(all.map(q=>[q.id,q]))
+  const map=new Map(pool.map(q=>[q.id,q]))
   if(body.answers.some(a=>!map.has(a.id)))return Response.json({success:false,error:'Savol topilmadi'},{status:400})
   const correct=body.answers.filter(a=>{const q=map.get(a.id)!;return a.option===q.options[q.answer]}).length,total=body.answers.length,score=Math.round(correct/total*100)
   const xp=score>=90?100:score>=80?80:score>=70?60:score>=60?40:score>=50?25:10

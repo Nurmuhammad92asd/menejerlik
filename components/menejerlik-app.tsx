@@ -1036,11 +1036,11 @@ export function MenejerlikApp() {
       case 'pisa':
       case 'logic':
       case 'president':
-      case 'slides': // 🎨 YANGI: Slayddan orqaga
         setScreen('student-academy')
         scrollToTop()
         return
 
+      case 'slides':
       case 'student-academy':
         goHome()
         return
@@ -1328,7 +1328,7 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={()=>setScreen('legacy-home')} onSlides={openSlides} onStudent={openStudentAcademy} />)}
+        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} />)}
         {screen === 'legacy-home' && (
           <HomeScreen
             user={getTelegramUser()}
@@ -1339,7 +1339,7 @@ export function MenejerlikApp() {
               best: history.stats.best,
             }}
             bestByCategory={history.bestByCategory}
-            onSelectEducation={openEducationSelection}
+            onSelectEducation={selectEducation}
             onStudentAcademy={openStudentAcademy}
             onAI={openAI}
             onRanking={openRanking}

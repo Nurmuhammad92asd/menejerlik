@@ -6,6 +6,7 @@ import { getWebApp, supports } from '@/lib/telegram'
 export type Attempt = {
   id: string
   categoryId: string
+  direction?: string
   correct: number
   total: number
   durationSec: number
