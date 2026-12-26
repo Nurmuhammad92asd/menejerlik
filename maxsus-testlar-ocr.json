@@ -1,101 +1,46 @@
-
-export function shuffle(items) {
-  const result = [...items];
-
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-
-  return result;
-}
-
-export function generateExam(...testBanks) {
-  const unique = new Map();
-
-  // Barcha testlar bazasini birlashtirish
-  for (const test of testBanks.flat()) {
-    if (
-      !test.question ||
-      !Array.isArray(test.options) ||
-      test.options.length < 2 ||
-      !Number.isInteger(test.correctIndex) ||
-      test.correctIndex < 0 ||
-      test.correctIndex >= test.options.length ||
-      test.verified === false
-    ) continue;
-
-    const key = test.question
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (!unique.has(key)) {
-      unique.set(key, test);
-    }
-  }
-
-  const allTests = [...unique.values()];
-
-  if (allTests.length < 30) {
-    throw new Error(
-      "Imtihon uchun kamida 30 ta tayyor test kerak."
-    );
-  }
-
-  // Oldingi imtihondagi savollarni eslab qolish
-  const previous = JSON.parse(
-    localStorage.getItem("previousExam") || "[]"
-  );
-
-  const fresh = allTests.filter(
-    t => !previous.includes(t.question)
-  );
-
-  const old = allTests.filter(
-    t => previous.includes(t.question)
-  );
-
-  // Imkon qadar yangi savollarni tanlash
-  const selected = [
-    ...shuffle(fresh),
-    ...shuffle(old)
-  ].slice(0, 30);
-
-  localStorage.setItem(
-    "previousExam",
-    JSON.stringify(selected.map(t => t.question))
-  );
-
-  // Javob variantlarini aralashtirish
-  return shuffle(selected).map((test, index) => {
-    const options = shuffle(
-      test.options.map((text, i) => ({
-        text,
-        correct: i === test.correctIndex
-      }))
-    );
-
-    return {
-      ...test,
-      id: index + 1,
-      options: options.map(o => o.text),
-      correctIndex: options.findIndex(o => o.correct)
-    };
-  });
-}
-
-export function calculateResult(tests, answers) {
-  const correct = tests.filter(
-    (test, i) => answers[i] === test.correctIndex
-  ).length;
-
-  return {
-    total: tests.length,
-    correct,
-    incorrect: tests.length - correct,
-    percentage: Math.round(
-      correct / tests.length * 100
-    )
-  };
-}
+{
+  "schemaVersion": 1,
+  "description": "OCR xom matnlari; tekshirilmaguncha test sifatida ishlatilmasin.",
+  "items": [
+    {
+      "id": "photo-001",
+      "sourceImageNumber": 1,
+      "question": null,
+      "options": [],
+      "correctIndex": null,
+      "verified": false,
+      "rawText": "ари =)\n\nka\n\n25\n\n22254\n\n25\n\nng\n\n2450\n\n50\n\nЗатипоп testlari\n\n30 savol\n\n——\n\nu\n\nI й 5агак\n\n=.\n\n2\n\nini\n\nmss n\n\nАБ,\n\nDirektor yangi qonun qabul qilinganidan\n\n54\n\n14\n\nyo'l qo'ymaslikni xohlaydi. U qonun ма qarorlarni muntazam\n\no'rganish hamda amaldagi\n\ntahrirlarni kuzatishni rejalashtirmoqda. Bunda\n\nyo'l\n\nIK\n\nys\n\nodxonligini oshirishga eng mos keladi?\n\n—\n\nП\n\nматога tadbirlarini keskin kuchaytiril\n\nI\n\ntlarni faqat yuqori organlarga yuborib ta:\n\n—\n\nar Sonini muntazam ravishda ko'paytirib borish\n\nАВАР 4\n\nх\n\n2\n\nм\n\n2\n\nў\n\n55\n\nв\n\n7\n\n8\n\n9\n\n10\n\n11\n\n12\n\nam\n\n14\n\n15\n\n16\n\n17\n\n18\n\n19\n\n20\n\n21\n\n22\n\n23\n\n24\n\n25 26\n\n27\n\n28\n\n20"
+    },
+    {
+      "id": "photo-002",
+      "sourceImageNumber": 2,
+      "question": null,
+      "options": [],
+      "correctIndex": null,
+      "verified": false,
+      "rawText": "22\n\nти testlari\n\nа\n\n—ннгШгки\n\nO 52:212\n\nBugungi kunda 102-umumiy o'rta ta'lim maktabida\n\ndirektor Nargiza Anvarova ta'lim jara\n\no'quvchilar va sinf rahbarlari bilan yig'ilish o'tkazdi.\n\nYig'ilishda e-Maktab tizimidan f\n\nonini raqamlashtirish va boshqaruv samaradorligini oshirish maqsadida\n\ntizimga kam kirayotgani aniqlandi. Davomat va\n\noydalanish sifati pastli\n\nigi\n\ni, stati.\n\nbaholash ma'lumotlari elel\n\nstik hisobotlar noto'g'ri yuritilayotgani\n\nota-onalar\n\n{\n\nzlashtirish darajasi ма uy vazifalaridan\n\nbexabar ekanini ko'rsatmoqda.\n\nktron jurnalga kech kiritilmoqda.\n\nOta-onalarning\n\nO'quvchilarning fanlar bo'yicha о\"\n\nlashtirish\n\nularning farzandlari\n\ndarajasi ham muntazam tahlil qilinmayapti.\n\nSavol: Maktab rahbari o'quvchilar o'zlashtirishi\n\nva ta'lim sifati bo'yicha qarorlar\n\nqabul qilishda e-Maktab 42\n\nmetodik ishlarni amalga oshirishi eng muhim hi:\n\nisoblanadi?\n\nimidagi qaysi hisobotlar bo'limidan foy
+    },
+    {
+      "id": "photo-003",
+      "sourceImageNumber": 3,
+      "question": null,
+      "options": [],
+      "correctIndex": null,
+      "verified": false,
+      "rawText": "4\n\nimtihon testlari\n\nsavol\n\nnani\n\nrs\n\nG 58:1X\n\nsms\n\nIjtimoiy tarmoqlarda maktabga oid bahsli holat yuzasidan\n\ntasdiqlanmagan salbiy axborot ta\n\nkun rasmiy munosabat bildirmadi. Shu vaqt ichida mish\n\nrqaldi. Rahbariyat vaziyatni ichki tartibda\n\n-mishlar kuchaydi, ota-onalar orasi\n\ndi\n\no'rganishga vaqtajratib, bir necha\n\naniqlandi. Kelgusida bunday holatlar maktab imijiga\n\nа ishonchsizlik paydo boʻldi. Keyinchalik\n\nsalbiy ta'sir ko'rsatmasligi uchun enga\n\nsosli va samarali yondashuvni aniqlang.\n\nta-onalar yig'ilishida ko'l\n\nrib chiqib, ijtimoiy tarmoqlarda rasmiy munosabatni kechiktirib berish\n\nv.\n\na\n\nм\n\nInqirozli vaziyatlarda tezkor, aniq va ochiq shaklda rasmiy pozitsiya bildirish, axborot tashal\n\n—\n\n=\n\nbbusini o'z qo'liga olish\n\n—\n\nх\n\n—\n\nSalbiy munosabatlarga javob bermasdan,\n\nijtimoiy tarmoqlardagi faollikni vaqtincha kamaytirib, keyinchalik umumiy ma'\n\n-\n\ni\n\n“lumot bilan chiqish\n\nsaqlab, vaziyat 
+    },
+    {
+      "id": "photo-004",
+      "sourceImageNumber": 4,
+      "question": null,
+      "options": [],
+      "correctIndex": null,
+      "verified": false,
+      "rawText": "72\n\nimtihon testlari\n\n30 savol\n\n25 ичи\n\n=\n\n=\n\nO 58:13Х\n\n—\n\ni iii\n\n— — ——— й\n\nMoslashtiring.\n\n1.Mehnat bozorida raqobatbardosh kadrlar yetishmasligi\n\n2.Innovatsion rivojlanishning sekinlashuvi\n\n3.Davlat iqtisodiy barqarorligiga tahdid\n\nA) ishlab chiqarish samaradorli\n\n9 kamayadi, kambag'\n\nB) ilm-fan va texnologiyada\n\n“allik oshadi, budjet tushumi qisqaradi\n\nC) Yoshlarning kasbiy ус\"\n\nyangilik yaratishga qodir kadrlar yetishmaydi\n\nnalishga bo'l\n\nD) Zamonaviy bilim va ко\"\n\nIgan qiziqishi pasayib, o'qishga munosabati susayadi\n\n=\n\nnikmalarga еда bo'lmagan bitiruvchilar mehnat bozorida talabga javob bera olmaydi\n\nм\n\n1-0,2-8,3-А.\n\n—\n\ni\n\nх\n\n1-С,2-В, 3-р\n\nA {\n\nb\n\n=илда"
+    },
+    {
+      "id": "photo-005",
+      "sourceImageNumber": 5,
+      "question": null,
+      "options": [],
+      "correctIndex": null,
