@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { GROUP_MATH_BANK } from "@/lib/group-math-bank";
+import { ENGLISH_LEVELS } from "@/lib/group-english-bank";
+import EnglishLevelPractice from "@/components/english-level-practice";
 import {
   FOUNDATION_LESSONS,
   calculateFoundationProgress,
@@ -26,19 +28,11 @@ type TrackId =
   | "president"
   | "olympiad";
 
-type EnglishLevelId =
-  | "foundation"
-  | "pre-a1"
-  | "elementary"
-  | "pre-intermediate"
-  | "intermediate"
-  | "upper-intermediate"
-  | "advanced";
-
 type Screen =
   | "academy"
   | "math"
   | "english"
+  | "english-practice"
   | "foundation"
   | "lesson"
   | "test"
@@ -268,63 +262,7 @@ const tracks: {
     meta: "Advanced",
   },
 ];
-const englishLevels: {
-  id: EnglishLevelId;
-  number: string;
-  title: string;
-  subtitle: string;
-  description: string;
-}[] = [
-  {
-    id: "foundation",
-    number: "01",
-    title: "Foundation",
-    subtitle: "Start strong",
-    description: "30 dars • Grammar • Vocabulary • Speaking",
-  },
-  {
-    id: "pre-a1",
-    number: "02",
-    title: "Pre-A1",
-    subtitle: "First communication",
-    description: "30 dars • Everyday English",
-  },
-  {
-    id: "elementary",
-    number: "03",
-    title: "A1 Elementary",
-    subtitle: "Basic communication",
-    description: "Grammar • Reading • Speaking",
-  },
-  {
-    id: "pre-intermediate",
-    number: "04",
-    title: "A2 Pre-Intermediate",
-    subtitle: "More confidence",
-    description: "Real-life communication",
-  },
-  {
-    id: "intermediate",
-    number: "05",
-    title: "B1 Intermediate",
-    subtitle: "Independent English",
-    description: "Fluency foundation",
-  },
-  {
-    id: "upper-intermediate",
-    number: "06",
-    title: "B2 Upper-Intermediate",
-    subtitle: "Advanced communication",
-    description: "Complex English",
-  },
-  {
-    id: "advanced",
-    number: "07",
-    title: "C1–C2",
-    subtitle: "Mastery",
-    description: "Academic & professional English",
-  },
-];
+const englishLevels = ENGLISH_LEVELS;
 
 /* =========================================================
    STYLES
@@ -390,6 +328,8 @@ const styles = `
 
 export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, onAI }: Props) {
   const [screen, setScreen] = useState<Screen>("academy");
+  const [englishCode,setEnglishCode] = useState(12);
+  function openEnglishPractice(code:number){setEnglishCode(code);setScreen("english-practice");}
   const [lessonFilter,setLessonFilter]=useState<"all"|"available"|"completed">("all");
   const [lessonQuery,setLessonQuery]=useState("");
   const [progress, setProgress] = useState<FoundationProgress>(DEFAULT_PROGRESS);
@@ -638,31 +578,30 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
           </section>
           <section className="sa-grid sa-grid-4">
             <Stat icon="📖" value={courseTotal} label="Darslar soni" />
-            <Stat icon="📝" value={TEST_SIZE} label="Test savollari" />
+            <Stat icon="📝" value={240} label="Bosqich testlari" />
             <Stat icon="🎯" value={`${PASS_PERCENT}%`} label="O‘tish bali" />
             <Stat icon="📊" value={`${averageScore}%`} label="O‘rtacha natija" />
           </section>
           <section className="sa-section">
-            <SectionHead title="Ingliz tili bosqichlari" caption="Foundation → Pre-A1 → A1 → A2 → B1 → B2 → C1/C2" />
+            <SectionHead title="Ingliz tili bosqichlari" caption="Foundation → Pre-A1 → A1 → A2 → B1 → B2 → C1 → C2" />
             <div className="sa-grid sa-grid-2">
-              {englishLevels.map((level) => {
-                const active = level.id === "foundation";
-                return (
-                  <button key={level.id} type="button" className={`sa-card sa-level ${active ? "sa-level-active" : "sa-level-lock"}`} style={{ color: "inherit", textAlign: "left" }} disabled={!active} onClick={() => active && openFoundation()}>
-                    <div className="sa-level-number">LEVEL {level.number}</div>
-                    <div className="sa-level-name">{level.title}</div>
-                    <div className="sa-level-meta">{level.subtitle}</div>
-                    <p className="sa-small">{level.description}</p>
-                    <span className={`sa-badge ${active ? "green" : ""}`}>{active ? "✓ Ochiq" : "🔒 Tez orada"}</span>
-                  </button>
-                );
-              })}
+              {englishLevels.map((level, index) => (
+                <button key={level.id} type="button" className="sa-card sa-level sa-level-active" style={{color:"inherit",textAlign:"left"}} onClick={() => level.code===12 ? openFoundation() : openEnglishPractice(level.code)}>
+                  <div className="sa-level-number">LEVEL {String(index+1).padStart(2,"0")}</div>
+                  <div className="sa-level-name">{level.title}</div>
+                  <div className="sa-level-meta">{level.audience}</div>
+                  <p className="sa-small">{level.code===12?"30 dars va 30 ta aralash test":"3 mavzu • 30 ta test savoli"}</p>
+                  <span className="sa-badge green">O‘rganish →</span>
+                </button>
+              ))}
             </div>
           </section>
         </div></main>
       </>
     );
   }
+
+  if(screen==="english-practice") return <><style>{styles}</style><EnglishLevelPractice key={englishCode} code={englishCode} onBack={()=>setScreen(englishCode===12?"foundation":"english")} /></>;
 
   /* FOUNDATION LESSON LIST */
   if (screen === "foundation") {
@@ -677,7 +616,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
           <section className="sa-hero">
             <div className="sa-kicker">ENGLISH FOUNDATION</div>
             <h1 className="sa-title">Ingliz tili asoslari</h1>
-            <p className="sa-subtitle">30 ta ketma-ket dars. Har bir darsda vocabulary, grammar, speaking, reading, writing, practice va yakuniy test mavjud.</p>
+            <p className="sa-subtitle">30 ta ketma-ket dars. Har bir darsda vocabulary, grammar, speaking, reading, writing, practice va yakuniy test mavjud.</p><div className="sa-hero-actions"><button className="sa-action" onClick={()=>openEnglishPractice(12)}>Foundation — 30 ta aralash savol</button></div>
             <div style={{ marginTop: 22, maxWidth: 560 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span>Kurs natijasi</span><strong>{foundationProgress}%</strong></div>
               <div className="sa-progress"><div style={{ width: `${foundationProgress}%` }} /></div>
