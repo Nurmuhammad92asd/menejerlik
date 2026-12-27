@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { GROUP_MATH_BANK } from "@/lib/group-math-bank";
 import {
   FOUNDATION_LESSONS,
   calculateFoundationProgress,
@@ -36,6 +37,7 @@ type EnglishLevelId =
 
 type Screen =
   | "academy"
+  | "math"
   | "english"
   | "foundation"
   | "lesson"
@@ -233,8 +235,8 @@ const tracks: {
     id: "math",
     icon: "📐",
     title: "Matematika",
-    description: "Hisoblash, algebra, geometriya va real masalalar.",
-    meta: "Level Based",
+    description: "1–11-sinflar: har biriga 30 ta matematika va mantiqiy savol.",
+    meta: "330 ta savol",
   },
   {
     id: "science",
@@ -412,6 +414,10 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
       setScreen("english");
       return;
     }
+    if (id === "math") {
+      setScreen("math");
+      return;
+    }
     if (id === "logic") {
       onLogic?.();
       return;
@@ -520,6 +526,10 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
     setScreen("academy");
   }
 
+  if (screen === "math") {
+    return <><style>{styles}</style><main className="sa-root"><div className="sa-lesson-screen"><GradeMathPractice onBack={backToAcademy}/></div></main></>;
+  }
+
   /* ACADEMY HOME */
   if (screen === "academy") {
     return (
@@ -541,6 +551,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
               <div className="sa-hero-actions">
                 <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}>🇬🇧 English Academy →</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 Continue Learning</button>
+                <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}>📐 Matematika testlari</button>
               </div>
             </section>
 
@@ -791,6 +802,87 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
 /* =========================================================
    LESSON CONTENT AND SHARED UI
 ========================================================= */
+
+
+const MATH_BEST_KEY = "menejerlik-grade-math-best-v1";
+
+function GradeMathPractice({ onBack }: { onBack: () => void }) {
+  const [grade, setGrade] = useState<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [finished, setFinished] = useState(false);
+  const [best, setBest] = useState<Record<number, number>>({});
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(MATH_BEST_KEY) ?? "{}");
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+        const next: Record<number, number> = {};
+        for (let n = 1; n <= 11; n++) if (Number.isInteger(saved[n]) && saved[n] >= 0 && saved[n] <= 30) next[n] = saved[n];
+        setBest(next);
+      }
+    } catch { /* Practice also works without local storage. */ }
+  }, []);
+  const questions = grade === null ? [] : GROUP_MATH_BANK[grade] ?? [];
+  const total = questions.length;
+  const answered = questions.reduce((n, _, i) => n + (answers[i] !== undefined ? 1 : 0), 0);
+  const correct = questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
+  const question = questions[index];
+  function chooseGrade(n: number) {
+    setGrade(n); setIndex(0); setAnswers({}); setFinished(false);
+  }
+  function finish() {
+    if (grade === null || !total) return;
+    if (answered < total && !window.confirm("Javobsiz savollar bor. Testni yakunlaysizmi?")) return;
+    const updated = { ...best, [grade]: Math.max(best[grade] ?? 0, correct) };
+    setBest(updated);
+    try { localStorage.setItem(MATH_BEST_KEY, JSON.stringify(updated)); } catch {}
+    setFinished(true);
+  }
+  function back() {
+    if (grade === null) { onBack(); return; }
+    if (!finished && answered > 0 && !window.confirm("Joriy urinish saqlanmaydi. Sinflarga qaytasizmi?")) return;
+    setGrade(null); setIndex(0); setAnswers({}); setFinished(false);
+  }
+  return <>
+    <div className="sa-topbar"><div className="sa-brand">O‘quvchilar akademiyasi · Matematika</div><button type="button" className="sa-back" onClick={back}>← {grade === null ? "Akademiya" : "Sinflar"}</button></div>
+    {grade === null ? <>
+      <section className="sa-hero">
+        <h1 className="sa-title">Matematika testlari</h1>
+        <p className="sa-subtitle">Sinfingizni tanlang. Telegram musobaqasidagi savollar bilan mustaqil, vaqt cheklovisiz mashq qiling.</p>
+      </section>
+      <div className="sa-grid sa-grid-4">
+        {Array.from({length: 11}, (_, i) => i + 1).map(n => <button key={n} type="button" className="sa-card sa-level" style={{color:"inherit",textAlign:"left"}} onClick={() => chooseGrade(n)} disabled={GROUP_MATH_BANK[n]?.length !== 30}>
+          <div className="sa-level-name">{n}-sinf</div>
+          <div className="sa-level-meta">30 savol · 6 mantiqiy</div>
+          <div className="sa-track-footer"><span>{best[n] === undefined ? "Boshlash" : "Eng yaxshi: " + best[n] + "/30"}</span><span>→</span></div>
+        </button>)}
+      </div>
+    </> : finished ? <>
+      <section className="sa-card sa-result">
+        <div className="sa-result-icon">🏆</div><h1 className="sa-content-title">{grade}-sinf · Natijangiz</h1>
+        <div className="sa-result-score">{Math.round(correct / total * 100)}%</div>
+        <div className="sa-result-grid"><div className="sa-result-stat"><strong>{correct}</strong><span>To‘g‘ri</span></div><div className="sa-result-stat"><strong>{answered - correct}</strong><span>Xato</span></div><div className="sa-result-stat"><strong>{total - answered}</strong><span>Javobsiz</span></div></div>
+        <div className="sa-test-nav"><button type="button" className="sa-action" onClick={() => chooseGrade(grade)}>Qayta ishlash</button><button type="button" className="sa-action secondary" onClick={back}>Boshqa sinf</button></div>
+      </section>
+      <section className="sa-section"><h2 className="sa-section-title">Javoblar tahlili</h2>
+        {questions.map((q,i) => <details className="sa-card" style={{marginTop:8}} key={q.id}>
+          <summary style={{cursor:"pointer",color:answers[i] === q.answer ? "#86efac" : "#fbbf24"}}>{i + 1}. {answers[i] === q.answer ? "To‘g‘ri" : answers[i] === undefined ? "Javobsiz" : "Xato"} — {q.question}</summary>
+          <p className="sa-small">Sizning javobingiz: {answers[i] === undefined ? "Belgilanmagan" : q.options[answers[i]]}</p>
+          <p style={{color:"#86efac"}}>To‘g‘ri javob: {q.options[q.answer]}</p><p className="sa-small">{q.explanation}</p>
+        </details>)}
+      </section>
+    </> : question ? <>
+      <div className="sa-test-header"><div className="sa-section-head"><strong>{grade}-sinf · {index + 1}/{total}</strong><span className="sa-badge blue">{answered}/{total} bajarildi</span></div><div className="sa-progress"><div style={{width: (answered / total * 100) + "%"}}/></div></div>
+      <section className="sa-content-card">
+        <div className="sa-small">{question.topicId.endsWith("-logic") ? "Mantiqiy savol" : "Matematika"}</div>
+        <h1 className="sa-test-question">{question.question}</h1>
+        <div className="sa-options">{question.options.map((option,i) => <button type="button" key={i} aria-pressed={answers[index] === i} className={"sa-option" + (answers[index] === i ? " selected" : "")} onClick={() => setAnswers(old => ({...old,[index]:i}))}><span className="sa-option-letter">{String.fromCharCode(65+i)}</span><span>{option}</span></button>)}</div>
+        <div className="sa-test-nav"><button type="button" className="sa-action secondary" disabled={index === 0} onClick={() => setIndex(v => Math.max(0,v-1))}>← Oldingi</button><button type="button" className="sa-action" onClick={() => index === total-1 ? finish() : setIndex(v => v+1)}>{index === total-1 ? "Yakunlash" : "Keyingi →"}</button></div>
+      </section>
+      <div className="sa-card"><div className="sa-small">Savolni tanlang</div><div style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:6,marginTop:10}}>{questions.map((q,i) => <button type="button" key={q.id} aria-label={`${i+1}-savol`} aria-current={index===i ? "step" : undefined} className={"sa-back"} style={{padding:"9px 0",background:index===i?"#2563eb":answers[i]!==undefined?"#166534":undefined}} onClick={() => setIndex(i)}>{i+1}</button>)}</div><button type="button" className="sa-action secondary" style={{marginTop:12}} onClick={finish}>Testni yakunlash</button></div>
+    </> : <div className="sa-empty">Bu sinf savollari hali mavjud emas.</div>}
+  </>;
+}
 
 function LessonContent({
   lesson,

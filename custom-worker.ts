@@ -110,6 +110,7 @@ interface TelegramMessage {
   message_id: number;
   from?: TelegramUser;
   chat: TelegramChat;
+  sender_chat?: TelegramChat;
   text?: string;
   contact?: TelegramContact;
 }
@@ -1291,9 +1292,16 @@ function isAdmin(status?: string) { return status === 'administrator' || status 
 function welcomeGroupKeyboard() {
   return {inline_keyboard:[[{text:'▶️ Testni boshlash',callback_data:'gmenu'}]]}
 }
+function groupStartKeyboard(){
+  return {keyboard:[[{text:'/start@'+BOT_USERNAME}]],resize_keyboard:true,is_persistent:true,one_time_keyboard:false}
+}
+async function showGroupStartKeyboard(env:Env,chatId:number){
+  await sendMessage(env,chatId,'▶️ Testlarni ochish uchun chatdagi /start tugmasini bosing.',groupStartKeyboard())
+}
 async function welcomeGroup(env:Env,chatId:number,botIsAdmin:boolean){
   const instruction=botIsAdmin?'Guruh administratori /start buyrug‘i yoki quyidagi tugma orqali fan va sinfni tanlab testni boshlashi mumkin.':'Testlarni boshlash uchun botni guruh administratori qiling, keyin /start yoki quyidagi tugmani bosing.'
   await sendMessage(env,chatId,'👋 Assalomu alaykum! Men <b>Menejerlik test botiman</b>.\n\n'+instruction+'\n\nGuruh a’zolari testlarda bepul qatnashishi mumkin.',welcomeGroupKeyboard())
+  if(botIsAdmin)await showGroupStartKeyboard(env,chatId)
 }
 async function groupAdmin(env: Env, chatId: number, userId: number) {
   const member = await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
@@ -1470,18 +1478,20 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
     const options=shuffleGroup(q.options.map((value,index)=>({value,index})))
     return {question:q.question,options:options.map(x=>x.value),answer:options.findIndex(x=>x.index===q.answer)}
   })
-  // Insert all questions in the same D1 transaction as the round.
-  const statements=[
+  // Two statements in one D1 transaction: avoid one database query per question.
+  await env.DB.batch([
     env.DB.prepare(`INSERT OR IGNORE INTO group_math_rounds(id,chat_id,quiz_date,grade,status,next_at)
-      SELECT ?,chat_id,?,?,'open',? FROM group_test_settings WHERE chat_id=? AND enabled=1 AND direction=?
-      AND NOT EXISTS(SELECT 1 FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing'))`)
-      .bind(id,manual?date+'-manual-'+id:date,grade,nextMinute(now),chatId,rawDirections,chatId),
-    ...items.map((q,i)=>env.DB.prepare(`INSERT INTO group_math_items(round_id,position,question,options,answer)
-      SELECT id,?,?,?,? FROM group_math_rounds WHERE id=?`).bind(i+1,q.question,JSON.stringify(q.options),q.answer,id))
-  ]
-  const inserted=await env.DB.batch(statements)
-  if(!inserted[0].meta.changes)return false
-  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+grade+'-sinf matematika musobaqasi!\n\n30 savol: 24 matematika + 6 mantiqiy. Har daqiqada bittadan savol; javob faqat vaqtida va bir marta qabul qilinadi. Natijalar yakunda e’lon qilinadi. Birinchi savol keyingi daqiqada.\n\nOmad!'})
+      SELECT ?,g.chat_id,?,?,'open',? FROM group_test_settings g WHERE g.chat_id=? AND g.enabled=1 AND g.direction=?
+      AND NOT EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.chat_id=g.chat_id AND r.status IN ('open','closing'))`)
+      .bind(id,manual?date+'-manual-'+id:date,grade,manual?now:nextMinute(now),chatId,rawDirections),
+    env.DB.prepare(`INSERT INTO group_math_items(round_id,position,question,options,answer)
+      SELECT r.id,CAST(j.key AS INTEGER)+1,json_extract(j.value,'$.question'),json_extract(j.value,'$.options'),json_extract(j.value,'$.answer')
+      FROM group_math_rounds r CROSS JOIN json_each(?) j WHERE r.id=?`).bind(JSON.stringify(items),id)
+  ])
+  const created=await env.DB.prepare('SELECT id FROM group_math_rounds WHERE id=?').bind(id).first<{id:string}>()
+  if(!created)return false
+  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+grade+'-sinf matematika musobaqasi!\n\n30 savol: 24 matematika + 6 mantiqiy. Har savolga taxminan 1 daqiqa. Javob faqat vaqtida va bir marta qabul qilinadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
+  if(manual)await tickMathRounds(env,chatId)
   return true
 }
 async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:string,manual=false){
@@ -1523,12 +1533,12 @@ async function finishMathRound(env:Env,round:GroupMathRound){
   const sent=await telegramRequest(env,'sendMessage',{chat_id:round.chat_id,text,reply_markup:groupInviteKeyboard()})
   if(sent)await env.DB.prepare("UPDATE group_math_rounds SET status='closed',lease_at=0 WHERE id=?").bind(round.id).run()
 }
-async function tickMathRounds(env:Env){
-  await ensureGroupSettings(env);await ensureGroupMath(env)
+async function tickMathRounds(env:Env,onlyChatId?:string){
+  if(!onlyChatId){await ensureGroupSettings(env);await ensureGroupMath(env)}
   const now=Date.now()
   // Respect administrator stop/removal even while a contest is in progress.
-  await env.DB.prepare("UPDATE group_math_rounds SET status='cancelled' WHERE status='open' AND NOT EXISTS(SELECT 1 FROM group_test_settings g WHERE g.chat_id=group_math_rounds.chat_id AND g.enabled=1)").run()
-  const due=(await env.DB.prepare("SELECT * FROM group_math_rounds WHERE status IN ('open','closing') AND next_at<=? AND lease_at<? ORDER BY next_at LIMIT 6").bind(now,now-55000).all<GroupMathRound>()).results??[]
+  await env.DB.prepare("UPDATE group_math_rounds SET status='cancelled' WHERE status='open' AND (? IS NULL OR chat_id=?) AND NOT EXISTS(SELECT 1 FROM group_test_settings g WHERE g.chat_id=group_math_rounds.chat_id AND g.enabled=1)").bind(onlyChatId??null,onlyChatId??null).run()
+  const due=(await env.DB.prepare("SELECT * FROM group_math_rounds WHERE status IN ('open','closing') AND next_at<=? AND lease_at<? AND (? IS NULL OR chat_id=?) ORDER BY next_at LIMIT 6").bind(now,now-55000,onlyChatId??null,onlyChatId??null).all<GroupMathRound>()).results??[]
   for(const round of due){
     try{
       const lease=await env.DB.prepare("UPDATE group_math_rounds SET lease_at=? WHERE id=? AND status IN ('open','closing') AND next_pos=? AND next_at<=? AND lease_at<?").bind(now,round.id,round.next_pos,now,now-55000).run()
@@ -1563,8 +1573,29 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(chatId)).first<{direction:string}>()
   if(!row)return 'Avval /guruh_test orqali yo‘nalishlarni tanlab saqlang.'
   if(parseGroupDirections(row.direction).includes('matematika')&&!parseGroupGrade(row.direction))return 'Matematika uchun avval sinfni tanlang.'
-  const sent=await sendGroupBatch(env,String(chatId),row.direction,getTashkentParts().date,true)
-  return sent?'✅ Musobaqa boshlandi!':'Musobaqa faol yoki savollar mavjud emas. Yakunlangach qayta boshlang.'
+  const grade=parseGroupGrade(row.direction),isMath=parseGroupDirections(row.direction).includes('matematika'),key=String(chatId)
+  if(isMath&&grade){
+    if(GROUP_MATH_BANK[grade]?.length!==30)return 'Bu sinf uchun to‘liq 30 ta savol topilmadi.'
+    await ensureGroupMath(env)
+    // An undispatched legacy round or a different unstarted grade cannot block a new contest. Never discard delivered questions.
+    await env.DB.prepare(`UPDATE group_math_rounds SET status='cancelled'
+      WHERE chat_id=? AND status='open' AND next_pos=1 AND lease_at<?
+      AND NOT EXISTS(SELECT 1 FROM group_math_items q WHERE q.round_id=group_math_rounds.id AND q.message_id IS NOT NULL)
+      AND (grade<>? OR NOT EXISTS(SELECT 1 FROM group_math_items q WHERE q.round_id=group_math_rounds.id))`).bind(key,Date.now()-55000,grade).run()
+    const active=await env.DB.prepare("SELECT * FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing') ORDER BY next_at LIMIT 1").bind(key).first<GroupMathRound>()
+    if(active){
+      if(active.status==='open'&&active.next_pos===1&&active.grade===grade){
+        const now=Date.now()
+        await env.DB.prepare("UPDATE group_math_rounds SET next_at=? WHERE id=? AND status='open' AND next_pos=1 AND lease_at<?").bind(now,active.id,now-55000).run()
+        await tickMathRounds(env,key)
+        return '✅ Musobaqa davom ettirildi!'
+      }
+      await tickMathRounds(env,key)
+      return active.status==='closing'?'Musobaqa yakunlanmoqda. Natijalarni kuting.':active.grade+'-sinf musobaqasi davom etmoqda (savol '+Math.min(30,Math.max(1,active.next_pos-1))+'/30). Yakunlangach yangi test boshlang.'
+    }
+  }
+  const sent=await sendGroupBatch(env,key,row.direction,getTashkentParts().date,true)
+  return sent?'✅ Musobaqa boshlandi!':'Test boshlanmadi: faol musobaqa yoki sozlama o‘zgargan bo‘lishi mumkin. /start orqali qayta tekshiring.'
 }
 async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   const change=update.my_chat_member
@@ -1587,6 +1618,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id,'Faqat guruh administratori boshlashi mumkin.');return true}
     if(cb.data==='gmenu'){
       await answerCallback(env,cb.id,'Fanlarni tanlang.')
+      await showGroupStartKeyboard(env,chatId)
       await groupMenu(env,chatId)
       return true
     }
@@ -1659,20 +1691,26 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov)(?:@(\w+))?(?:\s|$)/i)
     if(!command)return true
     if(command[2]&&command[2].toLowerCase()!==BOT_USERNAME.toLowerCase())return true
-    if(!msg.from||msg.from.is_bot)return true
+    // Telegram marks anonymous group administrators by sender_chat equal to the group itself.
+    // Other channels and bots must not gain administrator privileges.
+    const anonymousAdmin=msg.sender_chat?.id===msg.chat.id
+    if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
     const bot=await telegramRequest<{id:number}>(env,'getMe')
     if(!bot||!await groupAdmin(env,msg.chat.id,bot.id)){
       await sendMessage(env,msg.chat.id,'Testlarni boshlash uchun botni guruh administratori qiling.',welcomeGroupKeyboard())
       return true
     }
-    if(!await groupAdmin(env,msg.chat.id,msg.from.id)){
+    if(!anonymousAdmin&&(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id))){
       await sendMessage(env,msg.chat.id,'Testni faqat guruh administratori boshlashi mumkin.')
       return true
     }
     if(command[1].toLowerCase()==='guruh_sinov'){
       const result=await startSavedGroupQuiz(env,msg.chat.id)
       if(!result.startsWith('✅'))await sendMessage(env,msg.chat.id,result)
-    }else await groupMenu(env,msg.chat.id)
+    }else{
+      if(command[1].toLowerCase()==='start')await showGroupStartKeyboard(env,msg.chat.id)
+      await groupMenu(env,msg.chat.id)
+    }
     return true
   }
   return false
