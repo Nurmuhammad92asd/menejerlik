@@ -1316,7 +1316,7 @@ async function groupAdmin(env: Env, chatId: number, userId: number) {
 function groupKeyboard(token:string, selected:GroupDirection[],grade:number|null=null) {
   return {inline_keyboard:[
     ...GROUP_DIRECTION_IDS.map(id=>[{text:(selected.includes(id)?'✅ ':'⬜ ')+groupDirectionLabel(id,grade),callback_data:'gtest:'+token+':'+id}]),
-    [{text:'Barchasini tanlash',callback_data:'gtest:'+token+':all'},{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
+    [{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
     [{text:'▶️ Saqlash va testni boshlash',callback_data:'gtest:'+token+':save-start'}],
     [{text:'💾 Saqlash va yoqish ('+selected.length+')',callback_data:'gtest:'+token+':save'}],
     [{text:'▶️ Saqlangan testni hozir boshlash',callback_data:'gstart'}],
@@ -1338,7 +1338,7 @@ function groupGradeText(grade:number|null){
 }
 function groupMenuText(selected:GroupDirection[],grade:number|null=null) {
   const count = selected.length
-  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va testni boshlash” yoki “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. Direktorlar imtihoni va maktab boshqaruvi: bazadan 30 ta aralash savol, har savolga taxminan 1 daqiqa. Maktabgacha ta’lim va texnikum: qisqa sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nSozlamalarni o‘zgartirish: /guruh_test'
+  return '📚 <b>Guruh uchun bepul testlar</b>\n\nBitta test turini tanlang. Direktorlar imtihoni va maktab boshqaruvini birga belgilash mumkin. Keyin “Saqlash va testni boshlash” yoki “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. Direktorlar imtihoni va maktab boshqaruvi: bazadan 30 ta aralash savol, har savolga taxminan 1 daqiqa. Maktabgacha ta’lim va texnikum: qisqa sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nSozlamalarni o‘zgartirish: /guruh_test'
 }
 async function groupMenu(env: Env, chatId: number) {
   await ensureGroupSettings(env)
@@ -1389,8 +1389,9 @@ async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: s
   const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO group_quiz_rounds(id,chat_id,quiz_date,status,ends_at)
     SELECT ?,chat_id,?,'sending',? FROM group_test_settings
     WHERE chat_id=? AND enabled=1 AND direction=? AND (?=1 OR last_sent_date IS NULL OR last_sent_date<?)
-    AND NOT EXISTS(SELECT 1 FROM group_quiz_rounds WHERE chat_id=? AND status IN ('sending','open','closing'))`)
-    .bind(id,manual?date+'-manual-'+id:date,now+GROUP_QUIZ_DURATION_MS,chatId,rawDirections,manual?1:0,date,chatId).run()
+    AND NOT EXISTS(SELECT 1 FROM group_quiz_rounds WHERE chat_id=? AND status IN ('sending','open','closing'))
+    AND NOT EXISTS(SELECT 1 FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing','paused'))`)
+    .bind(id,manual?date+'-manual-'+id:date,now+GROUP_QUIZ_DURATION_MS,chatId,rawDirections,manual?1:0,date,chatId,chatId).run()
   if(!inserted.meta.changes)return false
   let delivered=0
   for(const [i,{direction,q}] of picked.entries()){
@@ -1485,30 +1486,6 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   if(!pool||pool.length!==30)return false
   await ensureGroupMath(env)
   const id=crypto.randomUUID().replace(/-/g,'').slice(0,20),now=Date.now()
-  if(manual){
-    // Never erase a question already delivered. Only empty or unstarted conflicting grades may be cancelled.
-    await env.DB.prepare(`UPDATE group_math_rounds SET status='cancelled'
-      WHERE chat_id=? AND (grade=0)=(?=0) AND status='open' AND next_pos=1 AND lease_at<?
-      AND NOT EXISTS(SELECT 1 FROM group_math_items q WHERE q.round_id=group_math_rounds.id AND q.message_id IS NOT NULL)
-      AND (grade<>? OR NOT EXISTS(SELECT 1 FROM group_math_items q WHERE q.round_id=group_math_rounds.id))`).bind(chatId,grade,now-55000,grade).run()
-    const active=await env.DB.prepare("SELECT * FROM group_math_rounds WHERE chat_id=? AND (grade=0)=(?=0) AND status IN ('open','closing','paused') ORDER BY next_at LIMIT 1").bind(chatId,grade).first<GroupMathRound>()
-    if(active){
-      if(active.status==='paused'&&active.grade===grade){
-        const resumed=await env.DB.prepare("UPDATE group_math_rounds SET status='open',next_at=?,lease_at=0 WHERE id=? AND status='paused'").bind(now,active.id).run()
-        if(!resumed.meta.changes)return false
-        await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'▶️ '+timedGroupLabel(grade)+' davom ettirildi. Shu savol qayta yuboriladi.'})
-        await wakeGroupQuizClock(env,chatId)
-        await tickMathRounds(env,chatId);return true
-      }
-      if(active.status==='open'&&active.next_pos===1&&active.grade===grade){
-        await env.DB.prepare("UPDATE group_math_rounds SET next_at=? WHERE id=? AND status='open' AND next_pos=1 AND lease_at<?").bind(now,active.id,now-55000).run()
-        await wakeGroupQuizClock(env,chatId)
-        await tickMathRounds(env,chatId);return true
-      }
-      await wakeGroupQuizClock(env,chatId)
-      return false
-    }
-  }
   const items=shuffleGroup(pool).map(q=>{
     const options=shuffleGroup(q.options.map((value,index)=>({value,index})))
     return {question:q.question,options:options.map(x=>x.value),answer:options.findIndex(x=>x.index===q.answer)}
@@ -1517,8 +1494,9 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   await env.DB.batch([
     env.DB.prepare(`INSERT OR IGNORE INTO group_math_rounds(id,chat_id,quiz_date,grade,status,next_at)
       SELECT ?,g.chat_id,?,?,'open',? FROM group_test_settings g WHERE g.chat_id=? AND g.enabled=1 AND g.direction=?
-      AND NOT EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.chat_id=g.chat_id AND (r.grade=0)=(?=0) AND r.status IN ('open','closing','paused'))`)
-      .bind(id,manual?date+'-manual-'+id:date,grade,manual?now:nextMinute(now),chatId,rawDirections,grade),
+      AND NOT EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.chat_id=g.chat_id AND r.status IN ('open','closing','paused'))
+      AND NOT EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.chat_id=g.chat_id AND r.status IN ('sending','open','closing'))`)
+      .bind(id,manual?date+'-manual-'+id:date,grade,manual?now:nextMinute(now),chatId,rawDirections),
     env.DB.prepare(`INSERT INTO group_math_items(round_id,position,question,options,answer)
       SELECT r.id,CAST(j.key AS INTEGER)+1,json_extract(j.value,'$.question'),json_extract(j.value,'$.options'),json_extract(j.value,'$.answer')
       FROM group_math_rounds r CROSS JOIN json_each(?) j WHERE r.id=?`).bind(JSON.stringify(items),id)
@@ -1530,18 +1508,34 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   if(manual)await tickMathRounds(env,chatId)
   return true
 }
+type GroupContestFamily='math'|'director'|'short'
+function groupContestFamilies(selected:GroupDirection[]):GroupContestFamily[]{
+  const families:GroupContestFamily[]=[]
+  if(selected.includes('matematika'))families.push('math')
+  if(selected.some(d=>d==='director-exam'||d==='school'))families.push('director')
+  if(selected.some(d=>d==='preschool'||d==='technical'))families.push('short')
+  return families
+}
+type ActiveGroupContest={id:string;status:string;grade:number;next_pos:number;kind:string}
+async function activeGroupContest(env:Env,chatId:string){
+  return env.DB.prepare(`SELECT * FROM (SELECT id,status,grade,next_pos,'timed' AS kind FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing','paused')
+    UNION ALL SELECT id,status,-1 AS grade,0 AS next_pos,'short' AS kind FROM group_quiz_rounds WHERE chat_id=? AND status IN ('sending','open','closing'))
+    ORDER BY CASE status WHEN 'paused' THEN 0 ELSE 1 END LIMIT 1`).bind(chatId,chatId).first<ActiveGroupContest>()
+}
 async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:string,manual=false){
-  const selected=parseGroupDirections(rawDirections),grade=parseGroupGrade(rawDirections)
-  let sent=false
-  if(selected.includes('matematika')&&grade)sent=await queueMathRound(env,chatId,rawDirections,date,grade,manual)
-  // Directors and school management share a separate 30-question timed contest.
-  if(directorDirections(rawDirections).length)sent=(await queueMathRound(env,chatId,rawDirections,date,0,manual))||sent
-  if(selected.some(d=>d==='preschool'||d==='technical'))sent=(await sendStandardGroupBatch(env,chatId,rawDirections,date,manual))||sent
-  if(selected.includes('matematika')&&!grade){
+  await ensureGroupMath(env)
+  if(await activeGroupContest(env,chatId))return false
+  const selected=parseGroupDirections(rawDirections),grade=parseGroupGrade(rawDirections),families=groupContestFamilies(selected)
+  if(!families.length||manual&&families.length!==1)return false
+  // For legacy saved settings, rotate the daily choice instead of opening overlapping tests.
+  const family=families[Math.floor(Date.parse(date+'T00:00:00Z')/86400000)%families.length]
+  if(family==='math'){
+    if(grade)return queueMathRound(env,chatId,rawDirections,date,grade,manual)
     const claim=await env.DB.prepare("UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND (last_sent_date IS NULL OR last_sent_date<?)").bind(date,chatId,date).run()
-    if(claim.meta.changes||manual)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Matematika musobaqasi uchun sinfni belgilang: /guruh_test → Matematika → 1–11-sinf → Saqlash.'})
+    if(claim.meta.changes||manual)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Matematika musobaqasi uchun sinfni belgilang: /start → Matematika → 1–11-sinf → Saqlash.'})
+    return false
   }
-  return sent
+  return family==='director'?queueMathRound(env,chatId,rawDirections,date,0,manual):sendStandardGroupBatch(env,chatId,rawDirections,date,manual)
 }
 async function groupMathAnswer(env:Env,cb:TelegramCallbackQuery){
   if(!cb.message||!isGroup(cb.message.chat)||cb.from.is_bot){await answerCallback(env,cb.id,'Guruhdagi testga javob bering.');return}
@@ -1768,6 +1762,17 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   await ensureGroupSettings(env)
   const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(chatId)).first<{direction:string}>()
   if(!row)return 'Avval /guruh_test orqali yo‘nalishlarni tanlab saqlang.'
+  await ensureGroupMath(env)
+  const existing=await activeGroupContest(env,String(chatId))
+  if(existing){
+    await wakeGroupQuizClock(env,String(chatId))
+    if(existing.status==='paused'){
+      await sendMessage(env,chatId,'⏸ Yakunlanmagan test bor. Oldin uni davom ettirib yakunlang.',{inline_keyboard:[[{text:'▶️ Davom ettirish (admin)',callback_data:'gresume:'+existing.id}]]})
+      return '✅ Mavjud pauzadagi test.'
+    }
+    return '⚠️ Yakunlanmagan test bor. Oldin joriy testni yakunlang, keyin yangi test boshlang.'
+  }
+  if(groupContestFamilies(parseGroupDirections(row.direction)).length!==1)return 'Bir vaqtning o‘zida bitta test turini tanlang: /start.'
   if(parseGroupDirections(row.direction).includes('matematika')&&!parseGroupGrade(row.direction))return 'Matematika uchun avval sinfni tanlang.'
   const grade=parseGroupGrade(row.direction),selected=parseGroupDirections(row.direction),key=String(chatId)
   if(selected.includes('matematika')&&grade&&GROUP_MATH_BANK[grade]?.length!==30)return 'Bu sinf uchun to‘liq 30 ta savol topilmadi.'
@@ -1846,6 +1851,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions)
     if(selection==='save'||selection==='save-start'){
       if(!selected.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Kamida bitta yo‘nalishni tanlang.',show_alert:true});return true}
+      if(groupContestFamilies(selected).length>1){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Bir vaqtda bitta test turini tanlang. Direktor va maktab boshqaruvi birga bo‘lishi mumkin.',show_alert:true});return true}
       if(selected.includes('matematika')&&!grade){await answerCallback(env,cb.id,'Matematika uchun sinfni tanlang.');await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupGradeText(grade),parse_mode:'HTML',reply_markup:groupGradeKeyboard(token,grade)});return true}
       const missing=selected.filter(id=>id==='matematika'?GROUP_MATH_BANK[grade??0]?.length!==30:!validGroupPool(id).length)
       if(missing.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Hozircha test yo‘q: '+missing.map(id=>GROUP_DIRECTIONS[id]).join(', '),show_alert:true});return true}
