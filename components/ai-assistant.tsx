@@ -1,177 +1,87 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { getInitData } from '@/lib/telegram'
 
-type AIAssistantProps = {
-  onBack: () => void
-}
-
-export function AIAssistant({ onBack }: AIAssistantProps) {
-  const [question, setQuestion] = useState('')
-  const [answer, setAnswer] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-
-    const text = question.trim()
-
-    if (!text) {
-      setError('Avval savolingizni yozing.')
-      return
-    }
-
-    setLoading(true)
-    setError('')
-    setAnswer('')
-
-    try {
-      const response = await fetch('/api/ai', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          question: text,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data?.error ||
-            `Server xatosi: ${response.status}`,
-        )
-      }
-
-      if (!data?.answer) {
-        throw new Error('AI javob qaytarmadi.')
-      }
-
-      setAnswer(data.answer)
-    } catch (err) {
-      console.error('AI CLIENT ERROR:', err)
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'AI bilan bog‘lanishda noma’lum xatolik yuz berdi.',
-      )
-    } finally {
-      setLoading(false)
-    }
+type Question = {question:string;options:string[];answer:number;explanation:string}
+type Practice = {id?:string;day?:string;subject:string;questions:Question[]}
+type Status = {configured:boolean;automated:boolean;dailyBatches:number;subjects:string[];practice:Practice[];report?:{recommendations:string[]}|null}
+const card='platform-card rounded-2xl border border-border bg-card text-card-foreground p-4'
+const btn='rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-40'
+const field='w-full rounded-xl border border-input bg-background p-3'
+export function AIAssistant({onBack}:{onBack:()=>void}){
+  const [status,setStatus]=useState<Status|null>(null)
+  const [key,setKey]=useState(''),[question,setQuestion]=useState(''),[answer,setAnswer]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+  const [mode,setMode]=useState<'chat'|'test'>('chat'),[subject,setSubject]=useState('Matematika'),[grade,setGrade]=useState(5)
+  const [count,setCount]=useState(10),[difficulty,setDifficulty]=useState('o‘rta'),[topic,setTopic]=useState(''),[filter,setFilter]=useState('')
+  const general=['Maktab direktorlari','Maktabgacha ta’lim','Texnikum','Mantiq va IQ','PISA','Prezident maktabi','Pedagoglar va attestatsiya'].includes(subject)
+  const minGrade=({Fizika:7,Kimyo:7,Biologiya:5,Geografiya:5,Tarix:5,'Rus tili':2,Informatika:5} as Record<string,number>)[subject]??1
+  const maxGrade=subject==='O‘qish savodxonligi'?4:subject==='Tabiiy fanlar'?6:11
+  const selectedGrade=Math.min(maxGrade,Math.max(minGrade,grade))
+  const [practice,setPractice]=useState<Practice|null>(null),[index,setIndex]=useState(0),[answers,setAnswers]=useState<Record<number,number>>({})
+  async function call(body?:unknown){
+    const response=await fetch('/api/ai',{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':getInitData()},cache:'no-store',...(body?{body:JSON.stringify(body)}:{})})
+    const data=await response.json()
+    if(!response.ok)throw new Error(data.error||'AI xizmatiga ulanishda xato.')
+    return data
   }
-
-  return (
-    <main className="platform-page">
-      <div className="mx-auto w-full max-w-2xl">
-        <button
-          type="button"
-          onClick={onBack}
-          className="mb-4 platform-secondary text-sm"
-        >
-          ← Orqaga
-        </button>
-
-        <div className="brand-hero p-6">
-          <div className="mb-2 text-4xl">🤖</div>
-
-          <h1 className="text-2xl font-bold">
-            Menejerlik AI
-          </h1>
-
-          <p className="mt-2 text-sm text-blue-100">
-            Ta’lim boshqaruvi va maktab rahbarligi bo‘yicha
-            savollaringizni bering.
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="mt-4 platform-card p-4"
-        >
-          <label className="mb-2 block text-sm font-semibold text-foreground">
-            Savolingiz
-          </label>
-
-          <textarea
-            value={question}
-            onChange={(event) =>
-              setQuestion(event.target.value)
-            }
-            placeholder="Masalan: Maktab direktorining ta’lim sifatini oshirishdagi asosiy vazifalari nimalardan iborat?"
-            rows={5}
-            className="w-full resize-none rounded-2xl border border-input bg-muted p-4 text-sm text-foreground outline-none focus:border-primary"
-            disabled={loading}
-          />
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-3 w-full platform-action"
-          >
-            {loading ? '⏳ AI javob tayyorlamoqda...' : '🤖 Savol berish'}
-          </button>
+  useEffect(()=>{let live=true;call().then(data=>{if(live)setStatus(data)}).catch(e=>{if(live)setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')});return()=>{live=false}},[])
+  function start(p:Practice){setPractice(p);setIndex(0);setAnswers({})}
+  async function submit(e:FormEvent){
+    e.preventDefault();if(busy)return
+    setBusy(true);setAnswer('');setError('')
+    try{
+      const data=await call({mode,key:key.trim(),question:question.trim(),subject,grade:selectedGrade,count,difficulty,topic:topic.trim()})
+      if(data.practice)start(data.practice)
+      else setAnswer(data.answer)
+    }catch(e){setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')}
+    finally{setBusy(false)}
+  }
+  const q=practice?.questions[index],done=practice&&index>=practice.questions.length
+  const score=practice?.questions.filter((q,i)=>answers[i]===q.answer).length??0
+  return <main className="app-screen min-h-screen bg-background text-foreground px-4 py-5">
+    <div className="mx-auto max-w-2xl space-y-4">
+      <button className="text-sm font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>practice?setPractice(null):onBack()}>← Orqaga</button>
+      <header className="rounded-2xl bg-primary p-5 text-primary-foreground"><h1 className="text-2xl font-bold">Menejerlik AI</h1><p className="mt-1 text-sm opacity-90">Shaxsiy yordamchi va yangi mashq testlari</p></header>
+      {error&&<p role="alert" className="rounded-xl bg-red-100 text-red-800 p-3">{error}</p>}
+      {practice ? <section className={card+' space-y-4'}>
+        <h2 className="font-bold">{practice.subject}</h2>
+        <p className="text-sm text-slate-500">AI mashqi · rasmiy imtihon reytingiga qo‘shilmaydi.</p>
+        {done?<><p className="text-2xl font-bold">Natija: {score}/{practice.questions.length}</p><p className="text-sm text-muted-foreground">To‘g‘ri: {score} · Xato: {practice.questions.length-score}</p>
+          {practice.questions.some((q,i)=>answers[i]!==q.answer)&&<section className="space-y-2"><h3 className="font-semibold">Xatolar tahlili</h3>{practice.questions.map((q,i)=>answers[i]!==q.answer&&<details key={i} className="rounded-xl border border-border p-3"><summary className="font-medium cursor-pointer">{i+1}. {q.question}</summary><p className="mt-2 text-sm">Siz: {q.options[answers[i]]??'Javobsiz'}</p><p className="text-sm font-semibold">To‘g‘ri: {q.options[q.answer]}</p><p className="text-sm text-muted-foreground">{q.explanation}</p></details>)}</section>}<button className={btn+' w-full'} onClick={()=>setPractice(null)}>Mashqni yakunlash</button></>:q&&<>
+          <p className="text-sm font-medium">{index+1} / {practice.questions.length}</p>
+          <p className="font-semibold whitespace-pre-line">{q.question}</p>
+          {q.options.map((option,i)=><button key={i} type="button" disabled={answers[index]!==undefined} onClick={()=>setAnswers(old=>({...old,[index]:i}))} className={'block w-full rounded-xl border px-3 py-3 text-left '+(answers[index]!==undefined&&i===q.answer?'border-emerald-500 bg-emerald-100 text-emerald-900':answers[index]===i?'border-red-400 bg-red-100 text-red-900':'border-slate-300 dark:border-slate-700')}>{String.fromCharCode(65+i)}. {option}</button>)}
+          {answers[index]!==undefined&&<div className="rounded-xl bg-slate-100 dark:bg-slate-800 p-3 text-sm">{q.explanation}</div>}
+          <button className={btn+' w-full'} disabled={answers[index]===undefined} onClick={()=>setIndex(i=>i+1)}>{index+1===practice.questions.length?'Natijani ko‘rish':'Keyingi savol'}</button>
+        </>}
+      </section>:<>
+        {status&&!status.configured&&<p className={card+' text-sm'}>OmniRoute hali ulanmagan. Administrator sozlagach AI ishga tushadi. Mavjud testlar ishlashda davom etadi.</p>}
+        <section className={card+' space-y-3'}>
+          <h2 className="font-bold">Kunlik AI mashqlari</h2>
+          <p className="text-sm text-slate-500">AI yaratgan mashqlar xatolardan xoli bo‘lishi kafolatlanmaydi. Rasmiy testlar va reytingdan alohida.</p>
+          {status?.automated&&<p className="text-xs text-muted-foreground">Avtomatik: kuniga {status.dailyBatches} tagacha to‘plam.</p>}
+          {!!status?.practice.length&&<input className={field} value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Fan yoki sinfni qidiring" aria-label="Mashqlarni qidirish" />}
+          {status?.practice.length?status.practice.filter(p=>p.subject.toLowerCase().includes(filter.toLowerCase())).map(p=><button key={p.id??p.day} className={field+' text-left'} onClick={()=>start(p)}><strong>{p.subject}</strong><span className="block text-sm text-slate-500">{p.day} · {p.questions.length} savol</span></button>):<p className="text-sm text-slate-500">Hozircha avtomatik mashqlar mavjud emas.</p>}
+        </section>
+        <form className={card+' space-y-3'} onSubmit={submit}>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={mode==='chat'?btn:field} onClick={()=>setMode('chat')}>AI yordamchi</button>
+            <button type="button" className={mode==='test'?btn:field} onClick={()=>setMode('test')}>Test yaratish</button>
+          </div>
+          <label className="block text-sm font-medium">Shaxsiy OmniRoute API kaliti<input type="password" autoComplete="off" value={key} onChange={e=>setKey(e.target.value)} className={field+' mt-1'} required maxLength={512}/></label>
+          <p className="text-xs text-muted-foreground">Kalit saqlanmaydi; shaxsiy OmniRoute hisobingiz orqali yuboriladi. Ulanish xarajati provayder hisobiga bog‘liq. Maxfiy ma’lumot yubormang.</p>
+          {mode==='chat'?<label className="block text-sm font-medium">Savolingiz<textarea value={question} onChange={e=>setQuestion(e.target.value)} rows={4} maxLength={2000} required className={field+' mt-1'}/></label>:<>
+            <label className="block text-sm font-medium">Fan yoki yo‘nalish<select value={subject} onChange={e=>setSubject(e.target.value)} className={field+' mt-1'}>{(status?.subjects??['Matematika']).map(s=><option key={s}>{s}</option>)}</select></label>
+            {!general&&<label className="block text-sm font-medium">Sinf<select className={field+' mt-1'} value={selectedGrade} onChange={e=>setGrade(Number(e.target.value))}>{Array.from({length:maxGrade-minGrade+1},(_,i)=>minGrade+i).map(i=><option key={i} value={i}>{i}-sinf</option>)}</select></label>}
+            <label className="block text-sm font-medium">Mavzu (ixtiyoriy)<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} maxLength={150} placeholder="Masalan, kasrlar"/></label>
+            <div className="grid grid-cols-2 gap-2"><label className="text-sm font-medium">Savollar soni<select className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}>{[10,20,30].map(n=><option key={n} value={n}>{n} ta</option>)}</select></label><label className="text-sm font-medium">Daraja<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="oson">Oson</option><option value="o‘rta">O‘rta</option><option value="murakkab">Murakkab</option></select></label></div>
+          </>}
+          <button className={btn+' w-full'} disabled={busy||!status?.configured}>{busy?'AI tayyorlamoqda…':mode==='chat'?'Savol berish':count+' ta test yaratish'}</button>
         </form>
-
-        {loading && (
-          <div className="mt-4 rounded-2xl bg-accent p-4 text-sm text-primary">
-            AI bilan bog‘lanilmoqda...
-          </div>
-        )}
-
-        {error && (
-          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
-            <p className="font-semibold text-red-700">
-              ❌ Xatolik
-            </p>
-
-            <p className="mt-2 break-words text-sm text-red-600">
-              {error}
-            </p>
-          </div>
-        )}
-
-        {answer && (
-          <div className="mt-4 platform-card p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="text-2xl">🤖</span>
-
-              <h2 className="font-bold text-foreground">
-                AI javobi
-              </h2>
-            </div>
-
-            <div className="whitespace-pre-wrap text-sm leading-7 text-foreground">
-              {answer}
-            </div>
-          </div>
-        )}
-
-        {!answer && !error && !loading && (
-          <div className="mt-4 platform-card p-5">
-            <p className="text-sm font-semibold text-foreground">
-              💡 Masalan:
-            </p>
-
-            <div className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <p>
-                • Maktabda ta’lim sifatini qanday oshirish mumkin?
-              </p>
-
-              <p>
-                • O‘qituvchilar motivatsiyasini qanday kuchaytirish mumkin?
-              </p>
-
-              <p>
-                • Maktab rivojlanish rejasini qanday tuzish kerak?
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-    </main>
-  )
+        {answer&&<article className={card+' whitespace-pre-wrap leading-relaxed'}>{answer}</article>}
+        {status?.report&&<section className={card+' space-y-2'}><h2 className="font-bold">Administrator: AI takomillashtirish tavsiyalari</h2>{status.report.recommendations.map((r,i)=><p key={i} className="text-sm">• {r}</p>)}<p className="text-xs text-slate-500">Kod va deploy avtomatik o‘zgartirilmaydi.</p></section>}
+      </>}
+    </div>
+  </main>
 }

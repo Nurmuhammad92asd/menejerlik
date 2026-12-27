@@ -1,3 +1,4 @@
+import { aiApi, generateDailyPractice, type OmniRouteEnv } from './lib/omniroute';
 import { DurableObject } from 'cloudflare:workers';
 import { GROUP_MATH_BANK } from './lib/group-math-bank';
 import { IMTIHON_TESTLARI } from './lib/imtihon-testlari';
@@ -66,7 +67,7 @@ import {
    TYPES
 ========================================================= */
 
-interface Env {
+interface Env extends OmniRouteEnv {
   DB: D1Database;
   ASSETS: Fetcher;
   GROUP_QUIZ_CLOCK?: DurableObjectNamespace;
@@ -4660,6 +4661,13 @@ export default {
      * -----------------------------------------------------
      */
 
+    if(url.pathname==="/api/ai"){
+      try {
+        const authenticated=await authenticateMiniAppUser(request,env)
+        if(!authenticated?.access.phoneVerified)return json({error:"AI uchun Telegram orqali telefon raqamingizni tasdiqlang."},401)
+        return await aiApi(request,env,String(authenticated.user.id))
+      } catch { return json({error:"AI xizmati vaqtincha mavjud emas."},503) }
+    }
     if(request.method==="POST" && url.pathname==="/api/practice-result") {
       try{return await practiceResultApi(request,env)}catch(error){console.error("Practice result error",error);return Response.json({success:false},{status:500})}
     }
@@ -4691,7 +4699,10 @@ export default {
       const minute = new Date(_controller.scheduledTime).getUTCMinutes();
       ctx.waitUntil(runTimedGroupClock(env));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
-      if (minute === 0) ctx.waitUntil(scheduledHandler(env));
+      if (minute === 0) {
+        ctx.waitUntil(scheduledHandler(env));
+        ctx.waitUntil(generateDailyPractice(env,new Date(_controller.scheduledTime)).catch(()=>{}));
+      }
       return;
     }
     if (_controller.cron === WEBHOOK_REPAIR_CRON) {

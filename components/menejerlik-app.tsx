@@ -278,6 +278,8 @@ export function MenejerlikApp() {
   const [screen, setScreen] =
     useState<Screen>('home')
 
+  const [aiOrigin, setAIOrigin] = useState<'home' | 'student-academy'>('home')
+
   const [navigation, setNavigation] =
     useState<NavigationState>(
       INITIAL_NAVIGATION,
@@ -475,6 +477,7 @@ export function MenejerlikApp() {
   ======================================================= */
 
   const openAI = () => {
+    setAIOrigin(screen === 'student-academy' ? 'student-academy' : 'home')
     setScreen('ai')
     scrollToTop()
   }
@@ -1046,9 +1049,13 @@ export function MenejerlikApp() {
         goHome()
         return
 
+      case 'ai':
+        setScreen(aiOrigin)
+        scrollToTop()
+        return
+
       case 'legacy-home':
       case 'ranking':
-      case 'ai':
       case 'education':
         goHome()
         return
@@ -1248,6 +1255,7 @@ export function MenejerlikApp() {
             onPisa={openPisaAcademy}
             onLogic={openLogicAcademy}
             onPresident={openPresidentAcademy}
+            onAI={openAI}
           />
         )}
 
