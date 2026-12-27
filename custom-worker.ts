@@ -1,5 +1,6 @@
 import { aiApi, generateDailyPractice, type OmniRouteEnv } from './lib/omniroute';
 import { DurableObject } from 'cloudflare:workers';
+import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions } from './lib/attestation-practice';
 import { GROUP_MATH_BANK } from './lib/group-math-bank';
 import { takePreschoolQuestions } from './lib/preschool-practice';
 import { ENGLISH_LEVELS, GROUP_ENGLISH_BANK, getEnglishLevel } from './lib/group-english-bank';
@@ -1554,14 +1555,21 @@ async function groupAdmin(env: Env, chatId: number, userId: number) {
   const member=await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
   return isAdmin(member?.status)
 }
+function readAttestationSelection(raw:string|null|undefined){try{const values=JSON.parse(raw??'[]');if(!Array.isArray(values))return null;const id=values.find(x=>typeof x==='string'&&x.startsWith('attestation-'));return id?attestationTrack(id.slice(12))??null:null}catch{return null}}
 function groupMenuView(token:string,raw:string,screen:string,settings=false){
-  const selected=parseGroupDirections(raw),grade=parseGroupGrade(raw),student=readSchoolSelection(raw)
+  const selected=parseGroupDirections(raw),grade=parseGroupGrade(raw),student=readSchoolSelection(raw),att=readAttestationSelection(raw)
   const button=(text:string,action:string)=>({text,callback_data:'gtest:'+token+':'+action})
   const back=(action='root')=>[button('⬅️ Orqaga',action)]
   const confirm=()=>[[button('▶️ Testni boshlash','save-start')],[button('💾 Saqlash (har kuni 09:00)','save')]]
   const make=(text:string,rows:{text:string;callback_data:string}[][])=>({text,keyboard:{inline_keyboard:rows}})
   if(screen==='school')return make('🏫 <b>Maktab</b>\nKimlar uchun test?',[
     [button('🎒 O‘quvchilar','grades')],[button('👩‍🏫 O‘qituvchilar','teacher')],[button('🎓 Direktorlar','director')],[button('🇬🇧 English Academy','academy')],back()])
+  if(screen==='preschool-roles')return make('🧸 <b>Bog‘cha (MTT)</b>\nKimlar uchun test?',[[button('🎓 Direktorlar','mtt-director')],[button('👩‍🏫 Pedagoglar · Toifa','mtt-teachers')],back()])
+  if(screen==='teacher-tracks'||screen==='mtt-tracks'){
+    const area=screen==='teacher-tracks'?'school':'preschool'
+    const tracks=ATTESTATION_TRACKS.filter(t=>t.area===area)
+    return make('👩‍🏫 <b>Attestatsiyaga tayyorgarlik</b>\n'+(area==='school'?'Fanni tanlang.':'Pedagogik yo‘nalishni tanlang.')+'\n30 ta mashq savoli.',[...Array.from({length:Math.ceil(tracks.length/2)},(_,i)=>tracks.slice(i*2,i*2+2).map(t=>button(t.title,'att-'+t.code))),back(area==='school'?'school':'preschool')])
+  }
   if(screen==='grades')return make('🎒 <b>O‘quvchilar</b>\nSinfni tanlang:',[
     ...Array.from({length:4},(_,r)=>Array.from({length:Math.min(3,11-r*3)},(_,i)=>{const n=r*3+i+1;return button(n+'-sinf','grade-'+n)})),back('school')])
   if(screen==='subjects'&&student){
@@ -1574,7 +1582,7 @@ function groupMenuView(token:string,raw:string,screen:string,settings=false){
       ...(['director-exam','school'] as GroupDirection[]).map(s=>[button((selected.includes(s)?'✅ ':'')+GROUP_DIRECTIONS[s],'director-toggle-'+s)]),...(selected.some(s=>s==='director-exam'||s==='school')?confirm():[]),back('school')])
   }
   if(screen==='academy')return make('🇬🇧 <b>English Academy</b>\nBosqichni tanlang:',[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>button(l.title,'eng-'+l.code))),back('school')])
-  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi.',[...confirm(),back(selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
+  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi.',[...confirm(),back(att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
   return make('📚 <b>Test kimlar uchun?</b>\nYo‘nalishni tanlang:',[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings?[[button('▶️ Saqlangan testni boshlash','saved')],[button('⏸ Kunlik testlarni o‘chirish','stop')]]:[])])
 }
 async function groupMenu(env:Env,chatId:number,settings=false){
@@ -1589,8 +1597,13 @@ function nextGroupMenu(raw:string,action:string):{raw:string;screen:string}|null
   const student=readSchoolSelection(raw)
   if(['root','school','grades','academy'].includes(action))return {raw:'[]',screen:action}
   if(action==='director')return {raw:groupSelectionJson(['director-exam','school'],null),screen:'director'}
-  if(action==='teacher')return {raw:groupSelectionJson(['teacher-math'],null),screen:'confirm'}
-  if(action==='preschool'||action==='technical')return {raw:groupSelectionJson([action],null),screen:'confirm'}
+  if(action==='teacher')return {raw:'[]',screen:'teacher-tracks'}
+  if(action==='preschool')return {raw:'[]',screen:'preschool-roles'}
+  if(action==='mtt-teachers')return {raw:'[]',screen:'mtt-tracks'}
+  if(action==='mtt-director')return {raw:groupSelectionJson(['preschool'],null),screen:'confirm'}
+  if(action==='technical')return {raw:groupSelectionJson(['technical'],null),screen:'confirm'}
+  const match=action.match(/^att-(\d+)$/)
+  if(match){const t=attestationTrack(Number(match[1]));if(t)return {raw:JSON.stringify(['attestation-'+t.id]),screen:'confirm'}}
   const gradeMatch=action.match(/^grade-([1-9]|10|11)$/)
   if(gradeMatch)return {raw:schoolSelectionJson({grade:Number(gradeMatch[1]),subjects:[]}),screen:'subjects'}
   const englishMatch=action.match(/^eng-(1[2-9])$/)
@@ -1764,11 +1777,11 @@ async function ensureGroupMath(env:Env){
 }
 function nextMinute(now=Date.now()){return (Math.floor(now/60000)+1)*60000}
 // Grade zero marks the director test; grades 1–11 remain mathematics contests.
-function timedGroupLabel(grade:number){return grade>=31&&grade<=41?(grade-30)+'-sinf · O‘quvchilar':grade===22?'O‘qituvchilar · Matematika attestatsiyasi':grade===21?'Texnikum rahbarlari · Menejerlik':grade===20?'MTT direktorlar · Menejerlik':grade===0?'Direktorlar · Menejerlik':getEnglishLevel(grade)?'English Academy · '+getEnglishLevel(grade)!.title:grade+'-sinf · Matematika'}
+function timedGroupLabel(grade:number){const att=attestationTrack(grade);if(att)return (att.area==='school'?'O‘qituvchilar':'MTT pedagoglari')+' · '+att.title;return grade>=31&&grade<=41?(grade-30)+'-sinf · O‘quvchilar':grade===22?'O‘qituvchilar · Matematika attestatsiyasi':grade===21?'Texnikum rahbarlari · Menejerlik':grade===20?'MTT direktorlar · Menejerlik':grade===0?'Direktorlar · Menejerlik':getEnglishLevel(grade)?'English Academy · '+getEnglishLevel(grade)!.title:grade+'-sinf · Matematika'}
 function directorDirections(raw:string){return parseGroupDirections(raw).filter(d=>d==='director-exam'||d==='school')}
 async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:string,grade:number,manual=false){
-  const student=readSchoolSelection(rawDirections)
-  const pool=student?selectSchoolQuestions(student):grade===22?selectGroupQuestions(['teacher-math'],date,30).map(x=>x.q):grade===21?selectGroupQuestions(['technical'],date,30).map(x=>x.q):grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
+  const student=readSchoolSelection(rawDirections),att=readAttestationSelection(rawDirections)
+  const pool=att?createAttestationQuestions(att.id,30):student?selectSchoolQuestions(student):grade===22?selectGroupQuestions(['teacher-math'],date,30).map(x=>x.q):grade===21?selectGroupQuestions(['technical'],date,30).map(x=>x.q):grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
   if(!pool||!pool.length||(grade!==21&&pool.length!==30))return false
   await ensureGroupMath(env)
   if(!await ensureNativePollUpdates(env)){await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Quiz Poll tizimi sozlanmoqda. Bir ozdan so‘ng /guruh_sinov orqali qayta urinib ko‘ring.'});return false}
@@ -1791,7 +1804,7 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   ])
   const created=await env.DB.prepare('SELECT id FROM group_math_rounds WHERE id=? AND status=\'open\'').bind(id).first<{id:string}>()
   if(!created)return false
-  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+(student?schoolSelectionLabel(student):timedGroupLabel(grade))+' musobaqasi!\n\n'+(student?'30 ta tanlangan fan savoli.':grade===22?'30 ta matematika attestatsiya savoli.':grade===21?pool.length+' ta texnikum boshqaruv savoli.':grade===20?'8 yo‘nalishdan 30 ta aralash MTT boshqaruv savoli.':grade===0?'30 ta aralash savol.':getEnglishLevel(grade)?'30 ta ingliz tili savoli: grammar, vocabulary va reading.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga 60 soniya. Variantni Quiz Poll ichida bosing; javoblar va natija ko‘rinadi. Hech kim javob bermasa keyingi savol kutadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
+  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+(student?schoolSelectionLabel(student):timedGroupLabel(grade))+' musobaqasi!\n\n'+(att?'30 ta attestatsiya mashqi: 21 mutaxassislik, 3 kasb standarti, 6 pedagogik mahorat.':student?'30 ta tanlangan fan savoli.':grade===22?'30 ta matematika attestatsiya savoli.':grade===21?pool.length+' ta texnikum boshqaruv savoli.':grade===20?'8 yo‘nalishdan 30 ta aralash MTT boshqaruv savoli.':grade===0?'30 ta aralash savol.':getEnglishLevel(grade)?'30 ta ingliz tili savoli: grammar, vocabulary va reading.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga 60 soniya. Variantni Quiz Poll ichida bosing; javoblar va natija ko‘rinadi. Hech kim javob bermasa keyingi savol kutadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
   await wakeGroupQuizClock(env,chatId)
   if(manual)await tickMathRounds(env,chatId)
   return true
@@ -1831,7 +1844,8 @@ async function cancelActiveGroupContest(env:Env,chatId:number,expectedId?:string
 async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:string,manual=false){
   await ensureGroupMath(env)
   if(await activeGroupContest(env,chatId))return false
-  const student=readSchoolSelection(rawDirections)
+  const student=readSchoolSelection(rawDirections),att=readAttestationSelection(rawDirections)
+  if(att)return queueMathRound(env,chatId,rawDirections,date,att.code,manual)
   if(student)return student.subjects.length?queueMathRound(env,chatId,rawDirections,date,30+student.grade,manual):false
   const selected=parseGroupDirections(rawDirections),grade=parseGroupGrade(rawDirections),families=groupContestFamilies(selected)
   if(!families.length||manual&&families.length!==1)return false
@@ -2170,9 +2184,10 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
     }
     return '⚠️ Yakunlanmagan test bor. Oldin joriy testni yakunlang yoki /stop orqali to‘xtating, keyin yangi test boshlang.'
   }
-  const student=readSchoolSelection(row.direction)
+  const student=readSchoolSelection(row.direction),att=readAttestationSelection(row.direction)
+  if(att&&createAttestationQuestions(att.id,30).length!==30)return 'Attestatsiya savollari yetarli emas.'
   if(student&&(!student.subjects.length||selectSchoolQuestions(student).length!==30))return 'Sinf va kamida bitta fanni tanlang: /start.'
-  if(!student&&groupContestFamilies(parseGroupDirections(row.direction)).length!==1)return 'Bir vaqtning o‘zida bitta test turini tanlang: /start.'
+  if(!att&&!student&&groupContestFamilies(parseGroupDirections(row.direction)).length!==1)return 'Bir vaqtning o‘zida bitta test turini tanlang: /start.'
   if(parseGroupDirections(row.direction).includes('matematika')&&!parseGroupGrade(row.direction))return 'Matematika uchun avval sinfni tanlang.'
   const grade=parseGroupGrade(row.direction),selected=parseGroupDirections(row.direction),key=String(chatId)
   if(selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30))return 'English Academy uchun to‘liq 30 ta savolli darajani tanlang.'
@@ -2182,7 +2197,7 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   if(selected.includes('teacher-math')&&selectGroupQuestions(['teacher-math'],getTashkentParts().date,30).length!==30)return 'O‘qituvchilar uchun 30 ta yaroqli savol topilmadi.'
   const sent=await sendGroupBatch(env,key,row.direction,getTashkentParts().date,true)
   if(sent)return '✅ Musobaqa boshlandi!'
-  if(student||selected.includes('teacher-math')||selected.includes('matematika')||selected.includes('english')||selected.includes('preschool')||directorDirections(row.direction).length){
+  if(att||student||selected.includes('teacher-math')||selected.includes('matematika')||selected.includes('english')||selected.includes('preschool')||directorDirections(row.direction).length){
     await ensureGroupMath(env)
     const active=(await env.DB.prepare("SELECT * FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing','paused') ORDER BY next_at").bind(key).all<GroupMathRound>()).results??[]
     if(active.length){
@@ -2195,16 +2210,18 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
 }
 function groupRatingView(screen='root'){
   const b=(text:string,id:string)=>({text,callback_data:'grating:'+id})
+  if(screen==='teacher-tracks'||screen==='mtt-tracks'){const area=screen==='teacher-tracks'?'school':'preschool',tracks=ATTESTATION_TRACKS.filter(t=>t.area===area);return {text:'🏆 <b>Attestatsiya reytingi</b>\nYo‘nalishni tanlang.',keyboard:{inline_keyboard:[...Array.from({length:Math.ceil(tracks.length/2)},(_,i)=>tracks.slice(i*2,i*2+2).map(t=>b(t.title,'att-'+t.code))),[b('Umumiy reyting',area==='school'?'teachers':'mtt-pedagogues')],[b('⬅️ Orqaga','root')]]}}}
   if(screen==='levels')return {text:'🏆 <b>English Academy reytingi</b>\nDarajani tanlang.',keyboard:{inline_keyboard:[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>b(l.title,'level-'+l.code))),[b('Umumiy English Academy','english')],[b('⬅️ Orqaga','root')]]}}
   if(screen==='grades')return {text:'🏆 <b>O‘quvchilar reytingi</b>\nSinfni tanlang.',keyboard:{inline_keyboard:[...Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{const n=row*3+i+1;return b(n+'-sinf','grade-'+n)})),[b('⬅️ Orqaga','root')]]}}
-  return {text:'🏆 <b>Guruh reytingi</b>\nFaqat shu guruhda yakunlangan musobaqalar. Yo‘nalishni tanlang.',keyboard:{inline_keyboard:[[b('🎒 O‘quvchilar','grades')],[b('🎓 Maktab direktorlari','directors')],[b('👩‍🏫 O‘qituvchilar','teachers')],[b('🧸 MTT direktorlari','preschool')],[b('🏛 Texnikum rahbarlari','technical')],[b('🇬🇧 English Academy','levels')]]}}
+  return {text:'🏆 <b>Guruh reytingi</b>\nFaqat shu guruhda yakunlangan musobaqalar. Yo‘nalishni tanlang.',keyboard:{inline_keyboard:[[b('🎒 O‘quvchilar','grades')],[b('🎓 Maktab direktorlari','directors')],[b('👩‍🏫 O‘qituvchilar','teacher-tracks')],[b('🧸 MTT direktorlari','preschool')],[b('👩‍🏫 MTT pedagoglari','mtt-tracks')],[b('🏛 Texnikum rahbarlari','technical')],[b('🇬🇧 English Academy','levels')]]}}
 }
 function groupRatingCategory(id:string):{title:string;grades:number[]}|null{
+  const attMatch=id.match(/^att-(\d+)$/);if(attMatch){const t=attestationTrack(Number(attMatch[1]));return t?{title:t.title+' · Attestatsiya',grades:[t.code]}:null}
   const level=id.match(/^level-(1[2-9])$/)
   if(level)return {title:'English Academy · '+getEnglishLevel(Number(level[1]))!.title,grades:[Number(level[1])]}
   const n=id.match(/^grade-([1-9]|10|11)$/)
   if(n)return {title:n[1]+'-sinf o‘quvchilari',grades:[Number(n[1]),30+Number(n[1])]}
-  return ({directors:{title:'Maktab direktorlari',grades:[0]},teachers:{title:'O‘qituvchilar',grades:[22]},preschool:{title:'MTT direktorlari',grades:[20]},technical:{title:'Texnikum rahbarlari',grades:[21]},english:{title:'English Academy',grades:[12,13,14,15,16,17,18,19]}} as Record<string,{title:string;grades:number[]}>)[id]??null
+  return ({directors:{title:'Maktab direktorlari',grades:[0]},teachers:{title:'O‘qituvchilar',grades:ATTESTATION_TRACKS.filter(t=>t.area==='school').map(t=>t.code)},'mtt-pedagogues':{title:'MTT pedagoglari',grades:ATTESTATION_TRACKS.filter(t=>t.area==='preschool').map(t=>t.code)},preschool:{title:'MTT direktorlari',grades:[20]},technical:{title:'Texnikum rahbarlari',grades:[21]},english:{title:'English Academy',grades:[12,13,14,15,16,17,18,19]}} as Record<string,{title:string;grades:number[]}>)[id]??null
 }
 async function groupRating(env:Env,chatId:number,id:string){
   const category=groupRatingCategory(id)
@@ -2240,7 +2257,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   const cb=update.callback_query
   if(cb?.data?.startsWith('grating:')&&cb.message&&isGroup(cb.message.chat)){
     const id=cb.data.slice(8),chatId=cb.message.chat.id
-    if(id==='root'||id==='grades'||id==='levels'){
+    if(id==='root'||id==='grades'||id==='levels'||id==='teacher-tracks'||id==='mtt-tracks'){
       const view=groupRatingView(id)
       await answerCallback(env,cb.id,'Reyting')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:view.text,parse_mode:'HTML',reply_markup:view.keyboard})
@@ -2298,7 +2315,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!draft||!selection||draft.token!==token){
       await answerCallback(env,cb.id,'Bu menyu eskirgan. /guruh_test orqali yangi menyu oching.');return true
     }
-    const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions),student=readSchoolSelection(draft.directions)
+    const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions),student=readSchoolSelection(draft.directions),att=readAttestationSelection(draft.directions)
     if(selection==='saved'){
       await answerCallback(env,cb.id,'Test tekshirilmoqda...')
       const result=await startSavedGroupQuiz(env,chatId)
@@ -2306,7 +2323,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       return true
     }
     if(selection==='save'||selection==='save-start'){
-      const error=student?(!student.subjects.length?'Kamida bitta fanni tanlang.':selectSchoolQuestions(student).length!==30?'30 ta yaroqli savol topilmadi.':null):
+      const error=att?(createAttestationQuestions(att.id,30).length!==30?'Attestatsiya savollari yetarli emas.':null):student?(!student.subjects.length?'Kamida bitta fanni tanlang.':selectSchoolQuestions(student).length!==30?'30 ta yaroqli savol topilmadi.':null):
         !selected.length?'Yo‘nalishni tanlang.':groupContestFamilies(selected).length!==1?'Bitta yo‘nalishni tanlang.':
         selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30)?'English Academy darajasini tanlang.':
         selected.includes('matematika')&&(!grade||GROUP_MATH_BANK[grade]?.length!==30)?'Sinfni tanlang.':
@@ -2323,7 +2340,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
       await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(att?'• Attestatsiya · '+att.title:student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
       if(selection==='save-start'){
         const result=await startSavedGroupQuiz(env,chatId)
         if(!result.startsWith('✅'))await sendMessage(env,chatId,result)

@@ -9,6 +9,7 @@ import {
 import { GraduationCap } from 'lucide-react'
 import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
+import AttestationScreen from '@/components/attestation-screen'
 import MttCourseMaterials from '@/components/mtt-course-materials'
 import { HomeScreen } from '@/components/home-screen'
 import { QuizScreen } from '@/components/quiz-screen'
@@ -1347,17 +1348,7 @@ export function MenejerlikApp() {
         ================================================= */}
 
         {screen === 'subjects' && (
-          <SubjectScreen
-            educationType={navigation.educationType}
-            subjects={
-              navigation.educationType === 'school'
-                ? SCHOOL_SUBJECTS
-                : []
-            }
-            selectedSubjectId={navigation.subjectId}
-            onBack={goBack}
-            onSelect={selectSubject}
-          />
+          <AttestationScreen area={navigation.educationType === 'preschool' ? 'preschool' : 'school'} onBack={goBack} />
         )}
 
         {/* =================================================
