@@ -1,3 +1,4 @@
+import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
 import { SCHOOL_SUBJECTS, schoolSubjects, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
@@ -642,11 +643,122 @@ function growthButtons() {
   return [[{text:'➕ GURUHGA QO‘SHISH',url:GROWTH_GROUP_URL}],[{text:'📣 Do‘stlarga ulashish',url:growthShareUrl()}]];
 }
 const GROUP_GUIDE = '<b>🏆 Guruhingizda bepul test musobaqasi!</b>\n\n1️⃣ «GURUHGA QO‘SHISH» tugmasini bosing va guruhni tanlang.\n2️⃣ Botni administrator qiling.\n3️⃣ Guruh admini /start yozib yo‘nalish, sinf va fanlarni tanlaydi.\n4️⃣ Musobaqani boshlang: 30 ta savol, har biriga 60 soniya, yakunda reyting va g‘oliblar.\n\nO‘quvchilar, pedagoglar, direktorlar, bog‘cha va texnikum yo‘nalishlari mavjud. Istalgan vaqtda boshlash mumkin.';
+function announcementOptInRow(){return [{text:'🔔 Kunlik e’lonlarga obuna',callback_data:'announce:on'}]}
 async function sendGrowthGuide(env:Env,chatId:number) {
-  await sendMessage(env,chatId,GROUP_GUIDE,{inline_keyboard:growthButtons()});
+  await sendMessage(env,chatId,GROUP_GUIDE+'\n\nKunlik bepul musobaqa e’lonlarini istasangiz, obuna bo‘ling.',{inline_keyboard:[...growthButtons(),announcementOptInRow()]});
 }
 function accessKeyboard() {
-  return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],...growthButtons()] };
+  return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],...growthButtons(),announcementOptInRow()] };
+}
+
+/* Daily announcements: opt-in private chats and admin-enabled groups. */
+async function ensureAnnouncements(env:Env){
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_announcement_subscriptions (chat_id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('private','group')),enabled INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,last_attempt_day TEXT,next_attempt_at INTEGER NOT NULL DEFAULT 0,last_sent_day TEXT)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS bot_announcement_queue ON bot_announcement_subscriptions(enabled,last_attempt_day,next_attempt_at,updated_at)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_announcement_dispatch (id INTEGER PRIMARY KEY CHECK(id=1),paused_until INTEGER NOT NULL DEFAULT 0,official_check_day TEXT)")
+  ]);
+}
+async function setAnnouncementSubscription(env:Env,chatId:number,kind:'private'|'group',enabled:boolean){
+  await ensureAnnouncements(env);
+  await env.DB.prepare(`INSERT INTO bot_announcement_subscriptions(chat_id,kind,enabled,updated_at)
+    VALUES(?,?,?,?) ON CONFLICT(chat_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at`).bind(String(chatId),kind,enabled?1:0,Date.now()).run();
+}
+function announcementKeyboard(kind:'private'|'group'){
+  const primary=kind==='private'?[{text:'🚀 Botni ochish',web_app:{url:MINI_APP_URL}}]:[{text:'▶️ Jonli testni tanlash',callback_data:'gmenu'}];
+  const stop=kind==='private'?[{text:'🔕 E’lonlarni o‘chirish',callback_data:'announce:off'}]:[{text:'📖 Botni ochish',url:GROWTH_URL}];
+  return {inline_keyboard:[primary,...growthButtons(),stop]};
+}
+function announcementText(date:string,kind:'private'|'group'){
+  return dailyAnnouncement(date)+(kind==='group'?'\n\nE’lonlarni o‘chirish: admin /elon_ochir.':'\n\nE’lonlar ixtiyoriy: istalgan vaqtda o‘chirishingiz mumkin.');
+}
+async function showAnnouncementSettings(env:Env,chatId:number,kind:'private'|'group'){
+  await ensureAnnouncements(env);
+  const row=await env.DB.prepare('SELECT enabled FROM bot_announcement_subscriptions WHERE chat_id=?').bind(String(chatId)).first<{enabled:number}>();
+  const text='🔔 <b>Kunlik musobaqa e’lonlari</b>\n\n'+(row?.enabled?'✅ Obuna yoqilgan.':'🔕 Obuna o‘chirilgan.')+'\nKuniga bir marta, soat 10:00 dan boshlab.\n\n'+announcementText(getTashkentParts().date,kind);
+  const controls=kind==='private'?{inline_keyboard:[[ {text:'🔔 Obuna bo‘lish',callback_data:'announce:on'},{text:'🔕 O‘chirish',callback_data:'announce:off'}],...growthButtons()]}:announcementKeyboard(kind);
+  await sendMessage(env,chatId,text,controls);
+}
+type AnnouncementRecipient={chat_id:string;kind:'private'|'group'};
+async function postDailyAnnouncement(env:Env,row:AnnouncementRecipient,date:string){
+  // Do not retry network-ambiguous sends; Telegram may already have accepted them.
+  try {
+    const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
+      method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
+      body:JSON.stringify({chat_id:row.chat_id,text:announcementText(date,row.kind),parse_mode:'HTML',disable_web_page_preview:true,reply_markup:announcementKeyboard(row.kind)})
+    });
+    const body=await response.json() as {ok?:boolean;error_code?:number;description?:string;parameters?:{retry_after?:number}};
+    if(body.ok===true)return {state:'sent' as const};
+    if(response.status===429||body.error_code===429)return {state:'retry' as const,delay:Math.min(3600,Math.max(60,Number(body.parameters?.retry_after)||60))*1000};
+    if(response.status===403||body.error_code===403||((response.status===400||body.error_code===400)&&/chat not found/i.test(body.description??'')))return {state:'disabled' as const};
+  }catch{}
+  return {state:'unknown' as const};
+}
+async function announcementHealth(env:Env){
+  try{
+    await ensureAnnouncements(env);
+    const row=await env.DB.prepare('SELECT COUNT(*) AS subscribed,COALESCE(SUM(CASE WHEN last_sent_day=? THEN 1 ELSE 0 END),0) AS deliveredToday FROM bot_announcement_subscriptions WHERE enabled=1').bind(getTashkentParts().date).first<{subscribed:number;deliveredToday:number}>();
+    return {subscribed:row?.subscribed??0,deliveredToday:row?.deliveredToday??0,startHour:ANNOUNCE_START_HOUR,endHour:ANNOUNCE_END_HOUR,templates:14};
+  }catch{return null}
+}
+async function runDailyAnnouncements(env:Env){
+  if(!env.TELEGRAM_BOT_TOKEN)return;
+  const {date,hour,minute}=getTashkentParts();
+  if(hour<ANNOUNCE_START_HOUR||hour>=ANNOUNCE_END_HOUR||minute===0)return;
+  await ensureAnnouncements(env);
+  const now=Date.now();
+  // The operator's already-configured recurring quiz group is the only default
+  // destination. Resolve its actual chat ID and confirm bot-admin rights; a
+  // group's explicit unsubscribe row is never overwritten.
+  const official=await env.DB.prepare(`INSERT INTO bot_announcement_dispatch(id,official_check_day) VALUES(1,?)
+    ON CONFLICT(id) DO UPDATE SET official_check_day=excluded.official_check_day
+    WHERE official_check_day IS NULL OR official_check_day<>excluded.official_check_day`).bind(date).run();
+  if(official.meta.changes){
+    const chat=await telegramRequest<TelegramChat>(env,'getChat',{chat_id:getGroupChatId(env)});
+    const bot=await telegramRequest<{id:number}>(env,'getMe');
+    if(chat&&isGroup(chat)&&bot&&await groupAdmin(env,chat.id,bot.id)){
+      await env.DB.prepare("INSERT OR IGNORE INTO bot_announcement_subscriptions(chat_id,kind,enabled,updated_at) VALUES(?,'group',1,?)").bind(String(chat.id),now).run();
+    }
+  }
+  const claimed=(await env.DB.prepare(`UPDATE bot_announcement_subscriptions SET last_attempt_day=?
+    WHERE chat_id IN (SELECT chat_id FROM bot_announcement_subscriptions WHERE enabled=1 AND (last_attempt_day IS NULL OR last_attempt_day<>?) AND next_attempt_at<=?
+      AND NOT EXISTS(SELECT 1 FROM bot_announcement_dispatch WHERE id=1 AND paused_until>?)
+      ORDER BY updated_at,chat_id LIMIT ?) RETURNING chat_id,kind`).bind(date,date,now,now,ANNOUNCE_BATCH).all<AnnouncementRecipient>()).results??[];
+  if(!claimed.length)return;
+  for(let i=0;i<claimed.length;i+=4){
+    const chunk=claimed.slice(i,i+4);
+    const active=(await env.DB.prepare('SELECT chat_id FROM bot_announcement_subscriptions WHERE enabled=1 AND last_attempt_day=? AND chat_id IN ('+chunk.map(()=>'?').join(',')+')').bind(date,...chunk.map(r=>r.chat_id)).all<{chat_id:string}>()).results??[];
+    const activeSet=new Set(active.map(r=>r.chat_id));
+    const writes:D1PreparedStatement[]=[];
+    const sendable:AnnouncementRecipient[]=[];
+    const groupIds=chunk.filter(r=>r.kind==='group'&&activeSet.has(r.chat_id)).map(r=>r.chat_id);
+    let busyGroups=new Set(groupIds);
+    if(groupIds.length){
+      const slots=groupIds.map(()=>'?').join(',');
+      try{
+        const open=await env.DB.prepare("SELECT chat_id FROM group_math_rounds WHERE chat_id IN ("+slots+") AND status IN ('open','paused','closing') UNION SELECT chat_id FROM group_quiz_rounds WHERE chat_id IN ("+slots+") AND status IN ('sending','open','closing')").bind(...groupIds,...groupIds).all<{chat_id:string}>();
+        busyGroups=new Set((open.results??[]).map(r=>r.chat_id));
+      }catch{} // Defer groups when current quiz state cannot be checked.
+    }
+    for(const row of chunk){
+      if(!activeSet.has(row.chat_id))continue;
+      if(busyGroups.has(row.chat_id)){writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+600000,row.chat_id,date));continue;}
+      sendable.push(row);
+    }
+    const results=await Promise.all(sendable.map(async row=>({row,result:await postDailyAnnouncement(env,row,date)})));
+    let delay=0;
+    for(const {row,result} of results){
+      if(result.state==='sent')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_sent_day=? WHERE chat_id=? AND last_attempt_day=?').bind(date,row.chat_id,date));
+      if(result.state==='disabled')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET enabled=0 WHERE chat_id=? AND last_attempt_day=?').bind(row.chat_id,date));
+      if(result.state==='retry'){delay=Math.max(delay,result.delay);writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+result.delay,row.chat_id,date))}
+    }
+    if(delay){
+      writes.push(env.DB.prepare('INSERT INTO bot_announcement_dispatch(id,paused_until) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET paused_until=MAX(paused_until,excluded.paused_until)').bind(Date.now()+delay));
+      for(const row of claimed.slice(i+4))writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+delay,row.chat_id,date));
+    }
+    if(writes.length)await env.DB.batch(writes);
+    if(delay)break;
+  }
 }
 
 /* =========================================================
@@ -1087,6 +1199,14 @@ async function handleText(
       .toLowerCase();
 
   switch (command) {
+    case "/elon":
+      await showAnnouncementSettings(env,message.chat.id,'private');
+      return;
+    case "/elon_yoq":
+    case "/elon_ochir":
+      await setAnnouncementSubscription(env,message.chat.id,'private',command==='/elon_yoq');
+      await sendMessage(env,message.chat.id,command==='/elon_yoq'?'✅ Kunlik e’lonlar yoqildi. O‘chirish: /elon_ochir.':'🔕 Kunlik e’lonlar o‘chirildi. Qayta yoqish: /elon_yoq.');
+      return;
     case "/start":
       await handleStart(
         env,
@@ -1098,7 +1218,8 @@ async function handleText(
     case "/statistika": {
       try {
         const stats=await botStatistics(env);
-        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 7 kunda faol: '+stats.week.toLocaleString('uz-UZ')+'\n🎯 Haftalik maqsad: '+GROWTH_GOAL.toLocaleString('uz-UZ')+' ('+(stats.week/GROWTH_GOAL*100).toFixed(1)+'%)'+(stats.groups===null?'':'\n👥 Testlari yoqilgan guruhlar: '+stats.groups.toLocaleString('uz-UZ'))+(stats.campaign===null?'':'\n📣 Kampaniya havolasi orqali boshlaganlar: '+stats.campaign.toLocaleString('uz-UZ'))+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+'\n\nFaollik yangi kuzatuv boshlanganidan hisoblanadi; bot va Mini App bo‘yicha takrorlanmagan foydalanuvchilar.');
+        const announcements=await announcementHealth(env);
+        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 7 kunda faol: '+stats.week.toLocaleString('uz-UZ')+'\n🎯 Haftalik maqsad: '+GROWTH_GOAL.toLocaleString('uz-UZ')+' ('+(stats.week/GROWTH_GOAL*100).toFixed(1)+'%)'+(stats.groups===null?'':'\n👥 Testlari yoqilgan guruhlar: '+stats.groups.toLocaleString('uz-UZ'))+(stats.campaign===null?'':'\n📣 Kampaniya havolasi orqali boshlaganlar: '+stats.campaign.toLocaleString('uz-UZ'))+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+(announcements?'\n🔔 E’lonlarga obuna: '+announcements.subscribed.toLocaleString('uz-UZ')+'\n📨 Bugun yuborilgan e’lonlar: '+announcements.deliveredToday.toLocaleString('uz-UZ'):'')+'\n\nFaollik yangi kuzatuv boshlanganidan hisoblanadi; bot va Mini App bo‘yicha takrorlanmagan foydalanuvchilar.');
       } catch { await sendMessage(env,message.chat.id,'Statistika vaqtincha mavjud emas.'); }
       return;
     }
@@ -1133,6 +1254,7 @@ async function handleText(
 /stats — foydalanuvchilar soni
 /guruh — guruhga qo‘shish va musobaqa yo‘riqnomasi
 /ref — botni ulashish
+/elon — kunlik e’lonlar obunasi
 /test — platformani ochish
 /help — yordam
 
@@ -1240,6 +1362,15 @@ async function handleCallback(
 
   const user =
     query.from;
+
+  if(data==='announce:on'||data==='announce:off'){
+    if(!query.message||query.message.chat.type!=='private'||query.message.chat.id!==user.id||user.is_bot){await answerCallback(env,query.id,'Bu tugma faqat shaxsiy botda ishlaydi.');return;}
+    const enabled=data==='announce:on';
+    await setAnnouncementSubscription(env,query.message.chat.id,'private',enabled);
+    await answerCallback(env,query.id,enabled?'Kunlik e’lonlar yoqildi.':'Kunlik e’lonlar o‘chirildi.');
+    await sendMessage(env,query.message.chat.id,enabled?'✅ Har kuni bitta yangi musobaqa e’loni yuboriladi. O‘chirish: /elon_ochir.':'🔕 Kunlik e’lonlar o‘chirildi. Qayta yoqish: /elon_yoq.');
+    return;
+  }
 
   if (
     data ===
@@ -1372,7 +1503,7 @@ async function showGroupStartKeyboard(env:Env,chatId:number){
 }
 async function welcomeGroup(env:Env,chatId:number,botIsAdmin:boolean){
   if(!botIsAdmin){await sendMessage(env,chatId,'👋 Assalomu alaykum! Testlarni yoqish uchun botni guruh administratori qiling.');return}
-  await sendMessage(env,chatId,'👋 Assalomu alaykum! Bu guruhda bepul test musobaqasi o‘tkazish mumkin. Admin /start orqali yo‘nalish, sinf va fanlarni tanlaydi. 30 ta savol, har biriga 60 soniya. Yakunda reyting va g‘oliblar! /guruh_yordam — yo‘riqnoma.',groupStartKeyboard())
+  await sendMessage(env,chatId,'👋 Assalomu alaykum! Bu guruhda bepul test musobaqasi o‘tkazish mumkin. Admin /start orqali yo‘nalish, sinf va fanlarni tanlaydi. 30 ta savol, har biriga 60 soniya. Yakunda reyting va g‘oliblar! /guruh_yordam — yo‘riqnoma. Admin /elon_yoq orqali kunlik musobaqa e’lonlarini yoqishi mumkin.',groupStartKeyboard())
   await groupMenu(env,chatId)
 }
 async function groupAdmin(env: Env, chatId: number, userId: number) {
@@ -2070,6 +2201,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     const joined=(oldStatus==='left'||oldStatus==='kicked')&&(newStatus==='member'||isAdmin(newStatus))
     const promoted=isAdmin(newStatus)&&!isAdmin(oldStatus)
     if(joined||promoted)await welcomeGroup(env,change.chat.id,isAdmin(newStatus))
+    if(!isAdmin(newStatus)){await ensureAnnouncements(env);await env.DB.prepare('UPDATE bot_announcement_subscriptions SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)).run();}
     if(!isAdmin(newStatus))await env.DB.batch([
       env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)),
       env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=?').bind(String(change.chat.id))
@@ -2193,7 +2325,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   }
   const msg=update.message
   if(msg&&isGroup(msg.chat)){
-    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting)(?:@(\w+))?(?:\s|$)/i)
+    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting|elon|elon_yoq|elon_ochir)(?:@(\w+))?(?:\s|$)/i)
     if(!command)return true
     if(command[2]&&command[2].toLowerCase()!==BOT_USERNAME.toLowerCase())return true
     // Telegram marks anonymous group administrators by sender_chat equal to the group itself.
@@ -2202,7 +2334,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
     if(command[1].toLowerCase()==='reyting'){const view=groupRatingView();await sendMessage(env,msg.chat.id,view.text,view.keyboard);return true}
     if(command[1].toLowerCase()==='guruh_yordam'){
-      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n/start — yo‘nalish, sinf va fanlar (admin)\n/reyting — guruh reytinglari\n/stop — joriy testni to‘xtatish (admin)\n/guruh_test — kunlik test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n\n30 savol, har biriga 60 soniya. Hech kim javob bermasa test pauza bo‘ladi.',groupStartKeyboard())
+      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n/start — yo‘nalish, sinf va fanlar (admin)\n/reyting — guruh reytinglari\n/stop — joriy testni to‘xtatish (admin)\n/guruh_test — kunlik test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n/elon_yoq — kunlik e’lonlarni yoqish (admin)\n/elon_ochir — e’lonlarni o‘chirish (admin)\n\n30 savol, har biriga 60 soniya. Hech kim javob bermasa test pauza bo‘ladi.',groupStartKeyboard())
       return true
     }
     const bot=await telegramRequest<{id:number}>(env,'getMe')
@@ -2213,6 +2345,13 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!anonymousAdmin&&(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id))){
       await sendMessage(env,msg.chat.id,'Testni faqat guruh administratori boshlashi yoki to‘xtatishi mumkin.')
       return true
+    }
+    const action=command[1].toLowerCase();
+    if(action==='elon'){await showAnnouncementSettings(env,msg.chat.id,'group');return true;}
+    if(action==='elon_yoq'||action==='elon_ochir'){
+      const enabled=action==='elon_yoq';await setAnnouncementSubscription(env,msg.chat.id,'group',enabled);
+      await sendMessage(env,msg.chat.id,enabled?'✅ Kunlik musobaqa e’lonlari yoqildi. Har kuni bitta e’lon, soat 10:00 dan boshlab. O‘chirish: /elon_ochir.':'🔕 Kunlik e’lonlar o‘chirildi.');
+      return true;
     }
     if(command[1].toLowerCase()==='stop'){
       if(!await cancelActiveGroupContest(env,msg.chat.id))await sendMessage(env,msg.chat.id,'Faol yoki pauzadagi test yo‘q. Yangi test uchun /start bosing.',welcomeGroupKeyboard())
@@ -4443,7 +4582,7 @@ async function ensureGroupBotCommands(env:Env){
     {command:'reyting',description:'Yo‘nalishlar bo‘yicha guruh reytingi'},
     {command:'guruh_yordam',description:'Test qoidalari'}
   ]
-  const adminCommands=[{command:'stop',description:'Joriy testni to‘xtatish'},{command:'guruh_test',description:'Kunlik test sozlamalari'}]
+  const adminCommands=[{command:'stop',description:'Joriy testni to‘xtatish'},{command:'guruh_test',description:'Kunlik test sozlamalari'},{command:'elon_yoq',description:'Kunlik e’lonlarni yoqish'},{command:'elon_ochir',description:'Kunlik e’lonlarni o‘chirish'}]
   const managed=new Set([...required.map(c=>c.command),...adminCommands.map(c=>c.command),'guruh_stop','guruh_sinov'])
   for(const type of ['all_group_chats','all_chat_administrators']){
     const scope={type}
@@ -4453,7 +4592,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))
@@ -4477,7 +4616,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v8-growth-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v9-announcement-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
@@ -4534,6 +4673,7 @@ async function healthResponse(
       databaseReachable,
 
     growth: growth === null ? null : {...growth,weeklyGoal:GROWTH_GOAL},
+    announcements: await announcementHealth(env),
     databaseReachable,
     ai: {providerConfigured:aiConfigured(env),sharedRouteConfigured:aiSharedReady(env),dailyGenerationConfigured:aiConfigured(env)&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&env.AI_AUTOGENERATE==='true'},
 
@@ -4970,6 +5110,7 @@ export default {
     if (_controller.cron === "* * * * *") {
       const minute = new Date(_controller.scheduledTime).getUTCMinutes();
       ctx.waitUntil(runTimedGroupClock(env));
+      if(minute!==0)ctx.waitUntil(runDailyAnnouncements(env).catch(error=>console.error('Announcement dispatch failed',error)));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
       if (minute === 0) {
         ctx.waitUntil(scheduledHandler(env));
