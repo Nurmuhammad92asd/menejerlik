@@ -1,3 +1,4 @@
+import { DurableObject } from 'cloudflare:workers';
 import { GROUP_MATH_BANK } from './lib/group-math-bank';
 import { IMTIHON_TESTLARI } from './lib/imtihon-testlari';
 import { getStructuredQuestions } from './lib/structured-practice';
@@ -1709,34 +1710,35 @@ function nextDailyGroupClock(now:number){
   const today=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate(),4,0,0)
   return now<=today+5*60000?today:today+86400000
 }
-export class GroupQuizClock {
-  constructor(private state:DurableObjectState,private env:Env){}
+export class GroupQuizClock extends DurableObject<Env> {
+  constructor(state:DurableObjectState,env:Env){super(state,env)}
   async fetch(request:Request){
+    if(request.method==='GET'&&new URL(request.url).pathname==='/health')return new Response('OK')
     if(request.method!=='POST'||new URL(request.url).pathname!=='/wake')return new Response('Not found',{status:404})
     const {chatId}=await request.json() as {chatId?:string}
     if(!chatId||!/^-[0-9]+$/.test(chatId))return new Response('Invalid group',{status:400})
-    await this.state.storage.put('chatId',chatId)
-    const running=await this.state.storage.getAlarm()
+    await this.ctx.storage.put('chatId',chatId)
+    const running=await this.ctx.storage.getAlarm()
     // Don't push a countdown backwards, but wake earlier if a manual game starts while a daily alarm is pending.
     const now=Date.now()
     if(running===null){
       await ensureGroupSettings(this.env);await ensureGroupMath(this.env)
-      await this.state.storage.setAlarm(now+2000)
+      await this.ctx.storage.setAlarm(now+2000)
     }else if(running>now+2000){
       const pending=await nextGroupAlarm(this.env,chatId,now)
-      if(pending!==null)await this.state.storage.setAlarm(now+2000)
+      if(pending!==null)await this.ctx.storage.setAlarm(now+2000)
     }
     return new Response('OK')
   }
   async alarm(){
-    const chatId=await this.state.storage.get<string>('chatId')
+    const chatId=await this.ctx.storage.get<string>('chatId')
     if(!chatId)return
     // Each group owns its daily alarm as well as the active countdown.
     const settings=await this.env.DB.prepare("SELECT direction,enabled FROM group_test_settings WHERE chat_id=?").bind(chatId).first<{direction:string;enabled:number}>()
-    let daily=await this.state.storage.get<number>('dailyAt')
+    let daily=await this.ctx.storage.get<number>('dailyAt')
     const now=Date.now()
     if(settings?.enabled){
-      if(daily===undefined){daily=nextDailyGroupClock(now);await this.state.storage.put('dailyAt',daily)}
+      if(daily===undefined){daily=nextDailyGroupClock(now);await this.ctx.storage.put('dailyAt',daily)}
       if(daily<=now){
         // Do not start a test from an overdue day. Queue at most once per group/date.
         if(now-daily<6*60*1000){
@@ -1747,10 +1749,10 @@ export class GroupQuizClock {
           }
         }
         daily=nextDailyGroupClock(now+6*60*1000)
-        await this.state.storage.put('dailyAt',daily)
+        await this.ctx.storage.put('dailyAt',daily)
       }
     }else{
-      if(daily!==undefined)await this.state.storage.delete('dailyAt')
+      if(daily!==undefined)await this.ctx.storage.delete('dailyAt')
       daily=undefined
       await tickMathRounds(this.env,chatId,true)
     }
@@ -1759,7 +1761,7 @@ export class GroupQuizClock {
     await closeGroupQuizzes(this.env,true,chatId)
     const next=await nextGroupAlarm(this.env,chatId,Date.now())
     const upcoming=[next,daily??null].filter((t):t is number=>t!==null)
-    if(upcoming.length)await this.state.storage.setAlarm(Math.max(Date.now()+1000,Math.min(...upcoming)))
+    if(upcoming.length)await this.ctx.storage.setAlarm(Math.max(Date.now()+1000,Math.min(...upcoming)))
   }
 }
 async function startSavedGroupQuiz(env:Env,chatId:number){
@@ -4180,6 +4182,17 @@ async function repairTelegramWebhook(env: Env, onDemand = false) {
   await saveWebhookState(env,verified?.url===WEBHOOK_TARGET?"ready":"webhook_verification_error",verified?.url===WEBHOOK_TARGET?fingerprint:null,verified?.pending_update_count??0);
 }
 
+async function groupClockHealth(env:Env){
+  const binding=env.GROUP_QUIZ_CLOCK
+  let reachable=false
+  if(binding){
+    try{
+      const probe=binding.get(binding.idFromName('health-probe'))
+      reachable=(await probe.fetch('https://group-quiz-clock.internal/health')).ok
+    }catch(error){console.error('Group quiz clock health check failed',error)}
+  }
+  return {configured:Boolean(binding),reachable,countdownSeconds:10,questionSeconds:60,idlePauseSeconds:30}
+}
 async function healthResponse(
   env: Env
 ) {
@@ -4240,7 +4253,7 @@ async function healthResponse(
 
     cron:
       "* * * * *",
-    groupQuizClock: { configured:Boolean(env.GROUP_QUIZ_CLOCK), countdownSeconds:10, questionSeconds:60, idlePauseSeconds:30 },
+    groupQuizClock: await groupClockHealth(env),
 
     challenge: {
       startHour:
