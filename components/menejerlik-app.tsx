@@ -9,6 +9,7 @@ import {
 import { GraduationCap } from 'lucide-react'
 import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
+import MttCourseMaterials from '@/components/mtt-course-materials'
 import { HomeScreen } from '@/components/home-screen'
 import { QuizScreen } from '@/components/quiz-screen'
 import ResultScreen from '@/components/result-screen'
@@ -1378,6 +1379,7 @@ export function MenejerlikApp() {
       {navigation.educationType === 'preschool' && <div className="mt-2 text-xs text-indigo-100">8 yo‘nalishdan muvozanatli savollar · Original mashqlar</div>}
     </button>
 )}
+        {screen === 'modules' && navigation.educationType === 'preschool' && <MttCourseMaterials />}
         {screen === 'modules' && (
           <ModuleScreen
             categories={activeCategories}
