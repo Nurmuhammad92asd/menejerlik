@@ -4483,8 +4483,13 @@ export default {
     ctx:
       ExecutionContext
   ) {
+    // One account-level cron trigger serves all three schedules on Workers Free.
+    // Keep legacy trigger dispatch during Cloudflare's propagation window.
     if (_controller.cron === "* * * * *") {
+      const minute = new Date(_controller.scheduledTime).getUTCMinutes();
       ctx.waitUntil(runTimedGroupClock(env));
+      if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
+      if (minute === 0) ctx.waitUntil(scheduledHandler(env));
       return;
     }
     if (_controller.cron === WEBHOOK_REPAIR_CRON) {
