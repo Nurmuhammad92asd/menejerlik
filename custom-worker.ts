@@ -645,13 +645,25 @@ function growthButtons() {
 const GROUP_GUIDE = '<b>🏆 Guruhingizda bepul test musobaqasi!</b>\n\n1️⃣ «GURUHGA QO‘SHISH» tugmasini bosing va guruhni tanlang.\n2️⃣ Botni administrator qiling.\n3️⃣ Guruh admini /start yozib yo‘nalish, sinf va fanlarni tanlaydi.\n4️⃣ Musobaqani boshlang: 30 ta savol, har biriga 60 soniya, yakunda reyting va g‘oliblar.\n\nO‘quvchilar, pedagoglar, direktorlar, bog‘cha va texnikum yo‘nalishlari mavjud. Istalgan vaqtda boshlash mumkin.';
 function announcementOptInRow(){return [{text:'🔔 Kunlik e’lonlarga obuna',callback_data:'announce:on'}]}
 async function sendGrowthGuide(env:Env,chatId:number) {
+  if(!await requireAnnouncementPhone(env,chatId))return;
   await sendMessage(env,chatId,GROUP_GUIDE+'\n\nKunlik bepul musobaqa e’lonlarini istasangiz, obuna bo‘ling.',{inline_keyboard:[...growthButtons(),announcementOptInRow()]});
 }
 function accessKeyboard() {
   return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],...growthButtons(),announcementOptInRow()] };
 }
 
-/* Daily announcements: opt-in private chats and admin-enabled groups. */
+/* Daily announcements: verified private chats only; groups have admin consent. */
+const VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL = `(s.kind='group' OR (s.kind='private' AND EXISTS (
+  SELECT 1 FROM bot_users u WHERE u.telegram_id=CAST(s.chat_id AS INTEGER)
+    AND length(CASE WHEN substr(u.phone,1,1)='+' THEN substr(u.phone,2) ELSE u.phone END) BETWEEN 7 AND 15
+    AND (CASE WHEN substr(u.phone,1,1)='+' THEN substr(u.phone,2) ELSE u.phone END) NOT GLOB '*[^0-9]*'
+)))`;
+async function requireAnnouncementPhone(env:Env,chatId:number){
+  await ensureAccessTables(env);
+  if((await getAccessStatus(env,chatId)).phoneVerified)return true;
+  await sendMessage(env,chatId,'📱 Avval o‘zingizning telefon raqamingizni tasdiqlang.',phoneKeyboard());
+  return false;
+}
 async function ensureAnnouncements(env:Env){
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_announcement_subscriptions (chat_id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('private','group')),enabled INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,last_attempt_day TEXT,next_attempt_at INTEGER NOT NULL DEFAULT 0,last_sent_day TEXT)"),
@@ -673,11 +685,22 @@ function announcementText(date:string,kind:'private'|'group'){
   return dailyAnnouncement(date)+(kind==='group'?'\n\nE’lonlarni o‘chirish: admin /elon_ochir.':'\n\nE’lonlar ixtiyoriy: istalgan vaqtda o‘chirishingiz mumkin.');
 }
 async function showAnnouncementSettings(env:Env,chatId:number,kind:'private'|'group'){
+  if(kind==='private'&&!await requireAnnouncementPhone(env,chatId))return;
   await ensureAnnouncements(env);
   const row=await env.DB.prepare('SELECT enabled FROM bot_announcement_subscriptions WHERE chat_id=?').bind(String(chatId)).first<{enabled:number}>();
   const text='🔔 <b>Kunlik musobaqa e’lonlari</b>\n\n'+(row?.enabled?'✅ Obuna yoqilgan.':'🔕 Obuna o‘chirilgan.')+'\nKuniga bir marta, soat 10:00 dan boshlab.\n\n'+announcementText(getTashkentParts().date,kind);
   const controls=kind==='private'?{inline_keyboard:[[ {text:'🔔 Obuna bo‘lish',callback_data:'announce:on'},{text:'🔕 O‘chirish',callback_data:'announce:off'}],...growthButtons()]}:announcementKeyboard(kind);
   await sendMessage(env,chatId,text,controls);
+}
+async function sendVerifiedWelcomeAnnouncement(env:Env,chatId:number){
+  if(!await requireAnnouncementPhone(env,chatId))return;
+  await ensureAnnouncements(env);
+  const date=getTashkentParts().date;
+  await env.DB.prepare("INSERT OR IGNORE INTO bot_announcement_subscriptions(chat_id,kind,enabled,updated_at) VALUES(?,'private',0,?)").bind(String(chatId),Date.now()).run();
+  const claimed=await env.DB.prepare("UPDATE bot_announcement_subscriptions SET last_attempt_day=? WHERE chat_id=? AND kind='private' AND (last_attempt_day IS NULL OR last_attempt_day<>?)").bind(date,String(chatId),date).run();
+  if(!claimed.meta.changes)return;
+  const sent=await sendMessage(env,chatId,announcementText(date,'private')+'\n\n🔔 Istasangiz, har kunlik musobaqa e’lonlariga obuna bo‘ling.',{inline_keyboard:[[{text:'🚀 Botni ochish',web_app:{url:MINI_APP_URL}}],...growthButtons(),announcementOptInRow()]});
+  if(sent!==null)await env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_sent_day=? WHERE chat_id=? AND last_attempt_day=?').bind(date,String(chatId),date).run();
 }
 type AnnouncementRecipient={chat_id:string;kind:'private'|'group'};
 async function postDailyAnnouncement(env:Env,row:AnnouncementRecipient,date:string){
@@ -697,7 +720,7 @@ async function postDailyAnnouncement(env:Env,row:AnnouncementRecipient,date:stri
 async function announcementHealth(env:Env){
   try{
     await ensureAnnouncements(env);
-    const row=await env.DB.prepare('SELECT COUNT(*) AS subscribed,COALESCE(SUM(CASE WHEN last_sent_day=? THEN 1 ELSE 0 END),0) AS deliveredToday FROM bot_announcement_subscriptions WHERE enabled=1').bind(getTashkentParts().date).first<{subscribed:number;deliveredToday:number}>();
+    const row=await env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN enabled=1 THEN 1 ELSE 0 END),0) AS subscribed,COALESCE(SUM(CASE WHEN last_sent_day=? THEN 1 ELSE 0 END),0) AS deliveredToday FROM bot_announcement_subscriptions s WHERE ${VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL}`).bind(getTashkentParts().date).first<{subscribed:number;deliveredToday:number}>();
     return {subscribed:row?.subscribed??0,deliveredToday:row?.deliveredToday??0,startHour:ANNOUNCE_START_HOUR,endHour:ANNOUNCE_END_HOUR,templates:14};
   }catch{return null}
 }
@@ -721,13 +744,14 @@ async function runDailyAnnouncements(env:Env){
     }
   }
   const claimed=(await env.DB.prepare(`UPDATE bot_announcement_subscriptions SET last_attempt_day=?
-    WHERE chat_id IN (SELECT chat_id FROM bot_announcement_subscriptions WHERE enabled=1 AND (last_attempt_day IS NULL OR last_attempt_day<>?) AND next_attempt_at<=?
+    WHERE chat_id IN (SELECT chat_id FROM bot_announcement_subscriptions s WHERE enabled=1 AND (last_attempt_day IS NULL OR last_attempt_day<>?) AND next_attempt_at<=?
+      AND ${VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL}
       AND NOT EXISTS(SELECT 1 FROM bot_announcement_dispatch WHERE id=1 AND paused_until>?)
       ORDER BY updated_at,chat_id LIMIT ?) RETURNING chat_id,kind`).bind(date,date,now,now,ANNOUNCE_BATCH).all<AnnouncementRecipient>()).results??[];
   if(!claimed.length)return;
   for(let i=0;i<claimed.length;i+=4){
     const chunk=claimed.slice(i,i+4);
-    const active=(await env.DB.prepare('SELECT chat_id FROM bot_announcement_subscriptions WHERE enabled=1 AND last_attempt_day=? AND chat_id IN ('+chunk.map(()=>'?').join(',')+')').bind(date,...chunk.map(r=>r.chat_id)).all<{chat_id:string}>()).results??[];
+    const active=(await env.DB.prepare('SELECT chat_id FROM bot_announcement_subscriptions s WHERE enabled=1 AND last_attempt_day=? AND '+VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL+' AND chat_id IN ('+chunk.map(()=>'?').join(',')+')').bind(date,...chunk.map(r=>r.chat_id)).all<{chat_id:string}>()).results??[];
     const activeSet=new Set(active.map(r=>r.chat_id));
     const writes:D1PreparedStatement[]=[];
     const sendable:AnnouncementRecipient[]=[];
@@ -1043,7 +1067,6 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
     await sendMessage(env, chatId,
       "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
       phoneKeyboard());
-    await sendGrowthGuide(env,chatId);
     return;
   }
   await sendMessage(env, chatId,
@@ -1115,6 +1138,7 @@ Iltimos, aynan Telegram akkauntingizga tegishli telefon raqamini yuboring.
     env
   );
 
+  const previouslyVerified=(await getAccessStatus(env,user.id)).phoneVerified;
   await registerUser(
     env,
     user,
@@ -1134,6 +1158,10 @@ Iltimos, aynan Telegram akkauntingizga tegishli telefon raqamini yuboring.
     user,
     message.chat.id
   );
+  if(!previouslyVerified){
+    // The first announcement is onboarding only; recurring messages remain opt-in.
+    try{await sendVerifiedWelcomeAnnouncement(env,message.chat.id);}catch(error){console.error('Welcome announcement failed',error);}
+  }
 }
 
 
@@ -1204,6 +1232,7 @@ async function handleText(
       return;
     case "/elon_yoq":
     case "/elon_ochir":
+      if(command==='/elon_yoq'&&!await requireAnnouncementPhone(env,message.chat.id))return;
       await setAnnouncementSubscription(env,message.chat.id,'private',command==='/elon_yoq');
       await sendMessage(env,message.chat.id,command==='/elon_yoq'?'✅ Kunlik e’lonlar yoqildi. O‘chirish: /elon_ochir.':'🔕 Kunlik e’lonlar o‘chirildi. Qayta yoqish: /elon_yoq.');
       return;
@@ -1259,7 +1288,7 @@ async function handleText(
 /help — yordam
 
 Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh testlari uchun botni administrator qiling.
-`.trim(), {inline_keyboard:growthButtons()}
+`.trim(), (await getAccessStatus(env,message.chat.id)).phoneVerified?{inline_keyboard:growthButtons()}:phoneKeyboard()
       );
       return;
 
@@ -1366,6 +1395,7 @@ async function handleCallback(
   if(data==='announce:on'||data==='announce:off'){
     if(!query.message||query.message.chat.type!=='private'||query.message.chat.id!==user.id||user.is_bot){await answerCallback(env,query.id,'Bu tugma faqat shaxsiy botda ishlaydi.');return;}
     const enabled=data==='announce:on';
+    if(enabled&&!await requireAnnouncementPhone(env,query.message.chat.id)){await answerCallback(env,query.id,'Avval telefon raqamingizni tasdiqlang.');return;}
     await setAnnouncementSubscription(env,query.message.chat.id,'private',enabled);
     await answerCallback(env,query.id,enabled?'Kunlik e’lonlar yoqildi.':'Kunlik e’lonlar o‘chirildi.');
     await sendMessage(env,query.message.chat.id,enabled?'✅ Har kuni bitta yangi musobaqa e’loni yuboriladi. O‘chirish: /elon_ochir.':'🔕 Kunlik e’lonlar o‘chirildi. Qayta yoqish: /elon_yoq.');
