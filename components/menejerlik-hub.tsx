@@ -53,7 +53,7 @@ function MaterialList({files,folder,onPreview}:{files:MaterialFile[];folder:stri
 function Breadcrumb({items}:{items:{name:string;onClick?:()=>void}[]}){return <nav aria-label="Sahifa yo‘li" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{items.map((item,i)=><span key={i} className="flex min-w-0 items-center gap-2">{i>0&&<ChevronRight size={14} className="shrink-0"/>}{item.onClick?<button type="button" onClick={item.onClick} className="platform-link text-left break-words">{item.name}</button>:<span aria-current="page" className="font-medium break-words">{item.name}</span>}</span>)}</nav>}
 
 
-export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa,onLogic,onPresident}:{onAI:()=>void;onRanking:()=>void;onLegacy:()=>void;onSlides:()=>void;onStudent:()=>void;onPisa:()=>void;onLogic:()=>void;onPresident:()=>void}){
+export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa,onLogic,onPresident,onOlympiad}:{onAI:()=>void;onRanking:()=>void;onLegacy:()=>void;onSlides:()=>void;onStudent:()=>void;onPisa:()=>void;onLogic:()=>void;onPresident:()=>void;onOlympiad:()=>void}){
  const history=useHistory()
  const [sector,setSector]=useState<Sector|null>(null),[ready,setReady]=useState(false),[tab,setTab]=useState<Tab>('tests')
  const [gate,setGate]=useState<'checking'|'ok'|'phone'|'error'>('checking')
@@ -159,6 +159,7 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
    <ServiceTile Icon={Brain} title="Mantiq va IQ" description="Tahliliy fikrlash" onClick={onLogic} tone="bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300"/>
    <ServiceTile Icon={Award} title="Prezident maktabi" description="Kirish imtihoniga tayyorgarlik" onClick={onPresident} tone="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"/>
    <ServiceTile Icon={BookOpen} title="Pedagoglar va fanlar" description="Lavozim va fan bo‘yicha mashqlar" onClick={onLegacy}/>
+   <ServiceTile Icon={Award} title="Olimpiada" description="Maktabdan respublika finaligacha" onClick={onOlympiad} tone="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"/>
    <ServiceTile Icon={Trophy} title="Reyting" description="Yo‘nalishlar kesimida" onClick={onRanking} tone="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"/>
   </div></Section>
   <Section title="Raqamli vositalar"><div className="grid grid-cols-2 gap-3"><ServiceTile Icon={BrainCircuit} title="AI yordamchi" description="Savol va tushuntirishlar" onClick={onAI} tone="bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"/><ServiceTile Icon={Presentation} title="Taqdimot yaratish" description="Slaydlar tayyorlash" onClick={onSlides} tone="bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300"/></div></Section>

@@ -1,3 +1,4 @@
+import { olympiadApi, olympiadVerify } from './lib/olympiad-api';
 import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
@@ -1227,6 +1228,10 @@ async function handleText(
       .toLowerCase();
 
   switch (command) {
+    case "/olimpiada":
+      if(!await requireAnnouncementPhone(env,message.chat.id))return;
+      await sendMessage(env,message.chat.id,'🏆 <b>BILIM AI olimpiadasi</b>\n\nDushanba — maktab, seshanba — tuman, chorshanba — viloyat, payshanba — respublika finali.\n09:00–22:00. Bepul 30 ta test, kuchli uchlik keyingi bosqichga o‘tadi.\n\nDasturga kirib «Olimpiada» bo‘limini tanlang.',accessKeyboard());
+      return;
     case "/elon":
       await showAnnouncementSettings(env,message.chat.id,'private');
       return;
@@ -1284,6 +1289,7 @@ async function handleText(
 /guruh — guruhga qo‘shish va musobaqa yo‘riqnomasi
 /ref — botni ulashish
 /elon — kunlik e’lonlar obunasi
+/olimpiada — haftalik bilim bellashuvi
 /test — platformani ochish
 /help — yordam
 
@@ -4622,7 +4628,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))
@@ -4646,7 +4652,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v9-announcement-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v10-olympiad:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
@@ -5103,6 +5109,16 @@ export default {
      * -----------------------------------------------------
      */
 
+    if(url.pathname==="/api/olympiad/verify"&&request.method==="GET"){
+      try{return await olympiadVerify(request,env.DB)}catch{return json({error:"Tekshiruv vaqtincha mavjud emas"},503)}
+    }
+    if(url.pathname==="/api/olympiad"){
+      try{
+        const auth=await authenticateMiniAppUser(request,env);
+        if(!auth?.access.phoneVerified)return json({error:"Avval botda telefon raqamingizni tasdiqlang."},401);
+        return await olympiadApi(request,env.DB,String(auth.user.id),()=>directionPool('director-exam'));
+      }catch(error){console.error("Olympiad request failed",error);return json({error:"Olimpiada vaqtincha mavjud emas"},503)}
+    }
     if(url.pathname==="/api/ai"){
       try {
         const authenticated=await authenticateMiniAppUser(request,env)

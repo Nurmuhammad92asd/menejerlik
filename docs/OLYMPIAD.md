@@ -1,0 +1,7 @@
+# BILIM AI mustaqil haftalik olimpiadasi
+
+Maktab katalogi: https://github.com/Asadbek525/schools_list/blob/main/maktablar.json (ommaviy katalog, rasmiy to‘liq reyestr sifatida tasdiqlanmagan). Faqat muassasa nomi, hudud va tuman faktlari olingan; bo‘sh joylar va standart raqamli maktab nomlari normallashtirilgan. 14 hudud, 209 tuman/shahar, 11 303 noyob katalog yozuvi. Mavjud bo‘lmagan muassasalar keyingi katalog yangilanishida qo‘shiladi.
+
+Har hafta dushanba maktab, seshanba tuman, chorshanba viloyat, payshanba respublika finali. Toshkent 09:00–22:00, yangi urinish 21:30 gacha. Bir hafta bir yo‘nalish, 30 savol/30 daqiqa, faqat bir urinish. Bir xil bosqich/fan/sinfga bir xil serverda saqlangan savollar. Yuqori ball va tezlik bo‘yicha uchlik (teng natijalar bir o‘rin). Ball 0 bo‘lsa keyingi bosqichga o‘tmaydi. Maktab, hudud hamda ism-sharif haftalik birinchi urinishda nusxalanadi. Shaxsiy ma’lumotlar ommaviy tekshiruv API orqali berilmaydi. PDF sertifikat bosqich tugagandan so‘ng, kod orqali tekshiriladi, mustaqil platforma hujjati.
+
+MVP: maktab o‘quvchilari, maktab o‘qituvchilari, maktab direktorlari. Bog‘cha/texnikum katalogi, QR-kod, admin tomonidan moslashtiriladigan olimpiada sanalari, jamoaviy reyting va musobaqa davomida jonli reyting ro‘yxati keyingi bosqich. Mavjud mashq savollari mustaqil bank, rasmiy olimpiada uchun ekspert tekshiruvi kerak. PDF yuklash Telegram qurilmasiga bog‘liq. 30 daqiqa umumiy limit, savollar alohida 60 soniyaga qulflanmagan.

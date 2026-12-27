@@ -11,6 +11,7 @@ import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
 import AttestationScreen from '@/components/attestation-screen'
 import MttCourseMaterials from '@/components/mtt-course-materials'
+import { OlympiadScreen } from '@/components/olympiad-screen'
 import { HomeScreen } from '@/components/home-screen'
 import { QuizScreen } from '@/components/quiz-screen'
 import ResultScreen from '@/components/result-screen'
@@ -78,6 +79,7 @@ type RoleId =
 
 type Screen =
   | 'home'
+  | 'olympiad'
   | 'legacy-home'
   | 'student-academy'
   | 'pisa'
@@ -1058,6 +1060,7 @@ export function MenejerlikApp() {
         scrollToTop()
         return
 
+      case 'olympiad':
       case 'legacy-home':
       case 'ranking':
       case 'education':
@@ -1230,7 +1233,8 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} />)}
+        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} />)}
+        {screen === 'olympiad' && <OlympiadScreen onBack={goBack} />}
         {screen === 'legacy-home' && (
           <HomeScreen
             user={getTelegramUser()}
