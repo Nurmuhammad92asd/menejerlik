@@ -85,6 +85,7 @@ type Props = {
   onPisa?: () => void;
   onLogic?: () => void;
   onPresident?: () => void;
+  onAI?: () => void;
 };
 
 const STORAGE_KEY = "menejerlik-foundation-progress-v4";
@@ -364,7 +365,7 @@ const styles = `
    MAIN COMPONENT
 ========================================================= */
 
-export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }: Props) {
+export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, onAI }: Props) {
   const [screen, setScreen] = useState<Screen>("academy");
   const [progress, setProgress] = useState<FoundationProgress>(DEFAULT_PROGRESS);
   const [selectedLessonId, setSelectedLessonId] = useState("foundation-01");
@@ -552,6 +553,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
                 <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}>🇬🇧 English Academy →</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 Continue Learning</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}>📐 Matematika testlari</button>
+                {onAI && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onAI}>🤖 AI mashqlari</button>}
               </div>
             </section>
 
