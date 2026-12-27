@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {drawCertificate,SAMPLE_CERT,SAMPLE_DIPLOMA,CERT_WIDTH,CERT_HEIGHT,type Cert} from '@/lib/olympiad-certificate'
 import {ArrowLeft,Award,Trophy,Clock,School} from 'lucide-react'
 import {getInitData,getTelegramUser} from '@/lib/telegram'
 import {schoolsCatalog,STAGES,type Profile} from '@/lib/olympiad-shared'
@@ -9,7 +10,6 @@ type Question={id:string;question:string;options:string[]}
 type Result={week:string;stage:number;score:number;code:string|null}
 type Data={info:{week:string;stage:number;start:number;end:number;canStart:boolean};profile:Profile|null;locked:boolean;eligible:boolean;attempt:{submitted:boolean;score:number;deadline:number;expired:boolean}|null;results:Result[]}
 type Session={questions:Question[];deadline:number;week:string;stage:number}
-type Cert={name:string;school:string;region:string;district:string;track:string;stage:string;week:string;score:number;total:number;rank:number;code:string}
 const initial:Profile={firstName:'',lastName:'',patronymic:'',region:'',district:'',school:'',role:'student',grade:1,subject:'math'}
 const field='w-full rounded-xl border bg-background px-3 py-3 text-sm'
 const caption='block text-sm font-semibold mb-1.5'
@@ -20,26 +20,10 @@ async function call(body?:unknown){
 const sessionKey=(s:Session)=>'olympiad-answer:'+getTelegramUser()?.id+':'+s.week+':'+s.stage
 function readAnswers(s:Session){try{const arr=JSON.parse(localStorage.getItem(sessionKey(s))??'[]');if(Array.isArray(arr)&&arr.length===s.questions.length&&arr.every(x=>Number.isInteger(x)&&x>=-1&&x<4))return arr as number[]}catch{}return s.questions.map(()=>-1)}
 // Raster PDF keeps Uzbek Unicode names intact without external fonts or services.
-function downloadCertificate(c:Cert){
- const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1131
- const ctx=canvas.getContext('2d');if(!ctx)throw Error('Sertifikatni yaratib bo‘lmadi')
- ctx.fillStyle='#fffdf7';ctx.fillRect(0,0,1600,1131)
- ctx.strokeStyle='#123c4a';ctx.lineWidth=14;ctx.strokeRect(30,30,1540,1071)
- ctx.strokeStyle='#b08c45';ctx.lineWidth=3;ctx.strokeRect(49,49,1502,1033)
- ctx.textAlign='center'
- const draw=(t:string,y:number,sz:number,color='#123c4a',bold=false)=>{ctx.font=(bold?'bold ':'')+sz+'px Arial, sans-serif';ctx.fillStyle=color;ctx.fillText(t,800,y,1420)}
- draw('BILIM AI  ·  MUSTAQIL ONLAYN OLIMPIADASI',135,34,'#123c4a',true)
- draw(c.rank<=3&&c.score>0?c.rank+'-O‘RIN DIPLOMI':'ISHTIROK SERTIFIKATI',255,72,'#8a6427',true)
- draw('Ushbu hujjat',330,28)
- draw(c.name,415,62,'#123c4a',true)
- draw(c.region+' · '+c.district,495,33)
- draw(c.school,545,37)
- draw(c.stage+' bosqichi · '+c.track,635,36,'#123c4a',true)
- draw('Natija: '+c.score+' / '+c.total+'     |     O‘rni: '+c.rank,710,37)
- draw('Hafta: '+c.week,780,27)
- draw('Tekshirish kodi: '+c.code,880,27)
- draw('menejerlik.nurmuhammadtalatbekov.workers.dev/api/olympiad/verify?code='+c.code,930,18)
- draw('Mustaqil platforma hujjati. Davlat namunasidagi rasmiy sertifikat emas.',1010,22,'#50545a')
+function downloadCertificate(c:Cert,sample=false){
+ const canvas=document.createElement('canvas');canvas.width=CERT_WIDTH;canvas.height=CERT_HEIGHT;
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Sertifikatni yaratib bo‘lmadi');
+ drawCertificate(ctx,c,sample);
  const img=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);const bytes=Uint8Array.from(img,ch=>ch.charCodeAt(0))
  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let len=0;const offsets:number[]=[0]
  const push=(s:string|Uint8Array)=>{const v=typeof s==='string'?enc.encode(s):s;chunks.push(v);len+=v.length}
@@ -50,7 +34,19 @@ function downloadCertificate(c:Cert){
  const commands='q 842 0 0 595 0 0 cm /Im0 Do Q';obj(5,'<< /Length '+commands.length+' >>\nstream\n'+commands+'\nendstream')
  const xref=len;push('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF')
  const all=new Uint8Array(len);let pos=0;for(const chunk of chunks){all.set(chunk,pos);pos+=chunk.length}
- const url=URL.createObjectURL(new Blob([all.buffer],{type:'application/pdf'}));const link=document.createElement('a');link.href=url;link.download='bilim-ai-'+c.code+'.pdf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ const url=URL.createObjectURL(new Blob([all.buffer],{type:'application/pdf'}));const link=document.createElement('a');link.href=url;link.download=sample?(c.rank<=3?'diplom-namuna.pdf':'sertifikat-namuna.pdf'):'bilim-ai-'+c.code+'.pdf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function CertificateSamples(){
+ const [kind,setKind]=useState<'certificate'|'diploma'>('certificate')
+ const ref=useRef<HTMLCanvasElement>(null),c=kind==='certificate'?SAMPLE_CERT:SAMPLE_DIPLOMA
+ useEffect(()=>{const ctx=ref.current?.getContext('2d');if(ctx)drawCertificate(ctx,c,true)},[c])
+ return <section className="platform-card p-4 space-y-3">
+  <h2 className="font-bold text-lg">Sertifikat va diplom namunalari</h2>
+  <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>setKind('certificate')} aria-pressed={kind==='certificate'} className={kind==='certificate'?'platform-action':'platform-secondary'}>Sertifikat</button><button type="button" onClick={()=>setKind('diploma')} aria-pressed={kind==='diploma'} className={kind==='diploma'?'platform-action':'platform-secondary'}>Diplom</button></div>
+  <canvas ref={ref} width={CERT_WIDTH} height={CERT_HEIGHT} aria-label={kind==='certificate'?'Ishtirok sertifikati namunasi':'G‘olib diplomi namunasi'} className="w-full h-auto rounded-lg border"/>
+  <button type="button" className="platform-secondary w-full" onClick={()=>downloadCertificate(c,true)}>Namuna PDF yuklash</button>
+  <p className="text-xs text-muted-foreground">Namuna haqiqiy hujjat emas. Bosqich tugagach shaxsiy natijangiz asosida tekshiriladigan hujjat beriladi.</p>
+ </section>
 }
 export function OlympiadScreen({onBack}:{onBack:()=>void}){
  const [data,setData]=useState<Data|null>(null),[form,setForm]=useState<Profile>(initial),[edit,setEdit]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[session,setSession]=useState<Session|null>(null),[answers,setAnswers]=useState<number[]>([]),[idx,setIdx]=useState(0),[now,setNow]=useState(Date.now()),[result,setResult]=useState<{score:number;total:number}|null>(null)
@@ -102,6 +98,7 @@ export function OlympiadScreen({onBack}:{onBack:()=>void}){
  </section>}
  {!data&&!error&&<p className="platform-card p-4">Yuklanmoqda…</p>}
  <section className="platform-card p-4 space-y-2"><h2 className="font-bold text-lg">Haftalik olimpiada jadvali</h2>{STAGES.map((s,i)=><div className="flex justify-between border-b py-2 last:border-0 text-sm" key={s}><span>{['Dushanba','Seshanba','Chorshanba','Payshanba'][i]}</span><span className="font-semibold">{s}</span></div>)}<p className="text-xs text-muted-foreground">Har haftada yangi olimpiada. Mustaqil platforma, davlat olimpiadasi emas.</p></section>
+ <CertificateSamples/>
  <section className="platform-card p-4 space-y-3"><h2 className="flex gap-2 items-center font-bold text-lg"><Award size={20}/> Natijalar va sertifikatlar</h2>{data?.results.length?data.results.map(r=><div className="flex items-center gap-3 border-b pb-2" key={r.week+':'+r.stage}><div className="flex-1"><p className="font-semibold">{STAGES[r.stage-1]} · {r.score}/30</p><p className="text-xs text-muted-foreground">{r.week}</p></div>{r.code?<div className="flex flex-wrap gap-1"><button className="platform-secondary" disabled={busy} onClick={()=>void certificate(r.code!)}>PDF</button><button className="platform-secondary" disabled={busy} onClick={()=>void showRanking(r.code!)}>Reyting</button></div>:<span className="text-xs">Bosqich yakuni kutilmoqda</span>}</div>):<p className="text-sm text-muted-foreground">Natijalar shu yerda ko‘rinadi.</p>}</section>
  {leaderboard&&<section className="platform-card p-4 space-y-2"><h2 className="font-bold">Reyting · O‘rningiz: {leaderboard.place}</h2>{leaderboard.top.map((row,i)=><div key={i} className="flex justify-between border-b py-2 text-sm"><span>{row.place}. {row.school} · {row.district}</span><strong>{row.score}/30</strong></div>)}<button className="platform-secondary" onClick={()=>setLeaderboard(null)}>Yopish</button></section>}
  </>}

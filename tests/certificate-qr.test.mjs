@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {certificateQr} from '../lib/certificate-qr.ts';
+test('verification QR matches reference version-6-L byte-mode mask-0 encoder',()=>{const s='https://menejerlik.nurmuhammadtalatbekov.workers.dev/api/olympiad/verify?code='+'0'.repeat(32);const m=certificateQr(s);assert.equal(m.length,41);assert.equal(createHash('sha256').update(m.flat().map(x=>x?'1':'0').join('')).digest('hex'),'f7833ef21335b55349d8356577f2bbfb3a0c2a94a86a576d94ca1838514c719f')});
