@@ -1235,6 +1235,7 @@ const GROUP_DIRECTIONS = {
   technical: 'Texnikum',
   matematika: 'Matematika',
   english: 'English Academy',
+  'teacher-math': 'O‘qituvchilar · Matematika attestatsiyasi',
 } as const
 type GroupDirection = keyof typeof GROUP_DIRECTIONS
 const GROUP_DIRECTION_IDS = Object.keys(GROUP_DIRECTIONS) as GroupDirection[]
@@ -1273,6 +1274,242 @@ function directionPool(direction: GroupDirection): Question[] {
 function validGroupPool(direction: GroupDirection) {
   return directionPool(direction).filter(q=>q.options.length===4 && Number.isInteger(q.answer) && q.answer>=0 && q.answer<4 && q.question.length+q.options.join('').length<3200)
 }
+// Student group competitions: independent grade and subject selection.
+// New original practice banks are age-banded, not official textbook reproductions.
+const SCHOOL_SUBJECTS = {
+  math:'Matematika', english:'Ingliz tili', uzbek:'Ona tili', science:'Tabiiy fanlar',
+  history:'Tarix', geography:'Geografiya', informatics:'Informatika',
+  physics:'Fizika', chemistry:'Kimyo', biology:'Biologiya'
+} as const
+type SchoolSubject=keyof typeof SCHOOL_SUBJECTS
+type SchoolSelection={grade:number;subjects:SchoolSubject[]}
+function schoolSubjects(grade:number):SchoolSubject[]{
+  const main:SchoolSubject[]=['math','english','uzbek']
+  return grade<=4?[...main,'science']:grade<=6?[...main,'science','history','geography','informatics']:[...main,'history','geography','informatics','physics','chemistry','biology']
+}
+function readSchoolSelection(raw:string|null|undefined):SchoolSelection|null{
+  try{
+    const values=JSON.parse(raw??'[]')
+    if(!Array.isArray(values))return null
+    const marker=values.find(x=>typeof x==='string'&&/^student-grade-(?:[1-9]|10|11)$/.test(x))
+    if(!marker)return null
+    const grade=Number(marker.slice(14))
+    return {grade,subjects:schoolSubjects(grade).filter(s=>values.includes('student-subject-'+s))}
+  }catch{return null}
+}
+function schoolSelectionJson(config:SchoolSelection){return JSON.stringify(['student-grade-'+config.grade,...config.subjects.map(s=>'student-subject-'+s)])}
+function schoolSelectionLabel(config:SchoolSelection){return config.grade+'-sinf · '+config.subjects.map(s=>SCHOOL_SUBJECTS[s]).join(', ')}
+// Each line is a unique term and an unambiguous definition; reverse prompts provide additional recall practice.
+const SCHOOL_FACTS:Record<string,string>={
+uzbek1:`Ot|Shaxs, narsa yoki joy nomini bildiradi
+Sifat|Narsaning belgisini bildiradi
+Son|Narsaning miqdori yoki tartibini bildiradi
+Fe’l|Harakat yoki holatni bildiradi
+Harf|Tovushning yozuvdagi belgisi
+Bo‘g‘in|So‘zning bir nafasda aytiladigan qismi
+Nuqta|Darak gap oxiridagi tinish belgisi
+So‘roq belgisi|Savol ifodalovchi gap oxiridagi belgi
+Undov belgisi|Kuchli his-hayajon bilan aytilgan gap oxiridagi belgi
+Unli|Og‘izda to‘siqsiz hosil bo‘ladigan tovush
+Undosh|Talaffuzda to‘siqqa uchraydigan tovush
+Alifbo|Harflarning muayyan tartibdagi jamlanmasi
+Gap|Tugallangan fikrni ifodalovchi birlik
+Ko‘plik|Birdan ortiq narsa yoki shaxsni bildiruvchi shakl
+Sinonim|Ma’nodosh so‘z`,
+uzbek2:`Antonim|Zid ma’noli so‘z
+Omonim|Shakli bir xil, ma’nosi boshqa so‘z
+Olmosh|Ot, sifat yoki son o‘rnida qo‘llanadigan so‘z turkumi
+Ravish|Harakatning belgisi, payti yoki tarzini bildiruvchi so‘z turkumi
+Ega|Gapda kim yoki nima haqida fikr yuritilganini bildiruvchi bosh bo‘lak
+Kesim|Ega haqida xabar bildiruvchi bosh bo‘lak
+Aniqlovchi|Predmetning belgisi yoki qarashliligini bildiruvchi gap bo‘lagi
+To‘ldiruvchi|Harakat ta’sir qilgan obyektni ifodalovchi gap bo‘lagi
+Hol|Harakatning o‘rni, payti yoki tarzini bildiruvchi gap bo‘lagi
+O‘zak|So‘zning asosiy lug‘aviy ma’nosini bildiruvchi qismi
+Qo‘shimcha|O‘zakka qo‘shiladigan so‘z qismi
+Tub so‘z|So‘z yasovchi qo‘shimchasiz so‘z
+Yasama so‘z|So‘z yasovchi qo‘shimcha orqali hosil qilingan so‘z
+Ibora|Ko‘chma ma’noli turg‘un birikma
+Murojaat|Nutq qaratilgan shaxs yoki narsani ifodalash`,
+uzbek3:`Metafora|O‘xshashlik asosida ma’no ko‘chishi
+Metonimiya|Aloqadorlik asosida ma’no ko‘chishi
+Sinekdoxa|Qism va butun munosabati asosidagi ma’no ko‘chishi
+Sintaksis|So‘z birikmasi va gap tuzilishini o‘rganuvchi bo‘lim
+Morfologiya|So‘z turkumlari va grammatik shakllarni o‘rganuvchi bo‘lim
+Fonetika|Nutq tovushlarini o‘rganuvchi bo‘lim
+Leksikologiya|Tilning lug‘at tarkibini o‘rganuvchi bo‘lim
+Punktuatsiya|Tinish belgilarini qo‘llash qoidalari
+Orfografiya|To‘g‘ri yozish qoidalari
+Orfoepiya|To‘g‘ri talaffuz qilish qoidalari
+Uslubiyat|Til vositalarining nutqdagi qo‘llanish xususiyatlarini o‘rganish
+Bog‘lovchi|So‘zlar va gaplarni bog‘laydigan yordamchi so‘z
+Yuklama|Nutqqa qo‘shimcha ma’no yoki ta’kid beruvchi yordamchi so‘z
+Ko‘makchi|So‘zlar orasidagi grammatik munosabatni ifodalovchi yordamchi so‘z
+Undalma|Nutq qaratilgan shaxsni bildiruvchi gap bo‘lagi bo‘lmagan birlik`,
+science1:`Quyosh|Yerga yorug‘lik va issiqlik beruvchi yulduz
+Oy|Yerning tabiiy yo‘ldoshi
+Ildiz|O‘simlikni tuproqqa biriktiradigan va suv shimadigan qism
+Barg|O‘simlikda yorug‘lik yordamida oziq hosil bo‘ladigan qism
+Gul|Ko‘p o‘simliklarda ko‘payish vazifasini bajaradigan qism
+Muz|Suvning qattiq holati
+Bug‘|Suvning gaz holati
+Yomg‘ir|Bulutdan tomchi shaklida tushadigan yog‘in
+Qor|Muz kristallari ko‘rinishidagi yog‘in
+Shamol|Havoning harakati
+Kompas|Tomonlarni aniqlash uchun asbob
+Termometr|Haroratni o‘lchovchi asbob
+Bahor|Qishdan keyin keladigan fasl
+Kuz|Yozdan keyin keladigan fasl
+Tuproq|O‘simlik o‘sadigan Yerning ustki unumdor qatlami`,
+science2:`Fotosintez|Yorug‘lik energiyasi yordamida organik modda hosil bo‘lishi
+Bug‘lanish|Suyuqlikning gaz holatiga o‘tishi
+Kondensatsiya|Gazning suyuq holatga o‘tishi
+Erish|Qattiq moddaning suyuq holatga o‘tishi
+Muzlash|Suyuqlikning qattiq holatga o‘tishi
+Sutemizuvchi|Bolasini sut bilan boqadigan hayvon
+Umurtqali|Umurtqa pog‘onasi mavjud hayvon
+Changlanish|Chang donalarining gul tumshuqchasiga tushishi
+Ekotizim|Tirik organizmlar va ularning muhiti birligi
+Magnit|Temir kabi ayrim materiallarni tortuvchi jism
+Gravitatsiya|Massali jismlar orasidagi tortishish
+Atmosfera|Yer atrofidagi gaz qobig‘i
+Oziq zanjiri|Organizmlar orasida oziq orqali energiya uzatilishi
+Mineral|Tabiiy hosil bo‘ladigan muayyan tarkibli modda
+Eroziya|Yer yuzasidagi jins va tuproqning yemirilishi`,
+history:`Amir Temur|1370-yilda Movarounnahrda hokimiyatni qo‘lga olgan sarkarda
+Mirzo Ulug‘bek|Samarqandda rasadxona barpo ettirgan temuriy hukmdor
+Al-Xorazmiy|Algebra rivojiga ulkan hissa qo‘shgan olim
+Beruniy|Hindiston haqida mashhur ilmiy asar yozgan olim
+Ibn Sino|Tib qonunlari asari muallifi
+Alisher Navoiy|Xamsani turkiy tilda yaratgan buyuk shoir
+Zahiriddin Muhammad Bobur|Boburnoma muallifi va Hindistonda sulola asoschisi
+Jaloliddin Manguberdi|Mo‘g‘ul istilosiga qarshi kurashgan Xorazmshoh
+Spitamen|Aleksandr Makedonskiyga qarshi So‘g‘diyona qo‘zg‘oloni rahbari
+1991-yil 31-avgust|O‘zbekiston davlat mustaqilligi e’lon qilingan sana
+1992-yil 8-dekabr|O‘zbekiston Konstitutsiyasi ilk bor qabul qilingan sana
+Buyuk ipak yo‘li|Sharq va G‘arbni bog‘lagan tarixiy savdo yo‘llari tarmog‘i
+Arxeologiya|Moddiy yodgorliklar orqali o‘tmishni o‘rganadigan fan
+Xronologiya|Tarixiy voqealar vaqtini o‘rganuvchi soha
+Numizmatika|Qadimiy tangalar va pul tarixini o‘rganuvchi soha`,
+geography:`Ekvator|Yerni shimoliy va janubiy yarimsharlarga ajratuvchi xayoliy chiziq
+Meridian|Qutblarni tutashtiruvchi xayoliy chiziq
+Parallellar|Ekvatorga parallel xayoliy chiziqlar
+Tinch okeani|Maydoni eng katta okean
+Afrika|Sahroi Kabir joylashgan qit’a
+Antarktida|Janubiy qutb joylashgan qit’a
+Amudaryo|Panj va Vaxsh daryolari qo‘shilishidan hosil bo‘ladigan daryo
+Sirdaryo|Norin va Qoradaryo qo‘shilishidan hosil bo‘ladigan daryo
+Toshkent|O‘zbekiston poytaxti
+Qizilqum|Amudaryo va Sirdaryo oralig‘idagi yirik cho‘l
+Delta|Daryo quyilishidagi tarmoqlangan yotqiziq shakli
+Litosfera|Yerning qattiq tashqi qobig‘i
+Gidrosfera|Yerning suv qobig‘i
+Masshtab|Xaritadagi masofa bilan haqiqiy masofa nisbati
+Iqlim|Hududning ko‘p yillik ob-havo xususiyati`,
+informatics:`Algoritm|Masalani yechish uchun aniq ketma-ket amallar
+Bit|Axborotning ikkilik eng kichik birligi
+Bayt|Sakkiz bitdan iborat birlik
+Protsessor|Kompyuterda buyruqlarni bajaruvchi qurilma
+Tezkor xotira|Ishlayotgan dasturlar ma’lumotini vaqtincha saqlovchi xotira
+SSD|Ma’lumotlarni elektr energiyasisiz ham saqlovchi yarimo‘tkazgichli qurilma
+Brauzer|Veb-sahifalarni ko‘rishga mo‘ljallangan dastur
+Operatsion tizim|Kompyuter resurslarini boshqaradigan asosiy dasturiy tizim
+Fayl|Nomlangan ma’lumotlar birligi
+Papka|Fayllarni tartiblash uchun katalog
+Elektron jadval|Kataklar yordamida ma’lumot va hisob-kitoblarni boshqarish vositasi
+Zaxira nusxa|Ma’lumot yo‘qolganda tiklash uchun alohida saqlangan nusxa
+Shifrlash|Ma’lumotni maxsus kalitsiz tushunarsiz shaklga o‘tkazish
+Sikl|Dasturda amallarni takrorlash tuzilmasi
+Shart operatori|Holatga qarab turli amallarni tanlash tuzilmasi`,
+physics:`Tezlik|Yo‘lning vaqtga nisbati
+Tezlanish|Tezlik o‘zgarishining vaqtga nisbati
+Zichlik|Massaning hajmga nisbati
+Bosim|Sirtga tik ta’sir qiluvchi kuchning yuzaga nisbati
+Quvvat|Bajarilgan ishning vaqtga nisbati
+Nyuton|Kuchning SI birligi
+Joul|Ish va energiyaning SI birligi
+Vatt|Quvvatning SI birligi
+Paskal|Bosimning SI birligi
+Amper|Elektr toki kuchining SI birligi
+Volt|Elektr kuchlanishining SI birligi
+Om|Elektr qarshiligining SI birligi
+Chastota|Bir sekunddagi tebranishlar soni
+Impuls|Massaning tezlikka ko‘paytmasi
+Linza|Yorug‘lik nurlarini sindiruvchi optik jism`,
+chemistry:`Atom|Kimyoviy elementning xossalarini saqlaydigan eng kichik zarracha
+Molekula|Kimyoviy bog‘langan atomlardan tashkil topgan zarracha
+Proton|Atom yadrosidagi musbat zaryadli zarracha
+Neytron|Atom yadrosidagi elektr zaryadsiz zarracha
+Elektron|Manfiy zaryadli elementar zarracha
+Izotop|Protonlar soni bir xil, neytronlar soni har xil bo‘lgan atom turi
+Katalizator|Reaksiyani tezlashtiradigan va yakunda qayta tiklanadigan modda
+Oksid|Kislorod va boshqa bir elementdan tuzilgan birikma
+Ion|Elektr zaryadiga ega atom yoki atomlar guruhi
+Kovalent bog‘|Umumiy elektron jufti orqali hosil bo‘ladigan bog‘
+Ion bog‘|Qarama-qarshi zaryadli ionlar tortishuvidan hosil bo‘ladigan bog‘
+Mol|Modda miqdorining SI birligi
+Sublimatsiya|Qattiq moddaning bevosita gaz holatiga o‘tishi
+Elektroliz|Elektr toki yordamida kimyoviy o‘zgarish hosil qilish
+Distillash|Qaynash haroratlari farqi yordamida suyuqliklarni ajratish`,
+biology:`Hujayra|Tirik organizmning asosiy tuzilish va faoliyat birligi
+Yadro|Eukariot hujayrada genetik axborotning asosiy qismi joylashgan organoid
+Mitoxondriya|Hujayrada ATPning katta qismi hosil bo‘ladigan organoid
+Ribosoma|Oqsil sintezi amalga oshadigan tuzilma
+Xloroplast|O‘simlik hujayrasida fotosintez amalga oshadigan organoid
+DNK|Irsiy axborotni saqlovchi nuklein kislota
+Gen|Irsiy axborotning funksional qismi
+Mitoz|Odatda genetik jihatdan bir xil ikkita hujayra hosil qiladigan bo‘linish
+Meyoz|Xromosomalar sonini ikki barobar kamaytiradigan bo‘linish
+Eritrotsit|Kislorodni tashishda asosiy rol o‘ynovchi qon hujayrasi
+Leykotsit|Immun himoyada ishtirok etuvchi qon hujayrasi
+Neyron|Nerv signallarini uzatuvchi hujayra
+Ferment|Biokimyoviy reaksiyalarni tezlashtiruvchi biologik katalizator
+Populyatsiya|Bir hududda yashovchi bir turga mansub organizmlar guruhi
+Biosfera|Yerning tirik organizmlar tarqalgan qobig‘i`
+}
+function schoolFactQuestions(subject:SchoolSubject,grade:number):Question[]{
+  const key=subject==='uzbek'?'uzbek'+(grade<=4?1:grade<=7?2:3):subject==='science'?'science'+(grade<=3?1:2):subject
+  const terms=(SCHOOL_FACTS[key]??'').split('\n').filter(Boolean).map(x=>x.split('|'))
+  const questions:Question[]=[]
+  for(let i=0;i<terms.length;i++){
+    const [term,definition]=terms[i]
+    const distractors=[1,5,9].map(offset=>terms[(i+offset)%terms.length])
+    for(const reverse of [false,true]){
+      const options=[reverse?definition:term,...distractors.map(d=>d[reverse?1:0])]
+      const question=reverse?'«'+term+'» uchun to‘g‘ri izohni tanlang.':definition+' — nima?'
+      questions.push({id:'group-'+subject+'-'+grade+'-'+i+'-'+Number(reverse),topicId:'student-'+subject,level:grade<=4?'easy':'medium',question,options,answer:0,explanation:term+' — '+definition+'.'})
+    }
+  }
+  return questions
+}
+function schoolSubjectPool(subject:SchoolSubject,grade:number):Question[]{
+  if(subject==='math')return GROUP_MATH_BANK[grade]??[]
+  if(subject==='english'){
+    // School-grade practice uses the existing CEFR-oriented bank at a suggested level.
+    const code=[0,12,13,13,14,14,15,15,16,16,17,17][grade]
+    return GROUP_ENGLISH_BANK[code]??[]
+  }
+  return schoolFactQuestions(subject,grade)
+}
+function selectSchoolQuestions(config:SchoolSelection):Question[]{
+  if(!config.subjects.length)return []
+  const pools=shuffleGroup(config.subjects).map(subject=>({subject,items:shuffleGroup(schoolSubjectPool(subject,config.grade))}))
+  if(pools.some(p=>p.items.length<30))return []
+  const output:Question[]=[],seen=new Set<string>()
+  while(output.length<30){
+    let added=false
+    for(const p of pools){
+      if(output.length>=30)break
+      let q=p.items.shift()
+      while(q&&seen.has(q.question.trim().toLowerCase()))q=p.items.shift()
+      if(!q)continue
+      seen.add(q.question.trim().toLowerCase());output.push({...q,question:SCHOOL_SUBJECTS[p.subject]+' · '+q.question});added=true
+    }
+    if(!added)break
+  }
+  return shuffleGroup(output)
+}
+
 async function ensureGroupSettings(env: Env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_test_settings (
@@ -1304,71 +1541,80 @@ function isAdmin(status?: string) { return status === 'administrator' || status 
 function welcomeGroupKeyboard() {
   return {inline_keyboard:[[{text:'▶️ Testni boshlash',callback_data:'gmenu'}]]}
 }
-function groupStartKeyboard(){
-  return {keyboard:[
-    [{text:'/start'}],
-    [{text:'/guruh_test'},{text:'/guruh_sinov'}],
-    [{text:'/guruh_yordam'}]
-  ],resize_keyboard:true,is_persistent:true,one_time_keyboard:false}
-}
+function groupStartKeyboard(){return {keyboard:[[{text:'/start'}]],resize_keyboard:true,is_persistent:true,one_time_keyboard:false}}
 async function showGroupStartKeyboard(env:Env,chatId:number){
-  await sendMessage(env,chatId,'📋 Guruh buyruqlari:\n/start — fan va sinfni tanlash\n/guruh_test — test sozlamalari\n/guruh_sinov — saqlangan testni boshlash\n/stop — joriy testni to‘xtatish (admin)\n/guruh_yordam — yordam\n\nTugmalar chat klaviaturasida chiqadi. Musobaqani faqat admin boshlaydi.',groupStartKeyboard())
+  await sendMessage(env,chatId,'📚 Testlar: /start · Reyting: /reyting · Admin: /stop',groupStartKeyboard())
 }
 async function welcomeGroup(env:Env,chatId:number,botIsAdmin:boolean){
-  const instruction=botIsAdmin?'Guruh administratori /start buyrug‘i yoki quyidagi tugma orqali fan va sinfni tanlab testni boshlashi mumkin.':'Testlarni boshlash uchun botni guruh administratori qiling, keyin /start yoki quyidagi tugmani bosing.'
-  await sendMessage(env,chatId,'👋 Assalomu alaykum! Men <b>Menejerlik test botiman</b>.\n\n'+instruction+'\n\nGuruh a’zolari testlarda bepul qatnashishi mumkin.',welcomeGroupKeyboard())
-  if(botIsAdmin)await showGroupStartKeyboard(env,chatId)
+  if(!botIsAdmin){await sendMessage(env,chatId,'👋 Assalomu alaykum! Testlarni yoqish uchun botni guruh administratori qiling.');return}
+  await sendMessage(env,chatId,'👋 Assalomu alaykum! Menejerlik botiga xush kelibsiz. Testlar bepul. Admin /start orqali test tanlaydi.',groupStartKeyboard())
+  await groupMenu(env,chatId)
 }
 async function groupAdmin(env: Env, chatId: number, userId: number) {
-  const member = await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
+  const member=await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
   return isAdmin(member?.status)
 }
-function groupKeyboard(token:string, selected:GroupDirection[],grade:number|null=null) {
-  return {inline_keyboard:[
-    ...GROUP_DIRECTION_IDS.map(id=>[{text:(selected.includes(id)?'✅ ':'⬜ ')+groupDirectionLabel(id,grade),callback_data:'gtest:'+token+':'+id}]),
-    [{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
-    [{text:'▶️ Saqlash va testni boshlash',callback_data:'gtest:'+token+':save-start'}],
-    [{text:'💾 Saqlash va yoqish ('+selected.length+')',callback_data:'gtest:'+token+':save'}],
-    [{text:'▶️ Saqlangan testni hozir boshlash',callback_data:'gstart'}],
-    [{text:'⏸ Avtomatik testlarni to‘xtatish',callback_data:'gtest:'+token+':stop'}]
-  ]}
+function groupMenuView(token:string,raw:string,screen:string,settings=false){
+  const selected=parseGroupDirections(raw),grade=parseGroupGrade(raw),student=readSchoolSelection(raw)
+  const button=(text:string,action:string)=>({text,callback_data:'gtest:'+token+':'+action})
+  const back=(action='root')=>[button('⬅️ Orqaga',action)]
+  const confirm=()=>[[button('▶️ Testni boshlash','save-start')],[button('💾 Saqlash (har kuni 09:00)','save')]]
+  const make=(text:string,rows:{text:string;callback_data:string}[][])=>({text,keyboard:{inline_keyboard:rows}})
+  if(screen==='school')return make('🏫 <b>Maktab</b>\nKimlar uchun test?',[
+    [button('🎒 O‘quvchilar','grades')],[button('👩‍🏫 O‘qituvchilar','teacher')],[button('🎓 Direktorlar','director')],[button('🇬🇧 English Academy','academy')],back()])
+  if(screen==='grades')return make('🎒 <b>O‘quvchilar</b>\nSinfni tanlang:',[
+    ...Array.from({length:4},(_,r)=>Array.from({length:Math.min(3,11-r*3)},(_,i)=>{const n=r*3+i+1;return button(n+'-sinf','grade-'+n)})),back('school')])
+  if(screen==='subjects'&&student){
+    const subjects=schoolSubjects(student.grade)
+    const rows=Array.from({length:Math.ceil(subjects.length/2)},(_,i)=>subjects.slice(i*2,i*2+2).map(s=>button((student.subjects.includes(s)?'✅ ':'')+SCHOOL_SUBJECTS[s],'subject-'+s)))
+    return make('📚 <b>'+student.grade+'-sinf · Fanlar</b>\nBir yoki bir nechta fanni tanlang. Jami 30 ta savol, har biriga 60 soniya.\n\nTanlangan: '+(student.subjects.map(s=>SCHOOL_SUBJECTS[s]).join(', ')||'hali yo‘q'),[...rows,[button('Hammasi','subjects-all'),button('Tozalash','subjects-clear')],...(student.subjects.length?confirm():[]),back('grades')])
+  }
+  if(screen==='director'){
+    return make('🎓 <b>Maktab direktorlari</b>\nKerakli yo‘nalishlarni tanlang. 30 ta savol.',[
+      ...(['director-exam','school'] as GroupDirection[]).map(s=>[button((selected.includes(s)?'✅ ':'')+GROUP_DIRECTIONS[s],'director-toggle-'+s)]),...(selected.some(s=>s==='director-exam'||s==='school')?confirm():[]),back('school')])
+  }
+  if(screen==='academy')return make('🇬🇧 <b>English Academy</b>\nBosqichni tanlang:',[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>button(l.title,'eng-'+l.code))),back('school')])
+  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi.',[...confirm(),back(selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
+  return make('📚 <b>Test kimlar uchun?</b>\nYo‘nalishni tanlang:',[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings?[[button('▶️ Saqlangan testni boshlash','saved')],[button('⏸ Kunlik testlarni o‘chirish','stop')]]:[])])
 }
-function groupGradeKeyboard(token:string,grade:number|null){
-  return {inline_keyboard:[
-    ...Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{
-      const n=row*3+i+1
-      return {text:(grade===n?'✅ ':'')+n+'-sinf',callback_data:'gtest:'+token+':grade-'+n}
-    })),
-    [{text:'⬅ Orqaga',callback_data:'gtest:'+token+':grade-back'}],
-    [{text:'Matematikani tanlovdan chiqarish',callback_data:'gtest:'+token+':grade-remove'}]
-  ]}
-}
-function groupGradeText(grade:number|null){
-  return '📐 <b>Matematika — sinfni tanlang</b>\n\nMusobaqa tanlangan sinf uchun o‘tkaziladi: 30 ta matematika va mantiqiy savol, taxminan 30 daqiqa.\n\n'+(grade?'Tanlangan: '+grade+'-sinf. Boshqa sinfni ham tanlashingiz mumkin.':'1–11-sinflardan birini tanlang.')
-}
-function groupEnglishKeyboard(token:string,grade:number|null){
-  return {inline_keyboard:[
-    ...ENGLISH_LEVELS.map(level=>[{text:(grade===level.code?'✅ ':'')+level.title,callback_data:'gtest:'+token+':eng-'+level.code}]),
-    [{text:'⬅ Orqaga',callback_data:'gtest:'+token+':eng-back'}],
-    [{text:'English Academy’ni tanlovdan chiqarish',callback_data:'gtest:'+token+':eng-remove'}]
-  ]}
-}
-function groupEnglishText(grade:number|null){
-  return '🇬🇧 <b>English Academy — bosqichni tanlang</b>\n\nFoundation va Pre-A1: yosh o‘rganuvchilar; A1–A2: kundalik ingliz tili; B1–C2: murakkab til ko‘nikmalari. Bilimga mos darajani tanlang. 30 savol, har savolga 60 soniya.\n\n'+(getEnglishLevel(grade)?.title??'Darajani tanlang.')
-}
-function groupMenuText(selected:GroupDirection[],grade:number|null=null) {
-  const count = selected.length
-  return '📚 <b>Guruh uchun bepul testlar</b>\n\nBitta test turini tanlang. Direktorlar imtihoni va maktab boshqaruvini birga belgilash mumkin. Keyin “Saqlash va testni boshlash” yoki “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. English Academy: Foundation, Pre-A1, A1, A2, B1, B2, C1, C2 — 30 savol. Direktorlar imtihoni va maktab boshqaruvi: bazadan 30 ta aralash savol, har savolga taxminan 1 daqiqa. MTT direktorlari: 30 ta aralash savol, har savolga 60 soniya. Texnikum: mavjud bankdan 30 tagacha ketma-ket savol.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nJoriy testni to‘xtatish: /stop\nSozlamalarni o‘zgartirish: /guruh_test'
-}
-async function groupMenu(env: Env, chatId: number) {
+async function groupMenu(env:Env,chatId:number,settings=false){
   await ensureGroupSettings(env)
-  const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=?').bind(String(chatId)).first<{direction:string}>()
-  const selected=parseGroupDirections(row?.direction),grade=parseGroupGrade(row?.direction)
-  const token=crypto.randomUUID().replace(/-/g,'').slice(0,12)
+  const token=crypto.randomUUID().replace(/-/g,'').slice(0,12),raw='[]'
   await env.DB.prepare(`INSERT INTO group_test_drafts(chat_id,token,directions,updated_at) VALUES(?,?,?,?)
-    ON CONFLICT(chat_id) DO UPDATE SET token=excluded.token,directions=excluded.directions,updated_at=excluded.updated_at`).bind(String(chatId),token,groupSelectionJson(selected,grade),Date.now()).run()
-  await sendMessage(env,chatId,groupMenuText(selected,grade),groupKeyboard(token,selected,grade))
+    ON CONFLICT(chat_id) DO UPDATE SET token=excluded.token,directions=excluded.directions,updated_at=excluded.updated_at`).bind(String(chatId),token,raw,Date.now()).run()
+  const menu=groupMenuView(token,raw,'root',settings)
+  await sendMessage(env,chatId,menu.text,menu.keyboard)
 }
+function nextGroupMenu(raw:string,action:string):{raw:string;screen:string}|null{
+  const student=readSchoolSelection(raw)
+  if(['root','school','grades','academy'].includes(action))return {raw:'[]',screen:action}
+  if(action==='director')return {raw:groupSelectionJson(['director-exam','school'],null),screen:'director'}
+  if(action==='teacher')return {raw:groupSelectionJson(['teacher-math'],null),screen:'confirm'}
+  if(action==='preschool'||action==='technical')return {raw:groupSelectionJson([action],null),screen:'confirm'}
+  const gradeMatch=action.match(/^grade-([1-9]|10|11)$/)
+  if(gradeMatch)return {raw:schoolSelectionJson({grade:Number(gradeMatch[1]),subjects:[]}),screen:'subjects'}
+  const englishMatch=action.match(/^eng-(1[2-9])$/)
+  if(englishMatch)return {raw:groupSelectionJson(['english'],Number(englishMatch[1])),screen:'confirm'}
+  if(action.startsWith('director-toggle-')){
+    const chosen=action.slice(16)
+    if(chosen!=='director-exam'&&chosen!=='school')return null
+    const current=parseGroupDirections(raw).filter(s=>s==='director-exam'||s==='school')
+    const next=current.includes(chosen)?current.filter(s=>s!==chosen):[...current,chosen]
+    return {raw:groupSelectionJson(next,null),screen:'director'}
+  }
+  if(student){
+    const allowed=schoolSubjects(student.grade)
+    if(action==='subjects-all')return {raw:schoolSelectionJson({...student,subjects:allowed}),screen:'subjects'}
+    if(action==='subjects-clear')return {raw:schoolSelectionJson({...student,subjects:[]}),screen:'subjects'}
+    if(action.startsWith('subject-')){
+      const subject=action.slice(8) as SchoolSubject
+      if(!allowed.includes(subject))return null
+      return {raw:schoolSelectionJson({...student,subjects:allowed.filter(s=>s===subject?!student.subjects.includes(s):student.subjects.includes(s))}),screen:'subjects'}
+    }
+  }
+  return null
+}
+
 function shuffleGroup<T>(items:T[]):T[] {
   const list=[...items]
   for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
@@ -1518,10 +1764,11 @@ async function ensureGroupMath(env:Env){
 }
 function nextMinute(now=Date.now()){return (Math.floor(now/60000)+1)*60000}
 // Grade zero marks the director test; grades 1–11 remain mathematics contests.
-function timedGroupLabel(grade:number){return grade===21?'Texnikum rahbarlari · Menejerlik':grade===20?'MTT direktorlar · Menejerlik':grade===0?'Direktorlar · Menejerlik':getEnglishLevel(grade)?'English Academy · '+getEnglishLevel(grade)!.title:grade+'-sinf · Matematika'}
+function timedGroupLabel(grade:number){return grade>=31&&grade<=41?(grade-30)+'-sinf · O‘quvchilar':grade===22?'O‘qituvchilar · Matematika attestatsiyasi':grade===21?'Texnikum rahbarlari · Menejerlik':grade===20?'MTT direktorlar · Menejerlik':grade===0?'Direktorlar · Menejerlik':getEnglishLevel(grade)?'English Academy · '+getEnglishLevel(grade)!.title:grade+'-sinf · Matematika'}
 function directorDirections(raw:string){return parseGroupDirections(raw).filter(d=>d==='director-exam'||d==='school')}
 async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:string,grade:number,manual=false){
-  const pool=grade===21?selectGroupQuestions(['technical'],date,30).map(x=>x.q):grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
+  const student=readSchoolSelection(rawDirections)
+  const pool=student?selectSchoolQuestions(student):grade===22?selectGroupQuestions(['teacher-math'],date,30).map(x=>x.q):grade===21?selectGroupQuestions(['technical'],date,30).map(x=>x.q):grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
   if(!pool||!pool.length||(grade!==21&&pool.length!==30))return false
   await ensureGroupMath(env)
   if(!await ensureNativePollUpdates(env)){await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Quiz Poll tizimi sozlanmoqda. Bir ozdan so‘ng /guruh_sinov orqali qayta urinib ko‘ring.'});return false}
@@ -1544,12 +1791,12 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   ])
   const created=await env.DB.prepare('SELECT id FROM group_math_rounds WHERE id=? AND status=\'open\'').bind(id).first<{id:string}>()
   if(!created)return false
-  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+timedGroupLabel(grade)+' musobaqasi!\n\n'+(grade===21?pool.length+' ta texnikum boshqaruv savoli.':grade===20?'8 yo‘nalishdan 30 ta aralash MTT boshqaruv savoli.':grade===0?'30 ta aralash savol.':getEnglishLevel(grade)?'30 ta ingliz tili savoli: grammar, vocabulary va reading.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga 60 soniya. Variantni Quiz Poll ichida bosing; javoblar va natija ko‘rinadi. Hech kim javob bermasa keyingi savol kutadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
+  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+(student?schoolSelectionLabel(student):timedGroupLabel(grade))+' musobaqasi!\n\n'+(student?'30 ta tanlangan fan savoli.':grade===22?'30 ta matematika attestatsiya savoli.':grade===21?pool.length+' ta texnikum boshqaruv savoli.':grade===20?'8 yo‘nalishdan 30 ta aralash MTT boshqaruv savoli.':grade===0?'30 ta aralash savol.':getEnglishLevel(grade)?'30 ta ingliz tili savoli: grammar, vocabulary va reading.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga 60 soniya. Variantni Quiz Poll ichida bosing; javoblar va natija ko‘rinadi. Hech kim javob bermasa keyingi savol kutadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
   await wakeGroupQuizClock(env,chatId)
   if(manual)await tickMathRounds(env,chatId)
   return true
 }
-type GroupContestFamily='math'|'english'|'director'|'preschool'|'short'
+type GroupContestFamily='math'|'english'|'director'|'preschool'|'short'|'teacher'
 function groupContestFamilies(selected:GroupDirection[]):GroupContestFamily[]{
   const families:GroupContestFamily[]=[]
   if(selected.includes('matematika'))families.push('math')
@@ -1557,6 +1804,7 @@ function groupContestFamilies(selected:GroupDirection[]):GroupContestFamily[]{
   if(selected.some(d=>d==='director-exam'||d==='school'))families.push('director')
   if(selected.includes('preschool'))families.push('preschool')
   if(selected.includes('technical'))families.push('short')
+  if(selected.includes('teacher-math'))families.push('teacher')
   return families
 }
 type ActiveGroupContest={id:string;status:string;grade:number;next_pos:number;kind:string}
@@ -1583,6 +1831,8 @@ async function cancelActiveGroupContest(env:Env,chatId:number,expectedId?:string
 async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:string,manual=false){
   await ensureGroupMath(env)
   if(await activeGroupContest(env,chatId))return false
+  const student=readSchoolSelection(rawDirections)
+  if(student)return student.subjects.length?queueMathRound(env,chatId,rawDirections,date,30+student.grade,manual):false
   const selected=parseGroupDirections(rawDirections),grade=parseGroupGrade(rawDirections),families=groupContestFamilies(selected)
   if(!families.length||manual&&families.length!==1)return false
   // For legacy saved settings, rotate the daily choice instead of opening overlapping tests.
@@ -1597,6 +1847,7 @@ async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:st
     if(claim.meta.changes||manual)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Matematika musobaqasi uchun sinfni belgilang: /start → Matematika → 1–11-sinf → Saqlash.'})
     return false
   }
+  if(family==='teacher')return queueMathRound(env,chatId,rawDirections,date,22,manual)
   if(family==='preschool')return queueMathRound(env,chatId,rawDirections,date,20,manual)
   return family==='director'?queueMathRound(env,chatId,rawDirections,date,0,manual):queueMathRound(env,chatId,rawDirections,date,21,manual)
 }
@@ -1624,7 +1875,7 @@ async function finishMathRound(env:Env,round:GroupMathRound){
   const count=await env.DB.prepare('SELECT COUNT(DISTINCT user_id) n FROM group_quiz_votes WHERE round_id=?').bind(round.id).first<{n:number}>()
   const questions=(await env.DB.prepare('SELECT position,answer FROM group_math_items WHERE round_id=? AND message_id IS NOT NULL ORDER BY position').bind(round.id).all<{position:number;answer:number}>()).results??[]
   const medals=['🥇','🥈','🥉'],lines=rows.map((r,i)=>(medals[i]??(i+1)+'.')+' '+r.display_name+' — '+r.correct+'/'+questions.length+' to‘g‘ri')
-  const text=['🏆 '+timedGroupLabel(round.grade).toUpperCase()+' MUSOBAQASI YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),rows.length?'🎖 Faxriy o‘rinlar:\n'+lines.join('\n'):'Bu safar ishtirokchi bo‘lmadi.',rows.length?'Barakalla! Intilish va mehnat albatta natija beradi. Barcha qatnashchilarga rahmat!':'Keyingi musobaqada ishtirok eting!', '✅ Javoblar: '+questions.map(q=>q.position+'-'+String.fromCharCode(65+q.answer)).join(', '), 'Teng natijada ko‘proq savolga javob bergan, keyin to‘g‘ri javoblarni tezroq bergan ishtirokchi ustun.', 'Yana bepul testlar uchun guruhimizga qo‘shiling!'].join('\n\n')
+  const text=['🏆 '+timedGroupLabel(round.grade).toUpperCase()+' MUSOBAQASI YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),rows.length?'🎖 Faxriy o‘rinlar:\n'+lines.join('\n'):'Bu safar ishtirokchi bo‘lmadi.',rows.length?'Barakalla! Intilish va mehnat albatta natija beradi. Barcha qatnashchilarga rahmat!':'Keyingi musobaqada ishtirok eting!', '✅ Javoblar: '+questions.map(q=>q.position+'-'+String.fromCharCode(65+q.answer)).join(', '), 'Teng natijada ko‘proq savolga javob bergan, keyin to‘g‘ri javoblarni tezroq bergan ishtirokchi ustun.', 'Umumiy yo‘nalish reytingi: /reyting','Yana bepul testlar uchun guruhimizga qo‘shiling!'].join('\n\n')
   if(await groupRoundStatus(env,'timed',round.id,round.chat_id)!=='closing')return
   const sent=await telegramRequest(env,'sendMessage',{chat_id:round.chat_id,text,reply_markup:groupInviteKeyboard()})
   if(sent)await env.DB.prepare("UPDATE group_math_rounds SET status='closed',lease_at=0 WHERE id=? AND status='closing'").bind(round.id).run()
@@ -1919,16 +2170,19 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
     }
     return '⚠️ Yakunlanmagan test bor. Oldin joriy testni yakunlang yoki /stop orqali to‘xtating, keyin yangi test boshlang.'
   }
-  if(groupContestFamilies(parseGroupDirections(row.direction)).length!==1)return 'Bir vaqtning o‘zida bitta test turini tanlang: /start.'
+  const student=readSchoolSelection(row.direction)
+  if(student&&(!student.subjects.length||selectSchoolQuestions(student).length!==30))return 'Sinf va kamida bitta fanni tanlang: /start.'
+  if(!student&&groupContestFamilies(parseGroupDirections(row.direction)).length!==1)return 'Bir vaqtning o‘zida bitta test turini tanlang: /start.'
   if(parseGroupDirections(row.direction).includes('matematika')&&!parseGroupGrade(row.direction))return 'Matematika uchun avval sinfni tanlang.'
   const grade=parseGroupGrade(row.direction),selected=parseGroupDirections(row.direction),key=String(chatId)
   if(selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30))return 'English Academy uchun to‘liq 30 ta savolli darajani tanlang.'
   if(selected.includes('matematika')&&grade&&GROUP_MATH_BANK[grade]?.length!==30)return 'Bu sinf uchun to‘liq 30 ta savol topilmadi.'
   if(selected.includes('preschool')&&takePreschoolQuestions(30).length!==30)return 'MTT direktorlar uchun 30 ta yaroqli savol topilmadi.'
   if(directorDirections(row.direction).length&&selectGroupQuestions(directorDirections(row.direction),getTashkentParts().date,30).length!==30)return 'Direktorlar uchun to‘liq 30 ta yaroqli savol topilmadi.'
+  if(selected.includes('teacher-math')&&selectGroupQuestions(['teacher-math'],getTashkentParts().date,30).length!==30)return 'O‘qituvchilar uchun 30 ta yaroqli savol topilmadi.'
   const sent=await sendGroupBatch(env,key,row.direction,getTashkentParts().date,true)
   if(sent)return '✅ Musobaqa boshlandi!'
-  if(selected.includes('matematika')||selected.includes('english')||selected.includes('preschool')||directorDirections(row.direction).length){
+  if(student||selected.includes('teacher-math')||selected.includes('matematika')||selected.includes('english')||selected.includes('preschool')||directorDirections(row.direction).length){
     await ensureGroupMath(env)
     const active=(await env.DB.prepare("SELECT * FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing','paused') ORDER BY next_at").bind(key).all<GroupMathRound>()).results??[]
     if(active.length){
@@ -1939,6 +2193,34 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   }
   return 'Test boshlanmadi: faol musobaqa yoki sozlama o‘zgargan bo‘lishi mumkin. /start orqali qayta tekshiring.'
 }
+function groupRatingView(screen='root'){
+  const b=(text:string,id:string)=>({text,callback_data:'grating:'+id})
+  if(screen==='levels')return {text:'🏆 <b>English Academy reytingi</b>\nDarajani tanlang.',keyboard:{inline_keyboard:[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>b(l.title,'level-'+l.code))),[b('Umumiy English Academy','english')],[b('⬅️ Orqaga','root')]]}}
+  if(screen==='grades')return {text:'🏆 <b>O‘quvchilar reytingi</b>\nSinfni tanlang.',keyboard:{inline_keyboard:[...Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{const n=row*3+i+1;return b(n+'-sinf','grade-'+n)})),[b('⬅️ Orqaga','root')]]}}
+  return {text:'🏆 <b>Guruh reytingi</b>\nFaqat shu guruhda yakunlangan musobaqalar. Yo‘nalishni tanlang.',keyboard:{inline_keyboard:[[b('🎒 O‘quvchilar','grades')],[b('🎓 Maktab direktorlari','directors')],[b('👩‍🏫 O‘qituvchilar','teachers')],[b('🧸 MTT direktorlari','preschool')],[b('🏛 Texnikum rahbarlari','technical')],[b('🇬🇧 English Academy','levels')]]}}
+}
+function groupRatingCategory(id:string):{title:string;grades:number[]}|null{
+  const level=id.match(/^level-(1[2-9])$/)
+  if(level)return {title:'English Academy · '+getEnglishLevel(Number(level[1]))!.title,grades:[Number(level[1])]}
+  const n=id.match(/^grade-([1-9]|10|11)$/)
+  if(n)return {title:n[1]+'-sinf o‘quvchilari',grades:[Number(n[1]),30+Number(n[1])]}
+  return ({directors:{title:'Maktab direktorlari',grades:[0]},teachers:{title:'O‘qituvchilar',grades:[22]},preschool:{title:'MTT direktorlari',grades:[20]},technical:{title:'Texnikum rahbarlari',grades:[21]},english:{title:'English Academy',grades:[12,13,14,15,16,17,18,19]}} as Record<string,{title:string;grades:number[]}>)[id]??null
+}
+async function groupRating(env:Env,chatId:number,id:string){
+  const category=groupRatingCategory(id)
+  if(!category)return null
+  await ensureGroupSettings(env);await ensureGroupMath(env)
+  const args=category.grades.map(()=>'?').join(',')
+  const rows=(await env.DB.prepare(`SELECT v.user_id,MAX(v.display_name) AS display_name,COUNT(DISTINCT r.id) AS rounds,COUNT(*) AS answered,
+    SUM(CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END) AS correct
+    FROM group_math_rounds r JOIN group_quiz_votes v ON v.round_id=r.id JOIN group_math_items q ON q.round_id=v.round_id AND q.position=v.position
+    WHERE r.chat_id=? AND r.status='closed' AND q.message_id IS NOT NULL AND r.grade IN (${args})
+    GROUP BY v.user_id ORDER BY correct DESC,answered DESC,v.user_id ASC LIMIT 10`).bind(String(chatId),...category.grades).all<{display_name:string;rounds:number;answered:number;correct:number}>()).results??[]
+  const medals=['🥇','🥈','🥉']
+  const lines=rows.map((r,i)=>(medals[i]??(i+1)+'.')+' '+r.display_name+' — '+r.correct+' ball · '+r.rounds+' test')
+  return '🏆 '+category.title+' — guruh reytingi\n\n'+(lines.length?lines.join('\n'):'Hozircha yakunlangan test natijasi yo‘q.')+'\n\nHar bir to‘g‘ri javob — 1 ball. Faqat yakunlangan musobaqalar.'
+}
+
 async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   const change=update.my_chat_member
   if(change&&isGroup(change.chat)){
@@ -1956,6 +2238,19 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   if(update.poll_answer){await recordNativePollAnswer(env,update.poll_answer);return true}
   if(update.poll){await recordNativePollState(env,update.poll);return true}
   const cb=update.callback_query
+  if(cb?.data?.startsWith('grating:')&&cb.message&&isGroup(cb.message.chat)){
+    const id=cb.data.slice(8),chatId=cb.message.chat.id
+    if(id==='root'||id==='grades'||id==='levels'){
+      const view=groupRatingView(id)
+      await answerCallback(env,cb.id,'Reyting')
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:view.text,parse_mode:'HTML',reply_markup:view.keyboard})
+    }else{
+      const result=await groupRating(env,chatId,id)
+      await answerCallback(env,cb.id,result?'Reyting':'Noto‘g‘ri yo‘nalish')
+      if(result)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:result,reply_markup:{inline_keyboard:[[{text:'⬅️ Boshqa reyting',callback_data:'grating:root'}]]}})
+    }
+    return true
+  }
   if(cb?.data?.startsWith('gstop:')&&cb.message&&isGroup(cb.message.chat)){
     // Legacy buttons no longer have permission to stop any contest.
     await answerCallback(env,cb.id,'Bu tugma eskirgan. Faqat guruh administratori /stop buyrug‘i bilan testni to‘xtata oladi.')
@@ -1981,7 +2276,6 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id,'Faqat guruh administratori boshlashi mumkin.');return true}
     if(cb.data==='gmenu'){
       await answerCallback(env,cb.id,'Fanlarni tanlang.')
-      await showGroupStartKeyboard(env,chatId)
       await groupMenu(env,chatId)
       return true
     }
@@ -2004,14 +2298,21 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!draft||!selection||draft.token!==token){
       await answerCallback(env,cb.id,'Bu menyu eskirgan. /guruh_test orqali yangi menyu oching.');return true
     }
-    const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions)
+    const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions),student=readSchoolSelection(draft.directions)
+    if(selection==='saved'){
+      await answerCallback(env,cb.id,'Test tekshirilmoqda...')
+      const result=await startSavedGroupQuiz(env,chatId)
+      if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
+      return true
+    }
     if(selection==='save'||selection==='save-start'){
-      if(!selected.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Kamida bitta yo‘nalishni tanlang.',show_alert:true});return true}
-      if(groupContestFamilies(selected).length>1){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Bir vaqtda bitta test turini tanlang. Direktor va maktab boshqaruvi birga bo‘lishi mumkin.',show_alert:true});return true}
-      if(selected.includes('matematika')&&!grade){await answerCallback(env,cb.id,'Matematika uchun sinfni tanlang.');await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupGradeText(grade),parse_mode:'HTML',reply_markup:groupGradeKeyboard(token,grade)});return true}
-      if(selected.includes('english')&&!getEnglishLevel(grade)){await answerCallback(env,cb.id,'Ingliz tili darajasini tanlang.');await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupEnglishText(grade),parse_mode:'HTML',reply_markup:groupEnglishKeyboard(token,grade)});return true}
-      const missing=selected.filter(id=>id==='english'?GROUP_ENGLISH_BANK[grade??0]?.length!==30:id==='matematika'?GROUP_MATH_BANK[grade??0]?.length!==30:!validGroupPool(id).length)
-      if(missing.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Hozircha test yo‘q: '+missing.map(id=>GROUP_DIRECTIONS[id]).join(', '),show_alert:true});return true}
+      const error=student?(!student.subjects.length?'Kamida bitta fanni tanlang.':selectSchoolQuestions(student).length!==30?'30 ta yaroqli savol topilmadi.':null):
+        !selected.length?'Yo‘nalishni tanlang.':groupContestFamilies(selected).length!==1?'Bitta yo‘nalishni tanlang.':
+        selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30)?'English Academy darajasini tanlang.':
+        selected.includes('matematika')&&(!grade||GROUP_MATH_BANK[grade]?.length!==30)?'Sinfni tanlang.':
+        selected.includes('teacher-math')&&selectGroupQuestions(['teacher-math'],getTashkentParts().date,30).length!==30?'Attestatsiya savollari yetarli emas.':
+        selected.some(id=>!validGroupPool(id).length)?'Tanlangan yo‘nalish savollari mavjud emas.':null
+      if(error){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:error,show_alert:true});return true}
       // The draft must still be the same one that was validated. Save atomically.
       const saved=await env.DB.batch([
         env.DB.prepare(`INSERT INTO group_test_settings(chat_id,direction,enabled,updated_at)
@@ -2022,7 +2323,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
       await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n')+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
       if(selection==='save-start'){
         const result=await startSavedGroupQuiz(env,chatId)
         if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
@@ -2038,39 +2339,29 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'To‘xtatildi')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'⏸ Avtomatik testlar to‘xtatildi. /guruh_test orqali qayta yoqing.',reply_markup:{inline_keyboard:[]}})
-    }else if(selection==='all'||selection==='clear'||selection==='grade-back'||selection==='grade-remove'||/^grade-(?:[1-9]|10|11)$/.test(selection)||/^eng-(?:1[2-9]|back|remove)$/.test(selection)||isGroupDirection(selection)){
-      const gradeMatch=selection.match(/^grade-([1-9]|10|11)$/),englishMatch=selection.match(/^eng-(1[2-9])$/)
-      if(englishMatch&&!selected.includes('english')){await answerCallback(env,cb.id,'Avval English Academy’ni tanlang.');return true}
-      if(gradeMatch&&!selected.includes('matematika')){await answerCallback(env,cb.id,'Avval Matematika yo‘nalishini tanlang.');return true}
-      const next:GroupDirection[]=gradeMatch||englishMatch?selected:
-        selection==='english'?['english']:
-        selection==='eng-remove'||(selection==='eng-back'&&!getEnglishLevel(grade))?selected.filter(id=>id!=='english'):
-        selection==='eng-back'?selected:
-        selection==='matematika'?['matematika']:
-        selection==='grade-remove'||(selection==='grade-back'&&!grade)?selected.filter(id=>id!=='matematika'):
-        selection==='grade-back'?selected:
-        selection==='all'?[...GROUP_DIRECTION_IDS]:selection==='clear'?[]:
-        selected.includes(selection as GroupDirection)?selected.filter(id=>id!==selection):GROUP_DIRECTION_IDS.filter(id=>id===selection||selected.includes(id))
-      const nextGrade=englishMatch?Number(englishMatch[1]):gradeMatch?Number(gradeMatch[1]):next.includes('english')&&getEnglishLevel(grade)?grade:next.includes('matematika')&&grade&&grade<=11?grade:null
-      const changed=await env.DB.prepare('UPDATE group_test_drafts SET directions=?,updated_at=? WHERE chat_id=? AND token=? AND directions=?').bind(groupSelectionJson(next,nextGrade),Date.now(),key,token,draft.directions).run()
+    }else{
+      const next=nextGroupMenu(draft.directions,selection)
+      if(!next){await answerCallback(env,cb.id,'Menyu eskirgan. /start orqali yangisini oching.');return true}
+      const changed=await env.DB.prepare('UPDATE group_test_drafts SET directions=?,updated_at=? WHERE chat_id=? AND token=? AND directions=?').bind(next.raw,Date.now(),key,token,draft.directions).run()
       if(!changed.meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi. Qayta bosing.');return true}
-      const showGrades=selection==='matematika',showEnglish=selection==='english'
-      await answerCallback(env,cb.id,showEnglish?'Darajani tanlang.':showGrades?'Sinfni tanlang.':englishMatch?getEnglishLevel(nextGrade)?.title+' tanlandi.':gradeMatch?nextGrade+'-sinf tanlandi.':'Tanlangan: '+next.length+' ta')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:showEnglish?groupEnglishText(nextGrade):showGrades?groupGradeText(nextGrade):groupMenuText(next,nextGrade),parse_mode:'HTML',reply_markup:showEnglish?groupEnglishKeyboard(token,nextGrade):showGrades?groupGradeKeyboard(token,nextGrade):groupKeyboard(token,next,nextGrade)})
+      const view=groupMenuView(token,next.raw,next.screen)
+      await answerCallback(env,cb.id,'Tanlov yangilandi')
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:view.text,parse_mode:'HTML',reply_markup:view.keyboard})
     }
     return true
   }
   const msg=update.message
   if(msg&&isGroup(msg.chat)){
-    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam)(?:@(\w+))?(?:\s|$)/i)
+    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting)(?:@(\w+))?(?:\s|$)/i)
     if(!command)return true
     if(command[2]&&command[2].toLowerCase()!==BOT_USERNAME.toLowerCase())return true
     // Telegram marks anonymous group administrators by sender_chat equal to the group itself.
     // Other channels and bots must not gain administrator privileges.
     const anonymousAdmin=msg.sender_chat?.id===msg.chat.id
     if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
+    if(command[1].toLowerCase()==='reyting'){const view=groupRatingView();await sendMessage(env,msg.chat.id,view.text,view.keyboard);return true}
     if(command[1].toLowerCase()==='guruh_yordam'){
-      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n\n/start — fan va sinfni tanlash (admin)\n/guruh_test — test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n/stop — joriy testni to‘xtatish (admin)\n\nBarcha guruh a’zolari Telegram Quiz Poll ichidagi variantlarni bosib javob berishi mumkin. Javobsiz 60 soniyadan keyin keyingi savol kutadi; istalgan a’zo davom ettira oladi. Matematika, English Academy, maktab va MTT direktorlari testlari: 30 savol, har savolga taxminan 1 daqiqa.',groupStartKeyboard())
+      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n/start — yo‘nalish, sinf va fanlar (admin)\n/reyting — guruh reytinglari\n/stop — joriy testni to‘xtatish (admin)\n/guruh_test — kunlik test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n\n30 savol, har biriga 60 soniya. Hech kim javob bermasa test pauza bo‘ladi.',groupStartKeyboard())
       return true
     }
     const bot=await telegramRequest<{id:number}>(env,'getMe')
@@ -2089,7 +2380,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!result.startsWith('✅'))await sendMessage(env,msg.chat.id,result)
     }else{
       if(command[1].toLowerCase()==='start')await showGroupStartKeyboard(env,msg.chat.id)
-      await groupMenu(env,msg.chat.id)
+      await groupMenu(env,msg.chat.id,command[1].toLowerCase()==='guruh_test')
     }
     return true
   }
@@ -4299,16 +4590,17 @@ async function readWebhookHealth(env: Env) {
 // Register group-scoped commands without changing private-chat commands.
 async function ensureGroupBotCommands(env:Env){
   const required=[
-    {command:'start',description:'Testni boshlash — fan va sinfni tanlash'},
-    {command:'guruh_test',description:'Guruh testlarini sozlash'},
-    {command:'guruh_sinov',description:'Saqlangan testni hozir boshlash'},
-    {command:'guruh_yordam',description:'Test qoidalari va buyruqlar'}
+    {command:'start',description:'Test yo‘nalishi, sinf va fanlarni tanlash'},
+    {command:'reyting',description:'Yo‘nalishlar bo‘yicha guruh reytingi'},
+    {command:'guruh_yordam',description:'Test qoidalari'}
   ]
+  const adminCommands=[{command:'stop',description:'Joriy testni to‘xtatish'},{command:'guruh_test',description:'Kunlik test sozlamalari'}]
+  const managed=new Set([...required.map(c=>c.command),...adminCommands.map(c=>c.command),'guruh_stop','guruh_sinov'])
   for(const type of ['all_group_chats','all_chat_administrators']){
     const scope={type}
     const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
     if(!existing)return false
-    const commands=[...required,...(type==='all_chat_administrators'?[{command:'stop',description:'Joriy testni to‘xtatish'}]:[]),...existing.filter(c=>c.command!=='guruh_stop'&&c.command!=='stop'&&!required.some(r=>r.command===c.command))]
+    const commands=[...required,...(type==='all_chat_administrators'?adminCommands:[]),...existing.filter(c=>!managed.has(c.command))]
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   return true
@@ -4331,7 +4623,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v6-admin-stop:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v7-school-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
