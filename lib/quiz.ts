@@ -1,3 +1,4 @@
+import { takePreschoolQuestions } from './preschool-practice'
 import { takeExamQuestions } from './imtihon-testlari'
 import {
   CATEGORIES,
@@ -674,7 +675,7 @@ export function createModuleSession(
       Date.now(),
 
     timeLimitSec:
-      QUIZ_TIME_LIMIT_SEC,
+      moduleId === 'preschool-practice' ? 1800 : QUIZ_TIME_LIMIT_SEC,
   }
 }
 
@@ -1660,13 +1661,13 @@ export const QUIZ_LEVELS: Array<{
     questionCount: 30,
   },
 ]
-export function createExamSession(): QuizSession {
+export function createExamSession(preschool = false): QuizSession {
   return {
-    categoryId: 'director-exam',
+    categoryId: preschool ? 'preschool-practice' : 'director-exam',
     topicId: '',
     level: 'mixed',
-    title: 'Imtihon testlari',
-    questions: takeExamQuestions().map(q => shuffleOptions(q)),
+    title: preschool ? 'MTT direktorlar uchun sinov' : 'Imtihon testlari',
+    questions: (preschool ? takePreschoolQuestions() : takeExamQuestions()).map(q => shuffleOptions(q)),
     startedAt: Date.now(),
     timeLimitSec: 1800,
   }

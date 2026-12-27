@@ -603,11 +603,12 @@ export function MenejerlikApp() {
      MODULE MIXED TEST
   ======================================================= */
   const startExam = () => {
-    const session = createExamSession()
+    const preschool = navigation.educationType === 'preschool'
+    const session = createExamSession(preschool)
 
     setNavigation(previous => ({
       ...previous,
-      moduleId: 'director-exam',
+      moduleId: preschool ? 'preschool-practice' : 'director-exam',
       topicId: null,
       quizSource: 'exam',
     }))
@@ -860,6 +861,7 @@ export function MenejerlikApp() {
       return
     }
 
+    const durationSec = Math.max(0, Math.floor((Date.now() - quizSession.startedAt) / 1000))
     try {
       const questions =
         quizSession.questions ?? []
@@ -948,7 +950,7 @@ export function MenejerlikApp() {
         percentage,
         score: correct,
         unanswered: finalUnanswered,
-        durationSec: 0,
+        durationSec,
       } as unknown as QuizResult
 
       setQuizResult(result)
@@ -959,12 +961,12 @@ export function MenejerlikApp() {
         saveResultToDatabase({
           correct,
           total,
-          durationSec: 0,
+          durationSec,
         }),
         saveLocalHistory({
           correct,
           total,
-          durationSec: 0,
+          durationSec,
         }),
       ])
     } catch (error) {
@@ -987,7 +989,7 @@ export function MenejerlikApp() {
         percentage: 0,
         score: 0,
         unanswered: 0,
-        durationSec: 0,
+        durationSec,
       } as unknown as QuizResult
 
       setQuizResult(fallbackResult)
@@ -1361,7 +1363,6 @@ export function MenejerlikApp() {
             MODULES
         ================================================= */}
 {screen === 'modules' &&
-  navigation.educationType === 'school' &&
   navigation.role === 'director' && (
     <button
       type="button"
@@ -1369,11 +1370,12 @@ export function MenejerlikApp() {
       className="w-full rounded-2xl bg-indigo-600 p-5 text-left text-white shadow-lg mb-4"
     >
       <div className="text-xl font-bold">
-        📝 Imtihon testlari
+        {navigation.educationType === 'preschool' ? 'MTT direktorlik sinovi' : 'Imtihon testlari'}
       </div>
       <div className="mt-2 text-sm">
         30 ta tasodifiy savol • 30 daqiqa
       </div>
+      {navigation.educationType === 'preschool' && <div className="mt-2 text-xs text-indigo-100">8 yo‘nalishdan muvozanatli savollar · Original mashqlar</div>}
     </button>
 )}
         {screen === 'modules' && (
@@ -1932,7 +1934,7 @@ function ModuleScreen({
 }) {
   const roleTitle =
     role === 'director'
-      ? 'Maktab rahbari'
+      ? educationType === 'preschool' ? 'MTT direktori' : 'Maktab rahbari'
       : role === 'deputy'
         ? 'Direktor o‘rinbosari'
         : role === 'teacher'

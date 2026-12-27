@@ -1,4 +1,5 @@
 import type { Question, TopicLevels } from './quiz-data'
+import { preschoolPracticeLevels } from './preschool-practice'
 
 // Original practice items. These are learning exercises, not official exam questions.
 type Seed = [string, string, string, string, string, string]
@@ -37,7 +38,7 @@ const topics: Record<string, Seed> = {
 const prompts = ['bo‘yicha samarali boshqaruv qarorini tanlang.', 'bo‘yicha reja ishlab chiqilmoqda. Qaysi chora ustuvor?', 'bo‘yicha natija pasaydi. Rahbar qanday yondashishi kerak?', 'bo‘yicha jamoa muammoni muhokama qilmoqda. Qaysi qaror barqaror yechim beradi?']
 export function originalLevels(id: string): TopicLevels {
   const seed = topics[id]
-  const levels: TopicLevels = {easy:[],medium:[],hard:[],case:[]}
+  const levels: TopicLevels = preschoolPracticeLevels(id)
   if (!seed) return levels
   const [title,good,...rest] = seed
   const [a,b,c,explanation] = rest
@@ -51,9 +52,10 @@ export function originalLevels(id: string): TopicLevels {
   return levels
 }
 export const EXTRA_TOPICS = {
-  preschool:['p1','p2','p3','p4','p5','p6'],
+  preschool:['p1','p2','p3','p4','p5','p6','p7','p8'],
   technical:['t1','t2','t3','t4','t5','t6']
 }
 export function originalTopic(id:string) {
-  return {id,title:topics[id]?.[0]??id,description:topics[id]?.[5]??'',levels:originalLevels(id)}
+  const additional:Record<string,[string,string]>={p7:['Strategik rahbarlik va monitoring','Rejalash, ijro nazorati, delegatsiya va sifat monitoringi.'],p8:['Moliyaviy va resurs boshqaruvi','Ehtiyoj, shaffof hisob, xarid, inventarizatsiya va samaradorlik.']}
+  return {id,title:topics[id]?.[0]??additional[id]?.[0]??id,description:topics[id]?.[5]??additional[id]?.[1]??'',levels:originalLevels(id)}
 }

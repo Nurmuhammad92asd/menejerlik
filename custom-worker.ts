@@ -1,6 +1,7 @@
 import { aiApi, generateDailyPractice, type OmniRouteEnv } from './lib/omniroute';
 import { DurableObject } from 'cloudflare:workers';
 import { GROUP_MATH_BANK } from './lib/group-math-bank';
+import { takePreschoolQuestions } from './lib/preschool-practice';
 import { ENGLISH_LEVELS, GROUP_ENGLISH_BANK, getEnglishLevel } from './lib/group-english-bank';
 import { IMTIHON_TESTLARI } from './lib/imtihon-testlari';
 import { getStructuredQuestions } from './lib/structured-practice';
@@ -1226,7 +1227,7 @@ async function handleCallback(
 const GROUP_DIRECTIONS = {
   'director-exam': 'Maktab direktorlari — imtihon',
   school: 'Maktab boshqaruvi',
-  preschool: 'Maktabgacha ta’lim',
+  preschool: 'MTT direktorlar · Maktabgacha ta’lim',
   technical: 'Texnikum',
   matematika: 'Matematika',
   english: 'English Academy',
@@ -1353,7 +1354,7 @@ function groupEnglishText(grade:number|null){
 }
 function groupMenuText(selected:GroupDirection[],grade:number|null=null) {
   const count = selected.length
-  return '📚 <b>Guruh uchun bepul testlar</b>\n\nBitta test turini tanlang. Direktorlar imtihoni va maktab boshqaruvini birga belgilash mumkin. Keyin “Saqlash va testni boshlash” yoki “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. English Academy: Foundation, Pre-A1, A1, A2, B1, B2, C1, C2 — 30 savol. Direktorlar imtihoni va maktab boshqaruvi: bazadan 30 ta aralash savol, har savolga taxminan 1 daqiqa. Maktabgacha ta’lim va texnikum: qisqa sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nJoriy testni to‘xtatish: /guruh_stop\nSozlamalarni o‘zgartirish: /guruh_test'
+  return '📚 <b>Guruh uchun bepul testlar</b>\n\nBitta test turini tanlang. Direktorlar imtihoni va maktab boshqaruvini birga belgilash mumkin. Keyin “Saqlash va testni boshlash” yoki “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. English Academy: Foundation, Pre-A1, A1, A2, B1, B2, C1, C2 — 30 savol. Direktorlar imtihoni va maktab boshqaruvi: bazadan 30 ta aralash savol, har savolga taxminan 1 daqiqa. MTT direktorlari: 30 ta aralash savol, har savolga 60 soniya. Texnikum: qisqa sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nJoriy testni to‘xtatish: /guruh_stop\nSozlamalarni o‘zgartirish: /guruh_test'
 }
 async function groupMenu(env: Env, chatId: number) {
   await ensureGroupSettings(env)
@@ -1403,7 +1404,7 @@ function groupInviteKeyboard() {
   return {inline_keyboard:[[{text:'📚 Bepul testlar guruhi',url:GROUP_URL}],[{text:'🎓 Menejerlik botini ochish',url:'https://t.me/'+BOT_USERNAME}]]}
 }
 async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: string, date: string, manual=false) {
-  const directions=parseGroupDirections(rawDirections).filter(d=>d==='preschool'||d==='technical')
+  const directions=parseGroupDirections(rawDirections).filter(d=>d==='technical')
   const picked=selectGroupQuestions(directions,date)
   if(!picked.length)return false
   const id=crypto.randomUUID().replace(/-/g,'').slice(0,20)
@@ -1510,10 +1511,10 @@ async function ensureGroupMath(env:Env){
 }
 function nextMinute(now=Date.now()){return (Math.floor(now/60000)+1)*60000}
 // Grade zero marks the director test; grades 1–11 remain mathematics contests.
-function timedGroupLabel(grade:number){return grade===0?'Direktorlar · Menejerlik':getEnglishLevel(grade)?'English Academy · '+getEnglishLevel(grade)!.title:grade+'-sinf · Matematika'}
+function timedGroupLabel(grade:number){return grade===20?'MTT direktorlar · Menejerlik':grade===0?'Direktorlar · Menejerlik':getEnglishLevel(grade)?'English Academy · '+getEnglishLevel(grade)!.title:grade+'-sinf · Matematika'}
 function directorDirections(raw:string){return parseGroupDirections(raw).filter(d=>d==='director-exam'||d==='school')}
 async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:string,grade:number,manual=false){
-  const pool=grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
+  const pool=grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
   if(!pool||pool.length!==30)return false
   await ensureGroupMath(env)
   const id=crypto.randomUUID().replace(/-/g,'').slice(0,20),now=Date.now()
@@ -1534,18 +1535,19 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   ])
   const created=await env.DB.prepare('SELECT id FROM group_math_rounds WHERE id=? AND status=\'open\'').bind(id).first<{id:string}>()
   if(!created)return false
-  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+timedGroupLabel(grade)+' musobaqasi!\n\n'+(grade===0?'30 ta aralash savol.':getEnglishLevel(grade)?'30 ta ingliz tili savoli: grammar, vocabulary va reading.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga taxminan 1 daqiqa. Javob faqat vaqtida va bir marta qabul qilinadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
+  await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+timedGroupLabel(grade)+' musobaqasi!\n\n'+(grade===20?'8 yo‘nalishdan 30 ta aralash MTT boshqaruv savoli.':grade===0?'30 ta aralash savol.':getEnglishLevel(grade)?'30 ta ingliz tili savoli: grammar, vocabulary va reading.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga taxminan 1 daqiqa. Javob faqat vaqtida va bir marta qabul qilinadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
   await wakeGroupQuizClock(env,chatId)
   if(manual)await tickMathRounds(env,chatId)
   return true
 }
-type GroupContestFamily='math'|'english'|'director'|'short'
+type GroupContestFamily='math'|'english'|'director'|'preschool'|'short'
 function groupContestFamilies(selected:GroupDirection[]):GroupContestFamily[]{
   const families:GroupContestFamily[]=[]
   if(selected.includes('matematika'))families.push('math')
   if(selected.includes('english'))families.push('english')
   if(selected.some(d=>d==='director-exam'||d==='school'))families.push('director')
-  if(selected.some(d=>d==='preschool'||d==='technical'))families.push('short')
+  if(selected.includes('preschool'))families.push('preschool')
+  if(selected.includes('technical'))families.push('short')
   return families
 }
 type ActiveGroupContest={id:string;status:string;grade:number;next_pos:number;kind:string}
@@ -1586,6 +1588,7 @@ async function sendGroupBatch(env:Env,chatId:string,rawDirections:string,date:st
     if(claim.meta.changes||manual)await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Matematika musobaqasi uchun sinfni belgilang: /start → Matematika → 1–11-sinf → Saqlash.'})
     return false
   }
+  if(family==='preschool')return queueMathRound(env,chatId,rawDirections,date,20,manual)
   return family==='director'?queueMathRound(env,chatId,rawDirections,date,0,manual):sendStandardGroupBatch(env,chatId,rawDirections,date,manual)
 }
 async function groupMathAnswer(env:Env,cb:TelegramCallbackQuery){
@@ -1662,7 +1665,7 @@ async function tickMathRounds(env:Env,onlyChatId?:string,ready=false){
   }
 }
 function timedQuestionText(grade:number,position:number,question:string,options:string[],remaining:number,paused:boolean){
-  return [(grade===0?'📝 ':getEnglishLevel(grade)?'🇬🇧 ':'📐 ')+timedGroupLabel(grade)+' · '+position+'/30',question,options.map((v,j)=>String.fromCharCode(65+j)+') '+v).join('\n'),paused?'⏸ 30 soniya javob bo‘lmadi. Admin davom ettirishi mumkin.':'⏳ Qolgan vaqt: '+remaining+' soniya. Javobingizni belgilang.'].join('\n\n')
+  return [(grade===0||grade===20?'📝 ':getEnglishLevel(grade)?'🇬🇧 ':'📐 ')+timedGroupLabel(grade)+' · '+position+'/30',question,options.map((v,j)=>String.fromCharCode(65+j)+') '+v).join('\n'),paused?'⏸ 30 soniya javob bo‘lmadi. Admin davom ettirishi mumkin.':'⏳ Qolgan vaqt: '+remaining+' soniya. Javobingizni belgilang.'].join('\n\n')
 }
 type TimedQuestionState={message_id:number;deadline:number;question:string;options:string}
 async function pauseTimedQuestion(env:Env,round:GroupMathRound,position:number,q:TimedQuestionState,now:number){
@@ -1837,10 +1840,11 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   const grade=parseGroupGrade(row.direction),selected=parseGroupDirections(row.direction),key=String(chatId)
   if(selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30))return 'English Academy uchun to‘liq 30 ta savolli darajani tanlang.'
   if(selected.includes('matematika')&&grade&&GROUP_MATH_BANK[grade]?.length!==30)return 'Bu sinf uchun to‘liq 30 ta savol topilmadi.'
+  if(selected.includes('preschool')&&takePreschoolQuestions(30).length!==30)return 'MTT direktorlar uchun 30 ta yaroqli savol topilmadi.'
   if(directorDirections(row.direction).length&&selectGroupQuestions(directorDirections(row.direction),getTashkentParts().date,30).length!==30)return 'Direktorlar uchun to‘liq 30 ta yaroqli savol topilmadi.'
   const sent=await sendGroupBatch(env,key,row.direction,getTashkentParts().date,true)
   if(sent)return '✅ Musobaqa boshlandi!'
-  if(selected.includes('matematika')||selected.includes('english')||directorDirections(row.direction).length){
+  if(selected.includes('matematika')||selected.includes('english')||selected.includes('preschool')||directorDirections(row.direction).length){
     await ensureGroupMath(env)
     const active=(await env.DB.prepare("SELECT * FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing','paused') ORDER BY next_at").bind(key).all<GroupMathRound>()).results??[]
     if(active.length){
@@ -1980,7 +1984,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     const anonymousAdmin=msg.sender_chat?.id===msg.chat.id
     if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
     if(command[1].toLowerCase()==='guruh_yordam'){
-      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n\n/start — fan va sinfni tanlash (admin)\n/guruh_test — test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n/guruh_stop — joriy testni to‘xtatish (admin)\n\nBarcha guruh a’zolari A, B, C, D tugmalari orqali javob berishi mumkin. Matematika, English Academy va direktorlar testlari: 30 savol, har savolga taxminan 1 daqiqa.',groupStartKeyboard())
+      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n\n/start — fan va sinfni tanlash (admin)\n/guruh_test — test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n/guruh_stop — joriy testni to‘xtatish (admin)\n\nBarcha guruh a’zolari A, B, C, D tugmalari orqali javob berishi mumkin. Matematika, English Academy, maktab va MTT direktorlari testlari: 30 savol, har savolga taxminan 1 daqiqa.',groupStartKeyboard())
       return true
     }
     const bot=await telegramRequest<{id:number}>(env,'getMe')
