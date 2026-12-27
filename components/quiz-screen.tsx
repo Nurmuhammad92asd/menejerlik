@@ -293,7 +293,7 @@ export function QuizScreen({
     selected !== null
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4">
+    <div className="mx-auto w-full max-w-3xl pb-10">
       {/* Header */}
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
@@ -310,7 +310,7 @@ export function QuizScreen({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-2xl border px-4 py-2">
+        <div className="platform-card flex items-center gap-2 px-4 py-2 text-primary">
           <Clock
             className="h-5 w-5"
             aria-hidden="true"
@@ -332,9 +332,9 @@ export function QuizScreen({
 
       {/* Progress */}
       <div className="mb-6">
-        <div className="mb-2 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+        <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-current transition-all"
+            className="h-full rounded-full bg-primary transition-all"
             style={{
               width: `${progress}%`,
             }}
@@ -359,8 +359,8 @@ export function QuizScreen({
       </div>
 
       {/* Question */}
-      <div className="mb-6">
-        <div className="mb-3 flex items-start gap-3">
+      <div className="mb-4 platform-card p-5">
+        <div className="flex items-start gap-3">
           <div className="mt-1 shrink-0">
             <Lightbulb
               className="h-5 w-5"
@@ -368,7 +368,7 @@ export function QuizScreen({
             />
           </div>
 
-          <h1 className="text-xl font-bold leading-relaxed sm:text-2xl">
+          <h1 className="text-lg font-semibold leading-relaxed whitespace-pre-line sm:text-xl">
             {question.text}
           </h1>
         </div>
@@ -385,11 +385,11 @@ export function QuizScreen({
               i === question.answer
 
             let className =
-              'w-full rounded-2xl border p-4 text-left transition'
+              'w-full platform-card p-4 text-left transition'
 
             if (!isAnswered) {
               className +=
-                ' hover:opacity-80'
+                ' platform-card-button'
             }
 
             if (
@@ -428,7 +428,7 @@ export function QuizScreen({
                     )}
                   </div>
 
-                  <div className="flex-1 pt-1">
+                  <div className="min-w-0 flex-1 pt-1 whitespace-pre-line break-words">
                     {option}
                   </div>
 

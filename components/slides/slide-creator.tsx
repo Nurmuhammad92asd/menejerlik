@@ -47,7 +47,7 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
     return (
       <div className="flex flex-col gap-4">
         <div className="flex justify-center gap-4 py-4">
-          <button onClick={() => setPresentation(null)} className="rounded-xl border px-8 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 transition">
+          <button onClick={() => setPresentation(null)} className="rounded-xl border px-8 py-3 text-sm font-bold text-foreground hover:bg-muted transition">
             ← Yangi slayd yaratish
           </button>
         </div>
@@ -58,11 +58,11 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
 
   // Forma qismi
   return (
-    <section className="mx-auto max-w-2xl p-6">
-      <button onClick={onBack} className="mb-6 text-sm font-bold text-blue-600">← Orqaga</button>
+    <section className="mx-auto w-full max-w-2xl">
+      <button onClick={onBack} className="mb-6 text-sm font-bold text-primary">← Orqaga</button>
 
-      <div className="rounded-3xl border bg-card p-8 shadow-xl">
-        <h1 className="text-2xl font-black mb-2">🎨 Aqlli Slayd Yaratish (Bepul Test)</h1>
+      <div className="platform-card p-5 sm:p-8">
+        <h1 className="text-2xl font-bold mb-2">Taqdimot yaratish</h1>
         <p className="text-sm text-muted-foreground mb-8">
           Mavzuni kiriting, Sun'iy Intellekt sizga 12 ta professional slaydni tayyorlab beradi.
         </p>
@@ -70,21 +70,21 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
         <div className="space-y-5">
           <div>
             <label className="text-sm font-bold mb-2 block">Mavzu nomi</label>
-            <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Maktab maslahatchisini baholash diagnostika qilish" className="w-full rounded-xl border p-3 outline-none focus:border-blue-500" />
+            <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Maktab maslahatchisini baholash diagnostika qilish" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
           </div>
           <div>
             <label className="text-sm font-bold mb-2 block">Muallif (Ism-familiya)</label>
-            <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Masalan: TALATBEKOV NURMUHAMMAD" className="w-full rounded-xl border p-3 outline-none focus:border-blue-500" />
+            <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Masalan: TALATBEKOV NURMUHAMMAD" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
           </div>
           <div>
             <label className="text-sm font-bold mb-2 block">Guruh / Kurs</label>
-            <input type="text" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Masalan: Menejerlik 2-kurs" className="w-full rounded-xl border p-3 outline-none focus:border-blue-500" />
+            <input type="text" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Masalan: Menejerlik 2-kurs" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
           </div>
 
           <button
             onClick={handleGenerate}
             disabled={!topic || !author || !group || isGenerating}
-            className="w-full rounded-xl bg-blue-600 py-4 text-sm font-black text-white disabled:opacity-50 mt-4 hover:bg-blue-700 transition"
+            className="w-full platform-action mt-4 text-sm"
           >
             {isGenerating ? '⏳ Sun\'iy intellekt yozmoqda...' : '✨ Slaydni yaratish'}
           </button>

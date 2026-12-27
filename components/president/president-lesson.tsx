@@ -49,18 +49,18 @@ export default function PresidentLesson({
     <section className="flex flex-col gap-5">
       <button
         onClick={onBack}
-        className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-blue-700"
+        className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
       >
         <span className="transition-transform group-hover:-translate-x-1">←</span>
         Mavzular
       </button>
 
       {/* Hero */}
-      <div className="rounded-[28px] bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 p-6 text-white shadow-2xl">
-        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-200">
+      <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 p-6 text-white shadow-md brand-hero">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-200">
           📚 DARS
         </p>
-        <h1 className="mt-1 text-2xl font-black">{title}</h1>
+        <h1 className="mt-1 text-2xl font-bold">{title}</h1>
         <p className="mt-2 text-[12px] text-white/80">
           Tushuncha → Misol → Diagramma → Mashq
         </p>
@@ -68,7 +68,7 @@ export default function PresidentLesson({
 
       {/* Intro */}
       {content.intro && (
-        <div className="rounded-[22px] border bg-card p-5 shadow-sm">
+        <div className="rounded-2xl border bg-card p-5 shadow-sm">
           <p className="text-[13px] leading-7">{content.intro}</p>
         </div>
       )}
@@ -76,7 +76,7 @@ export default function PresidentLesson({
       {/* Formulas */}
       {content.formulas && content.formulas.length > 0 && (
         <div>
-          <p className="mb-2 text-[9px] font-black uppercase tracking-[0.18em] text-blue-700">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
             FORMULALAR
           </p>
           {content.formulas.map((f, i) => (
@@ -88,7 +88,7 @@ export default function PresidentLesson({
       {/* Diagrams */}
       {content.diagrams && content.diagrams.length > 0 && (
         <div>
-          <p className="mb-2 text-[9px] font-black uppercase tracking-[0.18em] text-blue-700">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
             DIAGRAMMALAR
           </p>
           {content.diagrams.map((d, i) => {
@@ -107,7 +107,7 @@ export default function PresidentLesson({
       {/* Steps */}
       {content.steps && content.steps.length > 0 && (
         <div>
-          <p className="mb-2 text-[9px] font-black uppercase tracking-[0.18em] text-blue-700">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
             QADAMLAR
           </p>
           <StepsVisual steps={content.steps} />
@@ -117,20 +117,20 @@ export default function PresidentLesson({
       {/* Examples */}
       {content.examples && content.examples.length > 0 && (
         <div>
-          <p className="mb-2 text-[9px] font-black uppercase tracking-[0.18em] text-blue-700">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
             MISOL
           </p>
           {content.examples.map((ex, i) => (
-            <div key={i} className="mb-3 rounded-[20px] border bg-card p-5 shadow-sm">
+            <div key={i} className="mb-3 rounded-2xl border bg-card p-5 shadow-sm">
               <p className="text-[12px] font-bold">{ex.question}</p>
               <div className="mt-3 rounded-[14px] border-l-4 border-emerald-500 bg-emerald-50 p-3 dark:bg-emerald-950/20">
-                <p className="text-[11px] font-black text-emerald-700 dark:text-emerald-400">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   ✓ Javob: {ex.solution}
                 </p>
                 {ex.steps && (
                   <ol className="mt-2 space-y-1">
                     {ex.steps.map((s, j) => (
-                      <li key={j} className="text-[10px] leading-5 text-emerald-600 dark:text-emerald-400">
+                      <li key={j} className="text-xs leading-5 text-emerald-600 dark:text-emerald-400">
                         {j + 1}. {s}
                       </li>
                     ))}
@@ -144,8 +144,8 @@ export default function PresidentLesson({
 
       {/* Tips */}
       {content.tips && content.tips.length > 0 && (
-        <div className="rounded-[22px] border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/30 dark:bg-amber-950/20">
-          <p className="text-[9px] font-black uppercase tracking-[0.18em] text-amber-700">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/30 dark:bg-amber-950/20">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">
             💡 MASLAHATLAR
           </p>
           <ul className="mt-2 space-y-1">
@@ -161,7 +161,7 @@ export default function PresidentLesson({
       {/* CTA */}
       <button
         onClick={onStartQuiz}
-        className="rounded-[20px] bg-gradient-to-r from-blue-600 to-indigo-600 py-4 text-sm font-black text-white shadow-lg transition hover:-translate-y-0.5"
+        className="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5"
       >
         🎯 Testni boshlash →
       </button>

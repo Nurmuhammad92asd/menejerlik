@@ -23,23 +23,23 @@ export default function PresidentHub({
     <section className="flex flex-col gap-5">
       <button
         onClick={onBack}
-        className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-blue-700"
+        className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
       >
         <span className="transition-transform group-hover:-translate-x-1">←</span>
         O'quvchi Akademiyasi
       </button>
 
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-amber-600 via-orange-600 to-red-600 p-6 text-white shadow-2xl">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-600 via-orange-600 to-red-600 p-6 text-white shadow-md brand-hero">
         <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-yellow-300/20 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-red-300/20 blur-2xl" />
         <div className="relative">
           <div className="text-4xl">🏫</div>
-          <p className="mt-3 text-[9px] font-black uppercase tracking-[0.2em] text-yellow-200">
-            PRESIDENT SCHOOL PREP
+          <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-yellow-200">
+            Kirish imtihoni
           </p>
-          <h1 className="mt-1 text-3xl font-black tracking-tight">
-            Prezident Maktabi
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            Prezident maktabi
           </h1>
           <p className="mt-2 max-w-md text-[12px] leading-6 text-white/85">
             Har bir bo'lim va mavzu bo'yicha tayyorgarlik. Haqiqiy imtihon
@@ -49,7 +49,7 @@ export default function PresidentHub({
           <div className="mt-5 grid grid-cols-3 gap-2">
             <StatBox value={`${progress.totalXp}`} label="Jami XP" />
             <StatBox value={`${completedCount}/${totalTopics}`} label="Mavzular" />
-            <StatBox value={`${progressPercent}%`} label="Progress" />
+            <StatBox value={`${progressPercent}%`} label="O‘zlashtirish" />
           </div>
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function PresidentHub({
             <button
               key={section.id}
               onClick={() => onSectionClick(section.id)}
-              className="group relative overflow-hidden rounded-[25px] border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
+              className="group relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
             >
               <div
                 className={`absolute left-0 top-0 h-full w-1 bg-gradient-to-b ${section.gradient}`}
@@ -83,12 +83,12 @@ export default function PresidentHub({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-black">{section.title}</h3>
-                    <span className="text-[10px] font-black text-muted-foreground">
+                    <h3 className="text-sm font-bold">{section.title}</h3>
+                    <span className="text-xs font-bold text-muted-foreground">
                       {sectionCompleted}/{sectionTotal}
                     </span>
                   </div>
-                  <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {section.description}
                   </p>
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -98,7 +98,7 @@ export default function PresidentHub({
                     />
                   </div>
                 </div>
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-all group-hover:translate-x-1 group-hover:bg-blue-50 group-hover:text-blue-700">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-all group-hover:translate-x-1 group-hover:bg-accent group-hover:text-primary">
                   →
                 </div>
               </div>
@@ -108,12 +108,12 @@ export default function PresidentHub({
       </div>
 
       {/* Info */}
-      <div className="rounded-[25px] border border-amber-100 bg-amber-50/70 p-5 dark:border-amber-900/20 dark:bg-amber-950/10">
+      <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-5 dark:border-amber-900/20 dark:bg-amber-950/10">
         <div className="flex gap-3">
           <div className="text-xl">🎯</div>
           <div>
-            <p className="text-sm font-black">Prezident Maktabi tayyorlov</p>
-            <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+            <p className="text-sm font-bold">Prezident Maktabi tayyorlov</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Har bir mavzuda 10 ta savol. 70% dan yuqori natija keyingi
               mavzuni ochadi.
             </p>
@@ -127,8 +127,8 @@ export default function PresidentHub({
 function StatBox({ value, label }: { value: string; label: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
-      <p className="text-base font-black">{value}</p>
-      <p className="mt-0.5 text-[7px] font-bold uppercase tracking-wider text-white/60">
+      <p className="text-base font-bold">{value}</p>
+      <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-white/60">
         {label}
       </p>
     </div>

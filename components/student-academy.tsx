@@ -330,34 +330,50 @@ const englishLevels: {
 ========================================================= */
 
 const styles = `
-.sa-root{min-height:100vh;background:radial-gradient(circle at 8% 0%,rgba(59,130,246,.18),transparent 28%),radial-gradient(circle at 92% 8%,rgba(124,58,237,.18),transparent 30%),linear-gradient(180deg,#050b16 0%,#07111f 48%,#040a13 100%);color:#f8fafc;padding:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.sa-root{min-height:calc(100dvh - var(--header-height) - 60px);background:transparent;color:var(--foreground);padding:0;font-family:inherit}
 .sa-container{width:100%;max-width:1080px;margin:0 auto}.sa-lesson-screen{width:100%;max-width:920px;margin:0 auto}
-.sa-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.sa-brand{font-size:12px;color:#94a3b8;letter-spacing:.1em;text-transform:uppercase;font-weight:800}
-.sa-back{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.055);color:white;border-radius:14px;padding:10px 14px;cursor:pointer;font-size:13px;font-weight:750}
-.sa-hero{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:30px;padding:30px;background:linear-gradient(135deg,rgba(30,64,175,.9),rgba(79,70,229,.8));box-shadow:0 25px 80px rgba(0,0,0,.28);margin-bottom:18px}
-.sa-kicker{font-size:11px;font-weight:900;letter-spacing:.15em;text-transform:uppercase;color:#bfdbfe}.sa-title{margin:8px 0;font-size:clamp(30px,5vw,48px);line-height:1.02;font-weight:950;letter-spacing:-.035em}
+.sa-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.sa-brand{font-size:12px;color:var(--muted-foreground);letter-spacing:.1em;text-transform:uppercase;font-weight:650}
+.sa-back{border:1px solid var(--border);background:var(--muted);color:white;border-radius:14px;padding:10px 14px;cursor:pointer;font-size:13px;font-weight:750}
+.sa-hero{position:relative;overflow:hidden;border:1px solid var(--border);border-radius:22px;padding:30px;background:var(--brand-hero);box-shadow:var(--surface-shadow);margin-bottom:18px}
+.sa-kicker{font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#bfdbfe}.sa-title{margin:8px 0;font-size:clamp(30px,5vw,48px);line-height:1.02;font-weight:750;letter-spacing:-.035em}
 .sa-subtitle{max-width:700px;color:#dbeafe;line-height:1.7;margin:0;font-size:14px}.sa-hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
 .sa-grid{display:grid;gap:14px}.sa-grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}.sa-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sa-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.sa-stat,.sa-card,.sa-content-card,.sa-feature,.sa-result-stat{border:1px solid rgba(255,255,255,.085);background:linear-gradient(145deg,rgba(255,255,255,.06),rgba(255,255,255,.025));border-radius:21px;padding:17px;box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}
-.sa-stat-icon{font-size:22px}.sa-stat-value{font-size:25px;font-weight:950;margin-top:5px}.sa-stat-label{color:#94a3b8;font-size:11px;margin-top:3px}
-.sa-section{margin-top:26px}.sa-section-head{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-bottom:13px}.sa-section-title{font-size:20px;font-weight:950}.sa-section-caption{color:#64748b;font-size:12px;margin-top:3px}
-.sa-track{cursor:pointer;min-height:170px}.sa-track-icon{font-size:31px;margin-bottom:10px}.sa-track-title{font-size:17px;font-weight:900}.sa-track-desc{color:#94a3b8;line-height:1.55;font-size:13px;margin-top:5px}.sa-track-footer{display:flex;justify-content:space-between;gap:10px;margin-top:16px;color:#cbd5e1;font-size:12px}
-.sa-progress{height:7px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin-top:11px}.sa-progress>div{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#6366f1);transition:width .45s ease}
-.sa-level{cursor:pointer}.sa-level-active{border-color:rgba(96,165,250,.55);background:linear-gradient(145deg,rgba(30,64,175,.38),rgba(79,70,229,.17))}.sa-level-lock{opacity:.58}.sa-level-number{color:#60a5fa;font-size:11px;font-weight:950;letter-spacing:.09em}.sa-level-name{font-size:18px;font-weight:950;margin-top:5px}.sa-level-meta{color:#94a3b8;font-size:12px;margin-top:6px}
-.sa-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:850;background:rgba(255,255,255,.07);color:#cbd5e1;white-space:nowrap}.sa-badge.green{background:rgba(34,197,94,.12);color:#86efac}.sa-badge.blue{background:rgba(59,130,246,.12);color:#93c5fd}.sa-badge.gold{background:rgba(234,179,8,.12);color:#fde68a}
-.sa-lesson-list{display:grid;gap:10px}.sa-lesson{display:grid;grid-template-columns:46px 1fr auto;gap:13px;align-items:center;padding:15px;border:1px solid rgba(255,255,255,.075);background:rgba(255,255,255,.035);border-radius:19px;cursor:pointer}.sa-lesson.locked{opacity:.46;cursor:default}.sa-lesson.done{border-color:rgba(34,197,94,.28)}.sa-lesson-number{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:rgba(59,130,246,.14);color:#93c5fd;font-weight:950}.sa-lesson.done .sa-lesson-number{background:rgba(34,197,94,.16);color:#86efac}.sa-lesson-title{font-weight:900}.sa-lesson-subtitle{color:#94a3b8;font-size:12px;margin-top:3px}
-.sa-lesson-hero{border-radius:28px;padding:26px;background:linear-gradient(135deg,rgba(14,116,144,.75),rgba(67,56,202,.82));border:1px solid rgba(255,255,255,.1);margin-bottom:15px}.sa-lesson-big-title{font-size:clamp(27px,5vw,43px);font-weight:950;margin:7px 0;letter-spacing:-.03em}.sa-lesson-desc{color:#dbeafe;line-height:1.6}
-.sa-tabs{display:flex;gap:7px;overflow-x:auto;padding:4px 0 11px;margin-bottom:12px;scrollbar-width:none}.sa-tab{white-space:nowrap;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.045);color:#cbd5e1;border-radius:13px;padding:9px 12px;cursor:pointer;font-size:12px;font-weight:800}.sa-tab.active{background:#2563eb;color:white;border-color:#60a5fa}
-.sa-content-card{border-radius:23px;padding:20px;margin-bottom:12px}.sa-content-title{font-size:18px;font-weight:950;margin-bottom:14px}.sa-example{border-left:3px solid #60a5fa;background:rgba(59,130,246,.065);padding:12px 14px;border-radius:0 13px 13px 0;margin:8px 0;line-height:1.55}
-.sa-word-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sa-word{padding:14px;border-radius:15px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}.sa-word strong{display:block;font-size:15px}.sa-word span{color:#94a3b8;font-size:12px}
-.sa-dialogue{display:grid;gap:9px}.sa-bubble{max-width:82%;padding:12px 14px;border-radius:17px;background:rgba(255,255,255,.065);line-height:1.5}.sa-bubble:nth-child(even){margin-left:auto;background:rgba(59,130,246,.16)}.sa-bubble-label{color:#60a5fa;font-size:10px;font-weight:900;margin-bottom:3px;text-transform:uppercase}
-.sa-action{width:100%;border:0;border-radius:17px;padding:15px 18px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:white;font-weight:900;cursor:pointer;font-size:14px;transition:.2s ease}.sa-action:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}.sa-action:disabled{cursor:not-allowed;opacity:.45}.sa-action.secondary{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}.sa-action.success{background:linear-gradient(135deg,#059669,#16a34a)}
-.sa-test-header{position:sticky;top:0;z-index:20;backdrop-filter:blur(18px);background:rgba(5,11,22,.82);padding:8px 0}.sa-test-question{font-size:21px;font-weight:900;line-height:1.48;margin-bottom:12px}.sa-options{display:grid;gap:9px}.sa-option{width:100%;display:flex;align-items:flex-start;text-align:left;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.045);color:#e2e8f0;border-radius:16px;padding:14px;cursor:pointer;font-weight:650;line-height:1.45}.sa-option.selected{border-color:#60a5fa;background:rgba(37,99,235,.18)}.sa-option-letter{flex:0 0 auto;display:inline-grid;place-items:center;width:29px;height:29px;border-radius:9px;background:rgba(255,255,255,.07);margin-right:10px;font-size:12px;font-weight:900}
-.sa-test-nav{display:flex;gap:9px;margin-top:12px}.sa-test-nav>button{flex:1}.sa-question-dots{display:flex;gap:5px;overflow-x:auto;padding:5px 0;margin-top:10px}.sa-question-dot{flex:0 0 auto;width:24px;height:6px;border-radius:99px;background:rgba(255,255,255,.09)}.sa-question-dot.active{background:#60a5fa}.sa-question-dot.done{background:#22c55e}
-.sa-result{text-align:center;padding:38px 20px}.sa-result-icon{font-size:65px}.sa-result-score{font-size:56px;font-weight:950;margin:8px 0;letter-spacing:-.04em}.sa-xp{display:inline-flex;padding:8px 13px;border-radius:999px;background:rgba(234,179,8,.12);color:#fde68a;font-weight:900}.sa-result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:22px 0}.sa-result-stat strong{display:block;font-size:21px}.sa-result-stat span{color:#94a3b8;font-size:11px}
-.sa-feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.sa-feature-icon{font-size:23px}.sa-feature-title{margin-top:8px;font-weight:900}.sa-feature-text{margin-top:4px;color:#94a3b8;font-size:12px;line-height:1.5}.sa-callout{border:1px solid rgba(96,165,250,.18);background:linear-gradient(135deg,rgba(37,99,235,.09),rgba(124,58,237,.08));border-radius:20px;padding:16px}.sa-empty{padding:25px 15px;text-align:center;color:#94a3b8}.sa-writing{width:100%;min-height:110px;resize:vertical;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.18);color:white;padding:13px;outline:none;box-sizing:border-box;font:inherit}.sa-small{color:#94a3b8;font-size:12px;line-height:1.55}.sa-divider{height:1px;background:rgba(255,255,255,.07);margin:16px 0}
+.sa-stat,.sa-card,.sa-content-card,.sa-feature,.sa-result-stat{border:1px solid var(--border);background:var(--card);border-radius:16px;padding:17px;box-shadow:var(--surface-shadow)}
+.sa-stat-icon{font-size:22px}.sa-stat-value{font-size:25px;font-weight:750;margin-top:5px}.sa-stat-label{color:var(--muted-foreground);font-size:11px;margin-top:3px}
+.sa-section{margin-top:26px}.sa-section-head{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-bottom:13px}.sa-section-title{font-size:20px;font-weight:750}.sa-section-caption{color:var(--muted-foreground);font-size:12px;margin-top:3px}
+.sa-track{cursor:pointer;min-height:170px}.sa-track-icon{font-size:31px;margin-bottom:10px}.sa-track-title{font-size:17px;font-weight:700}.sa-track-desc{color:var(--muted-foreground);line-height:1.55;font-size:13px;margin-top:5px}.sa-track-footer{display:flex;justify-content:space-between;gap:10px;margin-top:16px;color:var(--muted-foreground);font-size:12px}
+.sa-progress{height:7px;background:var(--muted);border-radius:99px;overflow:hidden;margin-top:11px}.sa-progress>div{height:100%;border-radius:inherit;background:#159487;transition:width .45s ease}
+.sa-level{cursor:pointer}.sa-level-active{border-color:var(--ring);background:var(--accent)}.sa-level-lock{opacity:.58}.sa-level-number{color:var(--primary);font-size:11px;font-weight:750;letter-spacing:.09em}.sa-level-name{font-size:18px;font-weight:750;margin-top:5px}.sa-level-meta{color:var(--muted-foreground);font-size:12px;margin-top:6px}
+.sa-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:650;background:var(--muted);color:var(--muted-foreground);white-space:nowrap}.sa-badge.green{background:rgba(34,197,94,.12);color:var(--success-text)}.sa-badge.blue{background:var(--accent);color:var(--primary)}.sa-badge.gold{background:rgba(234,179,8,.12);color:var(--warning-text)}
+.sa-lesson-list{display:grid;gap:10px}.sa-lesson{display:grid;grid-template-columns:46px 1fr auto;gap:13px;align-items:center;padding:15px;border:1px solid var(--border);background:var(--muted);border-radius:14px;cursor:pointer}.sa-lesson.locked{opacity:.46;cursor:default}.sa-lesson.done{border-color:rgba(34,197,94,.28)}.sa-lesson-number{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:var(--accent);color:var(--primary);font-weight:750}.sa-lesson.done .sa-lesson-number{background:rgba(34,197,94,.16);color:var(--success-text)}.sa-lesson-title{font-weight:700}.sa-lesson-subtitle{color:var(--muted-foreground);font-size:12px;margin-top:3px}
+.sa-lesson-hero{border-radius:22px;padding:26px;background:var(--brand-hero);border:1px solid var(--border);margin-bottom:15px}.sa-lesson-big-title{font-size:clamp(27px,5vw,43px);font-weight:750;margin:7px 0;letter-spacing:-.03em}.sa-lesson-desc{color:#dbeafe;line-height:1.6}
+.sa-tabs{display:flex;gap:7px;overflow-x:auto;padding:4px 0 11px;margin-bottom:12px;scrollbar-width:none}.sa-tab{white-space:nowrap;border:1px solid var(--border);background:var(--muted);color:var(--muted-foreground);border-radius:13px;padding:9px 12px;cursor:pointer;font-size:12px;font-weight:650}.sa-tab.active{background:#08766b;color:white;border-color:var(--primary)}
+.sa-content-card{border-radius:16px;padding:20px;margin-bottom:12px}.sa-content-title{font-size:18px;font-weight:750;margin-bottom:14px}.sa-example{border-left:3px solid var(--primary);background:var(--accent);padding:12px 14px;border-radius:0 13px 13px 0;margin:8px 0;line-height:1.55}
+.sa-word-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sa-word{padding:14px;border-radius:15px;background:var(--muted);border:1px solid var(--border)}.sa-word strong{display:block;font-size:15px}.sa-word span{color:var(--muted-foreground);font-size:12px}
+.sa-dialogue{display:grid;gap:9px}.sa-bubble{max-width:82%;padding:12px 14px;border-radius:12px;background:var(--muted);line-height:1.5}.sa-bubble:nth-child(even){margin-left:auto;background:var(--accent)}.sa-bubble-label{color:var(--primary);font-size:10px;font-weight:700;margin-bottom:3px;text-transform:uppercase}
+.sa-action{width:100%;border:0;border-radius:12px;padding:15px 18px;background:#08766b;color:white;font-weight:700;cursor:pointer;font-size:14px;transition:.2s ease}.sa-action:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}.sa-action:disabled{cursor:not-allowed;opacity:.45}.sa-action.secondary{background:var(--muted);border:1px solid var(--border)}.sa-action.success{background:#137547}
+.sa-test-header{position:sticky;top:var(--header-height);z-index:20;backdrop-filter:blur(18px);background:color-mix(in srgb,var(--background) 94%,transparent);padding:8px 0}.sa-test-question{font-size:21px;font-weight:700;line-height:1.48;margin-bottom:12px}.sa-options{display:grid;gap:9px}.sa-option{width:100%;display:flex;align-items:flex-start;text-align:left;border:1px solid var(--border);background:var(--muted);color:var(--foreground);border-radius:16px;padding:14px;cursor:pointer;font-weight:650;line-height:1.45}.sa-option.selected{border-color:var(--primary);background:var(--accent)}.sa-option-letter{flex:0 0 auto;display:inline-grid;place-items:center;width:29px;height:29px;border-radius:9px;background:var(--muted);margin-right:10px;font-size:12px;font-weight:700}
+.sa-test-nav{display:flex;gap:9px;margin-top:12px}.sa-test-nav>button{flex:1}.sa-question-dots{display:flex;gap:5px;overflow-x:auto;padding:5px 0;margin-top:10px}.sa-question-dot{flex:0 0 auto;width:24px;height:6px;border-radius:99px;background:var(--muted)}.sa-question-dot.active{background:#159487}.sa-question-dot.done{background:#22c55e}
+.sa-result{text-align:center;padding:38px 20px}.sa-result-icon{font-size:65px}.sa-result-score{font-size:56px;font-weight:750;margin:8px 0;letter-spacing:-.04em}.sa-xp{display:inline-flex;padding:8px 13px;border-radius:999px;background:rgba(234,179,8,.12);color:var(--warning-text);font-weight:700}.sa-result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:22px 0}.sa-result-stat strong{display:block;font-size:21px}.sa-result-stat span{color:var(--muted-foreground);font-size:11px}
+.sa-feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.sa-feature-icon{font-size:23px}.sa-feature-title{margin-top:8px;font-weight:700}.sa-feature-text{margin-top:4px;color:var(--muted-foreground);font-size:12px;line-height:1.5}.sa-callout{border:1px solid var(--border);background:var(--accent);border-radius:20px;padding:16px}.sa-empty{padding:25px 15px;text-align:center;color:var(--muted-foreground)}.sa-writing{width:100%;min-height:110px;resize:vertical;border-radius:14px;border:1px solid var(--border);background:var(--card);color:white;padding:13px;outline:none;box-sizing:border-box;font:inherit}.sa-small{color:var(--muted-foreground);font-size:12px;line-height:1.55}.sa-divider{height:1px;background:var(--muted);margin:16px 0}
 @media(max-width:820px){.sa-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-grid-3,.sa-feature-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.sa-root{padding:11px}.sa-hero{padding:22px;border-radius:24px}.sa-grid-2,.sa-word-grid{grid-template-columns:1fr}.sa-lesson{grid-template-columns:43px 1fr}.sa-lesson>.sa-badge{grid-column:2;justify-self:start}.sa-result-grid{grid-template-columns:1fr}.sa-lesson-big-title{font-size:31px}.sa-test-question{font-size:18px}}
+
+.sa-root .sa-hero,.sa-root .sa-lesson-hero{color:#fff;border-color:transparent}
+.sa-root .sa-hero .sa-badge,.sa-root .sa-lesson-hero .sa-badge{background:rgba(255,255,255,.13);color:#fff}
+.sa-root .sa-hero .sa-action.secondary,.sa-root .sa-lesson-hero .sa-action.secondary{background:rgba(255,255,255,.11);color:#fff;border-color:rgba(255,255,255,.2)}
+.sa-root .sa-back,.sa-root .sa-action.secondary,.sa-root .sa-writing{color:var(--foreground)}
+.sa-root .sa-hero .sa-action:not(.secondary){background:#fff;color:#103c3c}
+.sa-root .sa-option{background:var(--card);min-height:48px;overflow-wrap:anywhere}
+.sa-root .sa-option.selected{background:var(--accent);color:var(--accent-foreground)}
+.sa-root .sa-card:hover:not(:disabled),.sa-root button.sa-lesson:hover:not(:disabled){border-color:var(--ring)}
+.sa-root .sa-track:disabled{opacity:.6}
+.sa-root .sa-lesson-title,.sa-root .sa-track-title{overflow-wrap:anywhere}
+.sa-root .sa-stat-label,.sa-root .sa-section-caption,.sa-root .sa-small{font-size:13px}
+.sa-root .sa-section-title{font-weight:700}
+.sa-root .sa-hero .sa-subtitle,.sa-root .sa-lesson-desc{color:#d2ebe5}
+.sa-root .sa-result-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:650px){.sa-root{padding:0}.sa-root .sa-hero{padding:20px;border-radius:20px}.sa-root .sa-title{font-size:28px}.sa-root .sa-result-grid{gap:5px}.sa-root .sa-result-stat{padding:10px 5px}.sa-root .sa-result-stat span{font-size:11px}.sa-root .sa-hero-actions>.sa-action{flex:1 1 100%;width:100%!important}}
 `;
 
 /* =========================================================
@@ -538,40 +554,40 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
         <main className="sa-root">
           <div className="sa-container">
             <div className="sa-topbar">
-              <div className="sa-brand">NATIONAL EDUCATION PLATFORM</div>
+              <div className="sa-brand">O‘quvchilar akademiyasi</div>
               {onBack && <button className="sa-back" onClick={onBack}>← Bosh sahifa</button>}
             </div>
 
             <section className="sa-hero">
-              <div className="sa-kicker">STUDENT ACADEMY</div>
-              <h1 className="sa-title">Bilimni kuchga aylantir.</h1>
+              <div className="sa-kicker">O‘QUVCHILAR AKADEMIYASI</div>
+              <h1 className="sa-title">Bilim va ko‘nikmalar</h1>
               <p className="sa-subtitle">
                 Mantiq, matematika, PISA, ingliz tili, Prezident maktabi va olimpiada tayyorgarligini yagona ta’lim ekotizimida bosqichma-bosqich egalla.
               </p>
               <div className="sa-hero-actions">
                 <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}>🇬🇧 English Academy →</button>
-                <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 Continue Learning</button>
+                <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 O‘qishni davom ettirish</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}>📐 Matematika testlari</button>
               </div>
             </section>
 
             <section className="sa-grid sa-grid-4">
               <Stat icon="🎓" value={tracks.length} label="Akademiya yo‘nalishi" />
-              <Stat icon="⭐" value={progress.xp} label="Total XP" />
-              <Stat icon="🔥" value={progress.streak} label="Kunlik streak" />
-              <Stat icon="📈" value={`${foundationProgress}%`} label="Foundation progress" />
+              <Stat icon="⭐" value={progress.xp} label="Jami XP" />
+              <Stat icon="🔥" value={progress.streak} label="Kunlik seriya" />
+              <Stat icon="📈" value={`${foundationProgress}%`} label="Ingliz tili natijasi" />
             </section>
 
             <section className="sa-section">
               <SectionHead title="O‘quvchi yo‘nalishlari" caption="O‘zingizga mos yo‘nalishni tanlang" badge={`${completedCount}/${courseTotal} Foundation`} />
               <div className="sa-grid sa-grid-2">
                 {tracks.map((item) => (
-                  <button key={item.id} type="button" className="sa-card sa-track" style={{ color: "inherit", textAlign: "left" }} onClick={() => openTrack(item.id)}>
+                  <button key={item.id} type="button" className="sa-card sa-track" style={{ color: "inherit", textAlign: "left" }} onClick={() => openTrack(item.id)} disabled={item.id === "science" || item.id === "olympiad"}>
                     <div className="sa-track-icon">{item.icon}</div>
                     <div className="sa-track-title">{item.title}</div>
                     <div className="sa-track-desc">{item.description}</div>
                     <div className="sa-progress"><div style={{ width: item.id === "english" ? `${foundationProgress}%` : "0%" }} /></div>
-                    <div className="sa-track-footer"><span>{item.meta}</span><span>Boshlash →</span></div>
+                    <div className="sa-track-footer"><span>{item.meta}</span><span>{item.id === "science" || item.id === "olympiad" ? "Tayyorlanmoqda" : "Boshlash →"}</span></div>
                   </button>
                 ))}
               </div>
@@ -728,7 +744,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
             <div className="sa-progress"><div style={{ width: `${((testIndex + 1) / questions.length) * 100}%` }} /></div>
             <div className="sa-question-dots">{questions.map((_, index) => <div key={index} className={`sa-question-dot ${index === testIndex ? "active" : ""} ${testAnswers[index]?.trim() ? "done" : ""}`} />)}</div>
             <div className="sa-small" style={{ marginTop: 8 }}>{answeredCount}/{questions.length} savolga javob berildi</div>
-            {questions.length !== TEST_SIZE && <p className="sa-small" style={{ color: "#fbbf24", marginTop: 8 }}>Eslatma: bu darsda {questions.length} ta savol bor. 15 ta savol uchun foundation-data.ts ichidagi test massivida 15 ta savol bo‘lishi kerak.</p>}
+            {questions.length !== TEST_SIZE && <p className="sa-small" style={{ color: "var(--warning-text)", marginTop: 8 }}>Eslatma: bu darsda {questions.length} ta savol bor. 15 ta savol uchun foundation-data.ts ichidagi test massivida 15 ta savol bo‘lishi kerak.</p>}
           </div>
           <div className="sa-content-card">
             <span className="sa-badge blue">{getQuestionLabel(type)}</span>
@@ -768,7 +784,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
         <main className="sa-root"><div className="sa-lesson-screen">
           <div className="sa-content-card sa-result">
             <div className="sa-result-icon">{passed ? "🎉" : "🔄"}</div>
-            <div style={{ color: passed ? "#86efac" : "#fbbf24", fontWeight: 900, letterSpacing: ".06em", fontSize: 12 }}>{passed ? "LESSON PASSED" : "KEEP PRACTICING"}</div>
+            <div style={{ color: passed ? "var(--success-text)" : "var(--warning-text)", fontWeight: 900, letterSpacing: ".06em", fontSize: 12 }}>{passed ? "LESSON PASSED" : "KEEP PRACTICING"}</div>
             <div className="sa-result-score">{testScore}%</div>
             <p className="sa-small" style={{ maxWidth: 560, margin: "0 auto" }}>{passed ? "Ajoyib! Siz darsni muvaffaqiyatli yakunladingiz." : `Keyingi darsni ochish uchun kamida ${PASS_PERCENT}% natija kerak. Mashqlarni yana ko‘rib chiqing.`}</p>
             <div className="sa-result-grid">
@@ -780,7 +796,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
 
             {passed && nextLesson ? (
               <div style={{ marginTop: 24 }}>
-                <div style={{ color: "#86efac", fontWeight: 950, marginBottom: 10 }}>🔓 NEXT LESSON UNLOCKED</div>
+                <div style={{ color: "var(--success-text)", fontWeight: 950, marginBottom: 10 }}>🔓 NEXT LESSON UNLOCKED</div>
                 <div className="sa-card" style={{ textAlign: "left", marginBottom: 12 }}><strong>{nextLesson.number}. {nextLesson.title}</strong><div className="sa-small" style={{ marginTop: 5 }}>{nextLesson.subtitle}</div></div>
                 <button className="sa-action success" onClick={() => { setSelectedLessonId(nextLesson.id); resetTest(); setPracticeAnswers({}); setScreen("lesson"); }}>Continue Learning →</button>
               </div>
@@ -866,9 +882,9 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
       </section>
       <section className="sa-section"><h2 className="sa-section-title">Javoblar tahlili</h2>
         {questions.map((q,i) => <details className="sa-card" style={{marginTop:8}} key={q.id}>
-          <summary style={{cursor:"pointer",color:answers[i] === q.answer ? "#86efac" : "#fbbf24"}}>{i + 1}. {answers[i] === q.answer ? "To‘g‘ri" : answers[i] === undefined ? "Javobsiz" : "Xato"} — {q.question}</summary>
+          <summary style={{cursor:"pointer",color:answers[i] === q.answer ? "var(--success-text)" : "var(--warning-text)"}}>{i + 1}. {answers[i] === q.answer ? "To‘g‘ri" : answers[i] === undefined ? "Javobsiz" : "Xato"} — {q.question}</summary>
           <p className="sa-small">Sizning javobingiz: {answers[i] === undefined ? "Belgilanmagan" : q.options[answers[i]]}</p>
-          <p style={{color:"#86efac"}}>To‘g‘ri javob: {q.options[q.answer]}</p><p className="sa-small">{q.explanation}</p>
+          <p style={{color:"var(--success-text)"}}>To‘g‘ri javob: {q.options[q.answer]}</p><p className="sa-small">{q.explanation}</p>
         </details>)}
       </section>
     </> : question ? <>
@@ -879,7 +895,7 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
         <div className="sa-options">{question.options.map((option,i) => <button type="button" key={i} aria-pressed={answers[index] === i} className={"sa-option" + (answers[index] === i ? " selected" : "")} onClick={() => setAnswers(old => ({...old,[index]:i}))}><span className="sa-option-letter">{String.fromCharCode(65+i)}</span><span>{option}</span></button>)}</div>
         <div className="sa-test-nav"><button type="button" className="sa-action secondary" disabled={index === 0} onClick={() => setIndex(v => Math.max(0,v-1))}>← Oldingi</button><button type="button" className="sa-action" onClick={() => index === total-1 ? finish() : setIndex(v => v+1)}>{index === total-1 ? "Yakunlash" : "Keyingi →"}</button></div>
       </section>
-      <div className="sa-card"><div className="sa-small">Savolni tanlang</div><div style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:6,marginTop:10}}>{questions.map((q,i) => <button type="button" key={q.id} aria-label={`${i+1}-savol`} aria-current={index===i ? "step" : undefined} className={"sa-back"} style={{padding:"9px 0",background:index===i?"#2563eb":answers[i]!==undefined?"#166534":undefined}} onClick={() => setIndex(i)}>{i+1}</button>)}</div><button type="button" className="sa-action secondary" style={{marginTop:12}} onClick={finish}>Testni yakunlash</button></div>
+      <div className="sa-card"><div className="sa-small">Savolni tanlang</div><div style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:6,marginTop:10}}>{questions.map((q,i) => <button type="button" key={q.id} aria-label={`${i+1}-savol`} aria-current={index===i ? "step" : undefined} className={"sa-back"} style={{padding:"9px 0",background:index===i?"#08766b":answers[i]!==undefined?"#166534":undefined,color:index===i||answers[i]!==undefined?"#fff":undefined}} onClick={() => setIndex(i)}>{i+1}</button>)}</div><button type="button" className="sa-action secondary" style={{marginTop:12}} onClick={finish}>Testni yakunlash</button></div>
     </> : <div className="sa-empty">Bu sinf savollari hali mavjud emas.</div>}
   </>;
 }
@@ -924,7 +940,7 @@ function LessonContent({
         <div className="sa-content-card"><div className="sa-content-title">🚀 Learning Strategy</div><div className="sa-feature-grid"><Feature icon="1️⃣" title="Understand" text="Avval qoidani tushuning."/><Feature icon="2️⃣" title="Practice" text="Mashqlarni bajaring."/><Feature icon="3️⃣" title="Produce" text="O‘zingiz gap tuzing."/></div></div>
       </>}
 
-      {tab === "words" && <div className="sa-content-card"><div className="sa-content-title">📚 New Vocabulary</div>{vocabulary.length ? <div className="sa-word-grid">{vocabulary.map((word: any) => <div className="sa-word" key={word.id}><strong>{word.word}</strong>{word.phonetic && <span>{word.phonetic}</span>}<div style={{ color: "#cbd5e1", marginTop: 7, fontSize: 13 }}>{word.meaning}</div>{word.example && <div className="sa-small" style={{ marginTop: 7 }}>{word.example}</div>}</div>)}</div> : <div className="sa-empty">Vocabulary mavjud emas.</div>}</div>}
+      {tab === "words" && <div className="sa-content-card"><div className="sa-content-title">📚 New Vocabulary</div>{vocabulary.length ? <div className="sa-word-grid">{vocabulary.map((word: any) => <div className="sa-word" key={word.id}><strong>{word.word}</strong>{word.phonetic && <span>{word.phonetic}</span>}<div style={{ color: "var(--muted-foreground)", marginTop: 7, fontSize: 13 }}>{word.meaning}</div>{word.example && <div className="sa-small" style={{ marginTop: 7 }}>{word.example}</div>}</div>)}</div> : <div className="sa-empty">Vocabulary mavjud emas.</div>}</div>}
 
       {tab === "grammar" && <div className="sa-content-card"><div className="sa-content-title">🧠 Grammar Lab</div>{grammar.length ? grammar.map((item: any) => <div className="sa-card" style={{ marginBottom: 10 }} key={item.id}><strong>{item.title}</strong>{item.formula && <div className="sa-example">{item.formula}</div>}<p className="sa-small">{item.explanation}</p>{(item.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>)}</div>) : <div className="sa-empty">Grammar Lab ma’lumotlari mavjud emas.</div>}</div>}
 
@@ -935,12 +951,12 @@ function LessonContent({
         return <div className="sa-card" key={`${item.question}-${index}`} style={{ marginBottom: 10 }}>
           <div className="sa-level-number">TASK {index + 1}</div><strong>{item.question}</strong>
           {item.options?.length > 0 && <div className="sa-options" style={{ marginTop: 10 }}>{item.options.map((option: string) => <button key={option} type="button" className={`sa-option ${selected === option ? "selected" : ""}`} onClick={() => setPracticeAnswers((old) => ({ ...old, [index]: option }))}>{option}</button>)}</div>}
-          {selected && <div className="sa-small" style={{ color: selected === item.answer ? "#86efac" : "#fbbf24", marginTop: 10 }}>{selected === item.answer ? "✓ To‘g‘ri javob." : "Javobingizni yana tekshiring."}</div>}
+          {selected && <div className="sa-small" style={{ color: selected === item.answer ? "var(--success-text)" : "var(--warning-text)", marginTop: 10 }}>{selected === item.answer ? "✓ To‘g‘ri javob." : "Javobingizni yana tekshiring."}</div>}
           <details style={{ marginTop: 10 }}><summary style={{ cursor: "pointer" }}>Javob / izoh</summary><div className="sa-small" style={{ marginTop: 7 }}>{item.answer}</div></details>
         </div>;
       }) : <div className="sa-empty">Practice Arena ma’lumotlari mavjud emas.</div>}</div>}
 
-      {tab === "reading" && <div className="sa-content-card"><div className="sa-content-title">📖 Reading Lab</div>{reading.title && <h3>{reading.title}</h3>}{reading.text ? <p style={{ color: "#cbd5e1", lineHeight: 1.9 }}>{reading.text}</p> : <div className="sa-empty">Reading passage mavjud emas.</div>}{(reading.questions ?? []).map((question: any) => <div className="sa-example" key={question.id}><strong>{question.question}</strong>{question.options?.length > 0 && <div className="sa-small" style={{ marginTop: 8 }}>{question.options.join(" • ")}</div>}</div>)}</div>}
+      {tab === "reading" && <div className="sa-content-card"><div className="sa-content-title">📖 Reading Lab</div>{reading.title && <h3>{reading.title}</h3>}{reading.text ? <p style={{ color: "var(--muted-foreground)", lineHeight: 1.9 }}>{reading.text}</p> : <div className="sa-empty">Reading passage mavjud emas.</div>}{(reading.questions ?? []).map((question: any) => <div className="sa-example" key={question.id}><strong>{question.question}</strong>{question.options?.length > 0 && <div className="sa-small" style={{ marginTop: 8 }}>{question.options.join(" • ")}</div>}</div>)}</div>}
 
       {tab === "writing" && <div className="sa-content-card"><div className="sa-content-title">✍️ Writing Mission</div>{(writing.tasks ?? []).length ? (writing.tasks ?? []).map((task: any, index: number) => <div className="sa-card" key={task.id} style={{ marginBottom: 10 }}><span className="sa-badge blue">TASK {index + 1}</span><p className="sa-small">{task.instruction}</p><textarea className="sa-writing" placeholder="Write your answer here..."/></div>) : <div className="sa-empty">Writing topshiriqlari mavjud emas.</div>}</div>}
 

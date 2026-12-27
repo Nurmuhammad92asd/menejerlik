@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { GraduationCap } from 'lucide-react'
 import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
 import { HomeScreen } from '@/components/home-screen'
@@ -1185,145 +1186,35 @@ export function MenejerlikApp() {
       return getTopicById(navigation.topicId)
     }, [navigation.topicId])
 
-  /* =======================================================
-     GLOBAL HEADER
-  ======================================================= */
+  // Honor device theme consistently across every academy, including Telegram.
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const sync = () => {
+      const theme = webApp?.colorScheme ?? (query.matches ? 'dark' : 'light')
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      document.documentElement.classList.toggle('light', theme === 'light')
+    }
+    sync()
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [webApp])
 
   return (
-    <main
-      className="
-        min-h-screen
-        bg-[#f6f8fc]
-        text-slate-950
-        dark:bg-background
-        dark:text-foreground
-      "
-    >
-      <header
-        className="
-          sticky
-          top-0
-          z-50
-          border-b
-          border-slate-200/80
-          bg-white/90
-          backdrop-blur-xl
-          dark:border-white/10
-          dark:bg-background/90
-        "
-      >
-        <div
-          className="
-            mx-auto
-            flex
-            min-h-[68px]
-            max-w-3xl
-            items-center
-            justify-between
-            px-4
-          "
-        >
-          <button
-            type="button"
-            onClick={goHome}
-            className="
-              group
-              flex
-              items-center
-              gap-3
-              text-left
-            "
-          >
-            <div
-              className="
-                relative
-                flex
-                size-10
-                items-center
-                justify-center
-                rounded-[14px]
-                bg-gradient-to-br
-                from-blue-700
-                via-blue-800
-                to-slate-950
-                text-sm
-                font-black
-                text-white
-                shadow-lg
-                shadow-blue-900/20
-                transition
-                group-hover:scale-105
-              "
-            >
-              M
-              <span
-                className="
-                  absolute
-                  -right-1
-                  -top-1
-                  size-2.5
-                  rounded-full
-                  border-2
-                  border-white
-                  bg-amber-400
-                  dark:border-background
-                "
-              />
-            </div>
-
-            <div className="leading-none">
-              <div
-                className="
-                  text-[13px]
-                  font-black
-                  tracking-tight
-                "
-              >
-                MENEJERLIK
-              </div>
-
-              <div
-                className="
-                  mt-1
-                  text-[9px]
-                  font-semibold
-                  uppercase
-                  tracking-[0.16em]
-                  text-blue-700
-                "
-              >
-                by Nurmuhammad
-              </div>
-            </div>
+    <main className="app-shell">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <button type="button" onClick={goHome} className="flex min-w-0 items-center gap-3 text-left" aria-label="Menejerlik bosh sahifasi">
+            <span className="brand-mark"><GraduationCap size={24} strokeWidth={1.8}/></span>
+            <span className="min-w-0">
+              <span className="block text-base font-bold tracking-tight leading-tight">Menejerlik</span>
+              <span className="block text-xs text-muted-foreground">by Nurmuhammad</span>
+            </span>
           </button>
-
-          <div className="flex items-center gap-2">
-            {isTelegram && (
-              <StatusBadge
-                dot="green"
-                text="Telegram"
-              />
-            )}
-
-            {isFullscreen && (
-              <StatusBadge
-                dot="blue"
-                text="Fullscreen"
-              />
-            )}
-          </div>
+          {isTelegram && <span className="flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>}
         </div>
       </header>
-
-      <div
-        className="
-          mx-auto
-          max-w-3xl
-          px-4
-          pb-12
-          pt-5
-        "
-      >
+      <div className="app-content">
+        <div className="app-screen" data-screen={screen}>
         {/* =================================================
             HOME
         ================================================= */}
@@ -1535,6 +1426,7 @@ export function MenejerlikApp() {
             onHome={goHome}
           />
         )}
+        </div>
       </div>
 
       {isClosingConfirmation && (
@@ -1565,7 +1457,7 @@ function StatusBadge({
   const wrapperClass =
     dot === 'green'
       ? 'border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/20 dark:text-emerald-400'
-      : 'border-blue-100 bg-blue-50 text-blue-700 dark:border-blue-900/30 dark:bg-blue-950/20 dark:text-blue-400'
+      : 'border-border bg-accent text-primary dark:border-border dark:bg-accent dark:text-primary'
 
   return (
     <span
@@ -1577,7 +1469,7 @@ function StatusBadge({
         border
         px-2.5
         py-1.5
-        text-[9px]
+        text-[11px]
         font-bold
         sm:inline-flex
         ${wrapperClass}
@@ -1728,7 +1620,7 @@ function RoleScreen({
               group
               relative
               overflow-hidden
-              rounded-[25px]
+              rounded-2xl
               border
               bg-card
               p-5
@@ -1779,22 +1671,22 @@ function RoleScreen({
                   className="
                     inline-flex
                     rounded-full
-                    bg-blue-50
+                    bg-accent
                     px-2
                     py-1
-                    text-[8px]
-                    font-black
+                    text-[11px]
+                    font-bold
                     uppercase
                     tracking-[0.12em]
-                    text-blue-700
-                    dark:bg-blue-950/30
-                    dark:text-blue-400
+                    text-primary
+                    dark:bg-accent
+                    dark:text-primary
                   "
                 >
                   {role.badge}
                 </span>
 
-                <h2 className="mt-2 text-[16px] font-black">
+                <h2 className="mt-2 text-[16px] font-bold">
                   {role.title}
                 </h2>
 
@@ -1857,14 +1749,14 @@ function SubjectScreen({
 
       {isSchool ? (
         <>
-          <div className="rounded-[24px] border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900/20 dark:bg-blue-950/10">
+          <div className="rounded-2xl border border-border bg-accent p-4 dark:border-border dark:bg-accent">
             <div className="flex items-center gap-3">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-xl shadow-sm dark:bg-card">
                 📚
               </div>
               <div>
-                <p className="text-sm font-black">FANLAR</p>
-                <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+                <p className="text-sm font-bold">FANLAR</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   O‘zingizga tegishli fanni tanlang va attestatsiya tayyorgarligini boshlang.
                 </p>
               </div>
@@ -1883,7 +1775,7 @@ function SubjectScreen({
                   onClick={() => onSelect(subject.id)}
                   className={`
                     group
-                    rounded-[23px]
+                    rounded-2xl
                     border
                     bg-card
                     p-5
@@ -1893,7 +1785,7 @@ function SubjectScreen({
                     hover:-translate-y-0.5
                     hover:shadow-lg
                     active:scale-[0.99]
-                    ${active ? 'border-blue-500 ring-2 ring-blue-500/10' : ''}
+                    ${active ? 'border-primary ring-2 ring-blue-500/10' : ''}
                   `}
                 >
                   <div className="flex items-center gap-4">
@@ -1918,14 +1810,14 @@ function SubjectScreen({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-black">{subject.title}</h2>
+                        <h2 className="text-sm font-bold">{subject.title}</h2>
                         {isMath && (
-                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[8px] font-black text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
                             TAYYOR
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
                         {subject.description}
                       </p>
                     </div>
@@ -1934,11 +1826,11 @@ function SubjectScreen({
                   </div>
 
                   {active && (
-                    <div className="mt-4 rounded-2xl bg-blue-50/70 p-3 dark:bg-blue-950/20">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-blue-700">
+                    <div className="mt-4 rounded-2xl bg-accent p-3 dark:bg-accent">
+                      <p className="text-xs font-bold uppercase tracking-wider text-primary">
                         FAN TANLANDI
                       </p>
-                      <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
                         {isMath
                           ? 'Matematika fanining professional test bazasi ochiladi.'
                           : 'Ushbu fan uchun professional test bazasi keyingi bosqichlarda ishga tushiriladi.'}
@@ -1961,7 +1853,7 @@ function SubjectScreen({
                 flex
                 items-center
                 gap-4
-                rounded-[23px]
+                rounded-2xl
                 border
                 bg-card
                 p-5
@@ -1991,8 +1883,8 @@ function SubjectScreen({
                 {item.icon}
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-black">{item.title}</h2>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <h2 className="text-sm font-bold">{item.title}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
                   Attestatsiyaga tayyorgarlik
                 </p>
               </div>
@@ -2059,14 +1951,14 @@ function ModuleScreen({
         className="
           relative
           overflow-hidden
-          rounded-[26px]
+          rounded-2xl
           bg-gradient-to-br
           from-[#081a3a]
           via-[#0c3470]
           to-[#1684c7]
           p-6
           text-white
-          shadow-xl
+          shadow-sm
           shadow-blue-900/15
         "
       >
@@ -2078,10 +1970,10 @@ function ModuleScreen({
               🚀
             </div>
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/50">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">
                 PROFESSIONAL PREP
               </p>
-              <h2 className="mt-1 text-lg font-black">Tezkor aralash test</h2>
+              <h2 className="mt-1 text-lg font-bold">Tezkor aralash test</h2>
             </div>
           </div>
           <p className="mt-4 max-w-lg text-[11px] leading-5 text-white/70">
@@ -2100,20 +1992,20 @@ function ModuleScreen({
         {categories.map((category, index) => (
           <div
             key={category.id}
-            className="overflow-hidden rounded-[24px] border bg-card shadow-sm"
+            className="overflow-hidden rounded-2xl border bg-card shadow-sm"
           >
             <button
               type="button"
               onClick={() => onSelect(category.id)}
               className="group flex w-full items-center gap-4 p-5 text-left transition hover:bg-muted/30"
             >
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-blue-50 text-2xl dark:bg-blue-950/20">
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-accent text-2xl dark:bg-accent">
                 {getModuleIcon(category, index)}
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-black">{category.title}</h2>
+                <h2 className="text-[15px] font-bold">{category.title}</h2>
                 {'description' in category && category.description && (
-                  <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {category.description}
                   </p>
                 )}
@@ -2124,10 +2016,10 @@ function ModuleScreen({
             <button
               type="button"
               onClick={() => onMixed(category.id)}
-              className="flex w-full items-center justify-between border-t bg-muted/30 px-5 py-3 text-[10px] font-bold transition hover:bg-muted/50"
+              className="flex w-full items-center justify-between border-t bg-muted/30 px-5 py-3 text-xs font-bold transition hover:bg-muted/50"
             >
               <span>🔀 Shu modul bo‘yicha aralash test</span>
-              <span className="font-black text-blue-700">30 ta →</span>
+              <span className="font-bold text-primary">30 ta →</span>
             </button>
           </div>
         ))}
@@ -2193,7 +2085,7 @@ function TopicScreen({
               flex
               items-center
               gap-4
-              rounded-[24px]
+              rounded-2xl
               border
               bg-card
               p-5
@@ -2205,14 +2097,14 @@ function TopicScreen({
               active:scale-[0.99]
             "
           >
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-[16px] bg-blue-50 text-xs font-black text-blue-700 dark:bg-blue-950/20 dark:text-blue-400">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-[16px] bg-accent text-xs font-bold text-primary dark:bg-accent dark:text-primary">
               {String(index + 1).padStart(2, '0')}
             </div>
 
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-black">{topic.title}</h2>
+              <h2 className="text-sm font-bold">{topic.title}</h2>
               {topic.description && (
-                <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   {topic.description}
                 </p>
               )}
@@ -2295,7 +2187,7 @@ function LevelScreen({
               flex
               items-center
               gap-4
-              rounded-[23px]
+              rounded-2xl
               border
               bg-card
               p-5
@@ -2315,8 +2207,8 @@ function LevelScreen({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black">{level.title}</h2>
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold">
+                <h2 className="text-sm font-bold">{level.title}</h2>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold">
                   {level.questions}
                 </span>
               </div>
@@ -2355,7 +2247,7 @@ function PageHeading({
   return (
     <div>
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h1 className="mt-2 text-[29px] font-black tracking-tight">{title}</h1>
+      <h1 className="mt-2 text-[29px] font-bold tracking-tight">{title}</h1>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>
     </div>
   )
@@ -2388,7 +2280,7 @@ function BackButton({
         font-bold
         text-muted-foreground
         transition
-        hover:text-blue-700
+        hover:text-primary
       "
     >
       <span className="text-base transition-transform group-hover:-translate-x-0.5">←</span>
@@ -2403,7 +2295,7 @@ function BackButton({
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">
+    <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
       {children}
     </p>
   )
@@ -2427,8 +2319,8 @@ function Arrow() {
         text-muted-foreground
         transition-all
         group-hover:translate-x-0.5
-        group-hover:bg-blue-50
-        group-hover:text-blue-700
+        group-hover:bg-accent
+        group-hover:text-primary
       "
     >
       →
@@ -2449,7 +2341,7 @@ function MiniBadge({ children }: { children: ReactNode }) {
         bg-muted/70
         px-2
         py-0.5
-        text-[8px]
+        text-[11px]
         font-bold
         text-muted-foreground
       "
@@ -2473,7 +2365,7 @@ function DarkPill({ children }: { children: ReactNode }) {
         bg-white/10
         px-3
         py-1.5
-        text-[9px]
+        text-[11px]
         font-bold
         text-white/80
       "
@@ -2499,13 +2391,13 @@ function InfoCard({
   return (
     <div
       className="
-        rounded-[24px]
+        rounded-2xl
         border
-        border-blue-100
-        bg-blue-50/60
+        border-border
+        bg-accent
         p-5
-        dark:border-blue-900/20
-        dark:bg-blue-950/10
+        dark:border-border
+        dark:bg-accent
       "
     >
       <div className="flex items-start gap-3">
@@ -2513,7 +2405,7 @@ function InfoCard({
           {icon}
         </div>
         <div>
-          <p className="text-sm font-black">{title}</p>
+          <p className="text-sm font-bold">{title}</p>
           <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{text}</p>
         </div>
       </div>
@@ -2550,7 +2442,7 @@ function EducationCardNew({
         group
         relative
         overflow-hidden
-        rounded-[26px]
+        rounded-2xl
         border
         bg-card
         p-6
@@ -2558,12 +2450,12 @@ function EducationCardNew({
         shadow-sm
         transition-all
         hover:-translate-y-1
-        hover:shadow-xl
+        hover:shadow-sm
         active:scale-[0.99]
         ${
           gold
             ? 'border-amber-100 dark:border-amber-900/20'
-            : 'border-blue-100 dark:border-blue-900/20'
+            : 'border-border dark:border-border'
         }
       `}
     >
@@ -2588,7 +2480,7 @@ function EducationCardNew({
             size-16
             items-center
             justify-center
-            rounded-[20px]
+            rounded-2xl
             text-3xl
             ${
               gold
@@ -2607,21 +2499,21 @@ function EducationCardNew({
             rounded-full
             px-2.5
             py-1
-            text-[8px]
-            font-black
+            text-[11px]
+            font-bold
             uppercase
             tracking-[0.12em]
             ${
               gold
                 ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
-                : 'bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400'
+                : 'bg-accent text-primary dark:bg-accent dark:text-primary'
             }
           `}
         >
           {subtitle}
         </span>
 
-        <h2 className="mt-3 text-xl font-black tracking-tight">{title}</h2>
+        <h2 className="mt-3 text-xl font-bold tracking-tight">{title}</h2>
         <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{description}</p>
 
         <div
@@ -2631,8 +2523,8 @@ function EducationCardNew({
             items-center
             justify-between
             text-[11px]
-            font-black
-            ${gold ? 'text-amber-700' : 'text-blue-700'}
+            font-bold
+            ${gold ? 'text-amber-700' : 'text-primary'}
           `}
         >
           <span>Boshlash</span>
@@ -2677,7 +2569,7 @@ function EmptyState({
         flex-col
         items-center
         justify-center
-        rounded-[26px]
+        rounded-2xl
         border
         bg-card
         px-6
@@ -2686,10 +2578,10 @@ function EmptyState({
         shadow-sm
       "
     >
-      <div className="flex size-16 items-center justify-center rounded-[20px] bg-muted text-3xl">
+      <div className="flex size-16 items-center justify-center rounded-2xl bg-muted text-3xl">
         {icon}
       </div>
-      <h2 className="mt-4 text-lg font-black">{title}</h2>
+      <h2 className="mt-4 text-lg font-bold">{title}</h2>
       <p className="mt-2 max-w-sm text-[11px] leading-5 text-muted-foreground">{text}</p>
     </div>
   )

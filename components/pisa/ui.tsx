@@ -6,7 +6,7 @@ export function BackButton({ onClick, text }: { onClick: () => void; text: strin
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-blue-700"
+      className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
     >
       <span className="transition-transform group-hover:-translate-x-1">←</span>
       {text}
@@ -17,8 +17,8 @@ export function BackButton({ onClick, text }: { onClick: () => void; text: strin
 export function HeroStat({ value, label }: { value: string; label: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
-      <p className="text-base font-black">{value}</p>
-      <p className="mt-0.5 text-[7px] font-bold uppercase tracking-wider text-white/50">
+      <p className="text-base font-bold">{value}</p>
+      <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-white/50">
         {label}
       </p>
     </div>
@@ -41,7 +41,7 @@ export function SkillBar({
       <div className="flex items-center gap-2">
         <span className="text-base">{icon}</span>
         <span className="flex-1 text-[11px] font-bold">{title}</span>
-        <span className="text-[10px] font-black">{value}%</span>
+        <span className="text-xs font-bold">{value}%</span>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
         <div
@@ -55,7 +55,7 @@ export function SkillBar({
 
 export function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full border bg-muted/60 px-2.5 py-1.5 text-[8px] font-bold text-muted-foreground">
+    <span className="inline-flex items-center rounded-full border bg-muted/60 px-2.5 py-1.5 text-[11px] font-bold text-muted-foreground">
       {children}
     </span>
   )
@@ -73,8 +73,8 @@ export function LiveStatInline({
   return (
     <div className="rounded-[19px] border bg-card p-3 text-center shadow-sm">
       <div className="text-sm">{icon}</div>
-      <div className="mt-1 text-sm font-black">{value}</div>
-      <div className="text-[7px] font-bold uppercase tracking-wider text-muted-foreground">
+      <div className="mt-1 text-sm font-bold">{value}</div>
+      <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
     </div>

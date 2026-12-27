@@ -48,28 +48,28 @@ export default function PresidentQuiz({
     <section className="flex flex-col gap-5">
       <button
         onClick={onExit}
-        className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-blue-700"
+        className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
       >
         <span className="transition-transform group-hover:-translate-x-1">←</span>
         Chiqish
       </button>
 
       {/* Progress */}
-      <div className="rounded-[23px] border bg-card p-4 shadow-sm">
+      <div className="rounded-2xl border bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[8px] font-black uppercase tracking-[0.18em] text-blue-700">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
               {topic.title.toUpperCase()}
             </p>
-            <p className="mt-1 text-xs font-black">
+            <p className="mt-1 text-xs font-bold">
               Savol {currentIndex + 1} / {questions.length}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[8px] font-bold uppercase text-muted-foreground">
+            <p className="text-[11px] font-bold uppercase text-muted-foreground">
               TO'G'RI
             </p>
-            <p className="text-lg font-black">
+            <p className="text-lg font-bold">
               ✓ {correctCount}
             </p>
           </div>
@@ -83,8 +83,8 @@ export default function PresidentQuiz({
       </div>
 
       {/* Question */}
-      <div className="rounded-[28px] border bg-card p-5 shadow-sm">
-        <h2 className="text-base font-black leading-6">{current.question}</h2>
+      <div className="rounded-2xl border bg-card p-5 shadow-sm">
+        <h2 className="text-base font-bold leading-6">{current.question}</h2>
 
         <div className="mt-5 space-y-2">
           {current.options.map((option, index) => {
@@ -103,19 +103,19 @@ export default function PresidentQuiz({
                     : isWrong
                       ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
                       : isSelected
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/20'
+                        ? 'border-primary bg-accent dark:bg-accent'
                         : 'hover:bg-muted/40'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <span
-                    className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
                       isCorrect
                         ? 'bg-emerald-600 text-white'
                         : isWrong
                           ? 'bg-red-600 text-white'
                           : isSelected
-                            ? 'bg-blue-600 text-white'
+                            ? 'bg-teal-700 text-white'
                             : 'bg-muted text-muted-foreground'
                     }`}
                   >
@@ -129,7 +129,7 @@ export default function PresidentQuiz({
         </div>
 
         {checked && (
-          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] leading-5 text-blue-700 dark:border-blue-900/30 dark:bg-blue-950/20 dark:text-blue-300">
+          <div className="mt-4 rounded-xl border border-blue-200 bg-accent p-3 text-[11px] leading-5 text-primary dark:border-border dark:bg-accent dark:text-primary">
             💡 {current.explanation}
           </div>
         )}
@@ -138,14 +138,14 @@ export default function PresidentQuiz({
           <button
             onClick={handleCheck}
             disabled={selected === null}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-blue-700 to-cyan-600 py-4 text-sm font-black text-white shadow-lg disabled:opacity-40"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white shadow-lg disabled:opacity-40"
           >
             Tekshirish →
           </button>
         ) : (
           <button
             onClick={handleNext}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-emerald-600 to-teal-600 py-4 text-sm font-black text-white shadow-lg"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 py-4 text-sm font-bold text-white shadow-lg"
           >
             {isLast ? '🎉 Yakunlash' : 'Keyingi savol →'}
           </button>

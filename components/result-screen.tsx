@@ -170,7 +170,7 @@ export default function ResultScreen({
       'Ajoyib natija!'
 
     messageClass =
-      'text-green-600'
+      'text-green-600 dark:text-green-300'
   } else if (
     percentage >= 70
   ) {
@@ -178,7 +178,7 @@ export default function ResultScreen({
       'Juda yaxshi natija!'
 
     messageClass =
-      'text-blue-600'
+      'text-primary'
   } else if (
     percentage >= 50
   ) {
@@ -190,20 +190,20 @@ export default function ResultScreen({
   }
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg">
+    <main className="mx-auto w-full max-w-2xl">
+      <div className="platform-card overflow-hidden">
 
         {/* =====================================================
             HEADER
         ===================================================== */}
 
-        <div className="bg-blue-600 px-6 py-8 text-center text-white sm:px-8">
+        <div className="brand-hero !rounded-none px-6 py-8 text-center sm:px-8">
 
           <div className="text-sm font-bold uppercase tracking-widest text-blue-100">
             TEST YAKUNLANDI
           </div>
 
-          <h1 className="mt-2 text-3xl font-black sm:text-4xl">
+          <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
             Test natijasi
           </h1>
 
@@ -213,7 +213,7 @@ export default function ResultScreen({
 
             <div className="text-center">
 
-              <div className="text-5xl font-black">
+              <div className="text-5xl font-bold">
                 {percentage}%
               </div>
 
@@ -241,13 +241,13 @@ export default function ResultScreen({
 
             {/* TO‘G‘RI */}
 
-            <div className="rounded-2xl bg-green-50 p-4 text-center">
+            <div className="rounded-2xl bg-green-50 dark:bg-green-950/30 p-4 text-center">
 
-              <div className="text-3xl font-black text-green-600">
+              <div className="text-3xl font-bold text-green-600 dark:text-green-300">
                 {correct}
               </div>
 
-              <div className="mt-1 text-sm font-semibold text-slate-600">
+              <div className="mt-1 text-sm font-semibold text-muted-foreground">
                 To‘g‘ri
               </div>
 
@@ -255,13 +255,13 @@ export default function ResultScreen({
 
             {/* NOTO‘G‘RI */}
 
-            <div className="rounded-2xl bg-red-50 p-4 text-center">
+            <div className="rounded-2xl bg-red-50 dark:bg-red-950/30 p-4 text-center">
 
-              <div className="text-3xl font-black text-red-600">
+              <div className="text-3xl font-bold text-red-600 dark:text-red-300">
                 {wrong}
               </div>
 
-              <div className="mt-1 text-sm font-semibold text-slate-600">
+              <div className="mt-1 text-sm font-semibold text-muted-foreground">
                 Noto‘g‘ri
               </div>
 
@@ -269,13 +269,13 @@ export default function ResultScreen({
 
             {/* JAMI */}
 
-            <div className="rounded-2xl bg-blue-50 p-4 text-center">
+            <div className="rounded-2xl bg-accent p-4 text-center">
 
-              <div className="text-3xl font-black text-blue-600">
+              <div className="text-3xl font-bold text-primary">
                 {total}
               </div>
 
-              <div className="mt-1 text-sm font-semibold text-slate-600">
+              <div className="mt-1 text-sm font-semibold text-muted-foreground">
                 Jami
               </div>
 
@@ -283,13 +283,13 @@ export default function ResultScreen({
 
             {/* BALL */}
 
-            <div className="rounded-2xl bg-purple-50 p-4 text-center">
+            <div className="rounded-2xl bg-purple-50 dark:bg-purple-950/30 p-4 text-center">
 
-              <div className="text-3xl font-black text-purple-600">
+              <div className="text-3xl font-bold text-purple-600 dark:text-purple-300">
                 {score}
               </div>
 
-              <div className="mt-1 text-sm font-semibold text-slate-600">
+              <div className="mt-1 text-sm font-semibold text-muted-foreground">
                 Ball
               </div>
 
@@ -301,25 +301,25 @@ export default function ResultScreen({
               NATIJA
           =================================================== */}
 
-          <div className="mt-6 rounded-2xl bg-slate-50 p-5 text-center">
+          <div className="mt-6 rounded-2xl bg-muted p-5 text-center">
 
-            <div className="text-sm font-semibold text-slate-500">
+            <div className="text-sm font-semibold text-muted-foreground">
               Sizning natijangiz
             </div>
 
-            <div className="mt-2 text-2xl font-black">
+            <div className="mt-2 text-2xl font-bold">
 
               <span className={messageClass}>
                 {percentage}%
               </span>
 
-              <span className="text-slate-700">
+              <span className="text-foreground">
                 {' '}— {correct} / {total}
               </span>
 
             </div>
 
-            <div className="mt-2 text-sm text-slate-500">
+            <div className="mt-2 text-sm text-muted-foreground">
               {correct} ta to‘g‘ri · {wrong} ta noto‘g‘ri
             </div>
 
@@ -331,35 +331,35 @@ export default function ResultScreen({
 
           <div className="mt-4 grid grid-cols-2 gap-3">
 
-            <div className="rounded-2xl border border-slate-200 p-4 text-center">
+            <div className="rounded-2xl border border-border p-4 text-center">
 
               <div className="text-xl">
                 ⏱️
               </div>
 
-              <div className="mt-1 text-lg font-black">
+              <div className="mt-1 text-lg font-bold">
                 {formatDuration(
                   durationSec,
                 )}
               </div>
 
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Sarflangan vaqt
               </div>
 
             </div>
 
-            <div className="rounded-2xl border border-slate-200 p-4 text-center">
+            <div className="rounded-2xl border border-border p-4 text-center">
 
               <div className="text-xl">
                 📊
               </div>
 
-              <div className="mt-1 text-lg font-black">
+              <div className="mt-1 text-lg font-bold">
                 {percentage}%
               </div>
 
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Natija
               </div>
 
@@ -391,12 +391,12 @@ export default function ResultScreen({
                   rounded-2xl
                   border
                   border-red-200
-                  bg-red-50
+                  bg-red-50 dark:bg-red-950/30
                   px-5
                   py-3
                   text-left
                   font-bold
-                  text-red-700
+                  text-red-700 dark:text-red-300
                   transition
                   hover:bg-red-100
                 "
@@ -435,15 +435,15 @@ export default function ResultScreen({
                           return (
                             <div
                               key={`${item.answer.questionId}-${index}`}
-                              className="rounded-2xl border border-red-200 bg-red-50 p-4"
+                              className="rounded-2xl border border-red-200 bg-red-50 dark:bg-red-950/30 p-4"
                             >
-                              <div className="font-bold text-red-700">
+                              <div className="font-bold text-red-700 dark:text-red-300">
                                 {index +
                                   1}
                                 -savol
                               </div>
 
-                              <p className="mt-2 text-sm text-slate-600">
+                              <p className="mt-2 text-sm text-muted-foreground">
                                 Savol ma’lumotlari topilmadi.
                               </p>
                             </div>
@@ -459,21 +459,21 @@ export default function ResultScreen({
                         return (
                           <div
                             key={`${question.id}-${index}`}
-                            className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
+                            className="rounded-2xl border border-border bg-muted p-5"
                           >
 
                             {/* SAVOL */}
 
                             <div className="flex gap-3">
 
-                              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-black text-red-600">
+                              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-600 dark:text-red-300">
                                 {index +
                                   1}
                               </div>
 
                               <div className="min-w-0">
 
-                                <div className="text-sm font-bold leading-6 text-slate-900">
+                                <div className="text-sm font-bold leading-6 text-foreground">
                                   {question.text}
                                 </div>
 
@@ -483,13 +483,13 @@ export default function ResultScreen({
 
                             {/* FOYDALANUVCHI JAVOBI */}
 
-                            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3">
+                            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 p-3">
 
-                              <div className="text-xs font-bold uppercase tracking-wide text-red-600">
+                              <div className="text-xs font-bold uppercase tracking-wide text-red-600 dark:text-red-300">
                                 Sizning javobingiz
                               </div>
 
-                              <div className="mt-1 text-sm font-semibold text-slate-800">
+                              <div className="mt-1 text-sm font-semibold text-foreground">
 
                                 {typeof selectedAnswer ===
                                 'number'
@@ -505,13 +505,13 @@ export default function ResultScreen({
 
                             {/* TO‘G‘RI JAVOB */}
 
-                            <div className="mt-3 rounded-xl border border-green-200 bg-green-50 p-3">
+                            <div className="mt-3 rounded-xl border border-green-200 bg-green-50 dark:bg-green-950/30 p-3">
 
-                              <div className="text-xs font-bold uppercase tracking-wide text-green-600">
+                              <div className="text-xs font-bold uppercase tracking-wide text-green-600 dark:text-green-300">
                                 To‘g‘ri javob
                               </div>
 
-                              <div className="mt-1 text-sm font-semibold text-slate-800">
+                              <div className="mt-1 text-sm font-semibold text-foreground">
                                 {
                                   question.options[
                                     correctAnswer
@@ -524,13 +524,13 @@ export default function ResultScreen({
                             {/* IZOH */}
 
                             {question.explanation && (
-                              <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
+                              <div className="mt-3 rounded-xl border border-blue-200 bg-accent p-3">
 
-                                <div className="text-xs font-bold uppercase tracking-wide text-blue-600">
+                                <div className="text-xs font-bold uppercase tracking-wide text-primary">
                                   Izoh
                                 </div>
 
-                                <div className="mt-1 text-sm leading-6 text-slate-700">
+                                <div className="mt-1 text-sm leading-6 text-foreground">
                                   {
                                     question.explanation
                                   }
@@ -544,7 +544,7 @@ export default function ResultScreen({
                       },
                     )
                   ) : (
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">
+                    <div className="rounded-2xl border border-border bg-muted p-5 text-center text-sm text-muted-foreground">
                       Xato javoblar ma’lumotlari mavjud emas.
                     </div>
                   )}
@@ -567,14 +567,14 @@ export default function ResultScreen({
               className="
                 min-h-12
                 rounded-2xl
-                bg-blue-600
+                bg-teal-700
                 px-5
                 py-3
                 text-base
                 font-bold
                 text-white
                 transition
-                hover:bg-blue-700
+                hover:bg-teal-700
                 active:scale-[0.99]
               "
             >
@@ -588,15 +588,15 @@ export default function ResultScreen({
                 min-h-12
                 rounded-2xl
                 border-2
-                border-slate-200
-                bg-white
+                border-border
+                bg-card
                 px-5
                 py-3
                 text-base
                 font-bold
-                text-slate-700
+                text-foreground
                 transition
-                hover:bg-slate-50
+                hover:bg-muted
               "
             >
               🏠 Bosh sahifaga qaytish

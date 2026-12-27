@@ -10,7 +10,6 @@ export const metadata: Metadata = {
   title: 'Menejerlik by Nurmuhammad — Testlar',
   description:
     "Menejment, liderlik, marketing, moliya va kadrlar boshqaruvi bo'yicha ta'limiy testlar. Telegram Mini App.",
-  generator: 'v0.app',
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
@@ -24,13 +23,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f6f9' },
-    { media: '(prefers-color-scheme: dark)', color: '#16181d' },
+    { media: '(prefers-color-scheme: light)', color: '#f3f7f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#101d20' },
   ],
 }
 

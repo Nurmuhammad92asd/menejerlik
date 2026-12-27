@@ -20,7 +20,7 @@ function BackButton({ onClick, text }: { onClick: () => void; text: string }) {
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-fuchsia-700"
+      className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
     >
       <span className="transition-transform group-hover:-translate-x-1">←</span>
       {text}
@@ -66,23 +66,23 @@ export function FallacyHunter({
 
       {/* Progress */}
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-600">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">
           🔍 {t(lang, 'fallacyTitle')}
         </p>
-        <p className="text-[11px] font-black text-muted-foreground">
+        <p className="text-[11px] font-bold text-muted-foreground">
           {index + 1} / {total}
         </p>
       </div>
 
       {/* Card */}
-      <div className="rounded-[28px] border bg-card p-6 shadow-sm">
-        <div className="rounded-[22px] border-2 border-dashed border-slate-300 bg-slate-50 p-5 dark:bg-white/5">
+      <div className="rounded-2xl border bg-card p-6 shadow-sm">
+        <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 dark:bg-white/5">
           <p className="text-[13px] leading-7 text-slate-700 dark:text-slate-300">
             "{tt(lang, game.text)}"
           </p>
         </div>
 
-        <p className="mt-5 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+        <p className="mt-5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           {t(lang, 'fallacies')}
         </p>
 
@@ -103,19 +103,19 @@ export function FallacyHunter({
                     : isWrong
                       ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
                       : isSelected
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/20'
+                        ? 'border-primary bg-accent dark:bg-accent'
                         : 'hover:bg-muted/40'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <span
-                    className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
                       isCorrect
                         ? 'bg-emerald-600 text-white'
                         : isWrong
                           ? 'bg-red-600 text-white'
                           : isSelected
-                            ? 'bg-blue-600 text-white'
+                            ? 'bg-teal-700 text-white'
                             : 'bg-muted text-muted-foreground'
                     }`}
                   >
@@ -129,11 +129,11 @@ export function FallacyHunter({
         </div>
 
         {checked && (
-          <div className="mt-5 rounded-[20px] border border-blue-200 bg-blue-50 p-4 dark:border-blue-900/30 dark:bg-blue-950/20">
-            <p className="text-sm font-black text-blue-700 dark:text-blue-400">
+          <div className="mt-5 rounded-2xl border border-blue-200 bg-accent p-4 dark:border-border dark:bg-accent">
+            <p className="text-sm font-bold text-primary dark:text-primary">
               💡 {fallName}
             </p>
-            <p className="mt-1 text-[11px] leading-5 text-blue-600 dark:text-blue-300">
+            <p className="mt-1 text-[11px] leading-5 text-primary dark:text-primary">
               {tt(lang, game.explanation)}
             </p>
           </div>
@@ -143,14 +143,14 @@ export function FallacyHunter({
           <button
             onClick={handleCheck}
             disabled={selected === null}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-red-600 to-orange-600 py-4 text-sm font-black text-white shadow-lg disabled:opacity-40"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-red-600 to-orange-600 py-4 text-sm font-bold text-white shadow-lg disabled:opacity-40"
           >
             {t(lang, 'check')} →
           </button>
         ) : (
           <button
             onClick={onBack}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-blue-700 to-cyan-600 py-4 text-sm font-black text-white shadow-lg"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white shadow-lg"
           >
             {t(lang, 'next')} →
           </button>
@@ -217,22 +217,22 @@ export function RealOrFake({
       <BackButton onClick={onBack} text={t(lang, 'backToHome')} />
 
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-600">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">
           📱 {t(lang, 'realFakeTitle')}
         </p>
-        <p className="text-[11px] font-black text-muted-foreground">
+        <p className="text-[11px] font-bold text-muted-foreground">
           {index + 1} / {total}
         </p>
       </div>
 
       {/* Timer */}
-      <div className="rounded-[23px] border bg-card p-4 shadow-sm">
+      <div className="rounded-2xl border bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between">
-          <p className="text-[9px] font-black uppercase tracking-wider text-amber-600">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
             ⏱ {timeLeft} {t(lang, 'seconds')}
           </p>
           {timedOut && (
-            <p className="text-[10px] font-black text-red-600">{t(lang, 'timeUp')}</p>
+            <p className="text-xs font-bold text-red-600">{t(lang, 'timeUp')}</p>
           )}
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
@@ -246,17 +246,17 @@ export function RealOrFake({
       </div>
 
       {/* Question */}
-      <div className="rounded-[28px] border bg-card p-6 shadow-sm">
-        <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+      <div className="rounded-2xl border bg-card p-6 shadow-sm">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           {t(lang, 'real')} / {t(lang, 'fake')}?
         </p>
-        <h2 className="mt-3 text-lg font-black leading-7">{tt(lang, game.headline)}</h2>
+        <h2 className="mt-3 text-lg font-bold leading-7">{tt(lang, game.headline)}</h2>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button
             onClick={() => handleAnswer(true)}
             disabled={checked}
-            className={`rounded-[20px] border-2 p-5 text-center transition ${
+            className={`rounded-2xl border-2 p-5 text-center transition ${
               checked && game.isReal
                 ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
                 : checked && answer === true
@@ -265,12 +265,12 @@ export function RealOrFake({
             }`}
           >
             <div className="text-3xl">✅</div>
-            <p className="mt-2 text-sm font-black">{t(lang, 'real')}</p>
+            <p className="mt-2 text-sm font-bold">{t(lang, 'real')}</p>
           </button>
           <button
             onClick={() => handleAnswer(false)}
             disabled={checked}
-            className={`rounded-[20px] border-2 p-5 text-center transition ${
+            className={`rounded-2xl border-2 p-5 text-center transition ${
               checked && !game.isReal
                 ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
                 : checked && answer === false
@@ -279,19 +279,19 @@ export function RealOrFake({
             }`}
           >
             <div className="text-3xl">❌</div>
-            <p className="mt-2 text-sm font-black">{t(lang, 'fake')}</p>
+            <p className="mt-2 text-sm font-bold">{t(lang, 'fake')}</p>
           </button>
         </div>
 
         {checked && (
           <div
-            className={`mt-5 rounded-[20px] border p-4 ${
+            className={`mt-5 rounded-2xl border p-4 ${
               correct
                 ? 'border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20'
                 : 'border-red-200 bg-red-50 dark:bg-red-950/20'
             }`}
           >
-            <p className="text-sm font-black">
+            <p className="text-sm font-bold">
               {timedOut ? '⏱ ' + t(lang, 'timeUp') : correct ? '🎉 ' + t(lang, 'correct') : '💡 ' + t(lang, 'wrong')}
             </p>
             <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
@@ -306,7 +306,7 @@ export function RealOrFake({
         {checked && (
           <button
             onClick={onBack}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-amber-600 to-orange-600 py-4 text-sm font-black text-white shadow-lg"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 py-4 text-sm font-bold text-white shadow-lg"
           >
             {t(lang, 'next')} →
           </button>
@@ -366,11 +366,11 @@ export function LogicLock({
       <BackButton onClick={onBack} text={t(lang, 'backToHome')} />
 
       {/* Hero */}
-      <div className="rounded-[28px] bg-gradient-to-br from-indigo-700 via-blue-700 to-cyan-600 p-6 text-white shadow-2xl">
-        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200">
+      <div className="rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-700 to-cyan-600 p-6 text-white shadow-md">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-200">
           🔒 {t(lang, 'logicLockTitle')}
         </p>
-        <h1 className="mt-1 text-2xl font-black">{tt(lang, game.title)}</h1>
+        <h1 className="mt-1 text-2xl font-bold">{tt(lang, game.title)}</h1>
         <div className="mt-4 flex gap-2">
           {game.locks.map((_, i) => (
             <div
@@ -391,12 +391,12 @@ export function LogicLock({
       </div>
 
       {/* Question */}
-      <div className="rounded-[28px] border bg-card p-6 shadow-sm">
+      <div className="rounded-2xl border bg-card p-6 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-2xl text-white">
             🔒
           </div>
-          <h2 className="flex-1 text-base font-black leading-6">{tt(lang, lock.question)}</h2>
+          <h2 className="flex-1 text-base font-bold leading-6">{tt(lang, lock.question)}</h2>
         </div>
 
         <div className="mt-5 space-y-2">
@@ -416,7 +416,7 @@ export function LogicLock({
                     : isWrong
                       ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
                       : isSelected
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/20'
+                        ? 'border-primary bg-accent dark:bg-accent'
                         : 'hover:bg-muted/40'
                 }`}
               >
@@ -427,7 +427,7 @@ export function LogicLock({
         </div>
 
         {checked && (
-          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] leading-5 text-blue-700 dark:border-blue-900/30 dark:bg-blue-950/20 dark:text-blue-300">
+          <div className="mt-4 rounded-xl border border-blue-200 bg-accent p-3 text-[11px] leading-5 text-primary dark:border-border dark:bg-accent dark:text-primary">
             💡 {tt(lang, lock.explanation)}
           </div>
         )}
@@ -436,14 +436,14 @@ export function LogicLock({
           <button
             onClick={handleCheck}
             disabled={selected === null}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-indigo-600 to-blue-600 py-4 text-sm font-black text-white disabled:opacity-40"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white disabled:opacity-40"
           >
             {t(lang, 'check')}
           </button>
         ) : (
           <button
             onClick={handleNext}
-            className="mt-5 w-full rounded-[20px] bg-gradient-to-r from-emerald-600 to-teal-600 py-4 text-sm font-black text-white"
+            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 py-4 text-sm font-bold text-white"
           >
             {isLast ? '🎉 ' + t(lang, 'finish') : t(lang, 'next') + ' →'}
           </button>
@@ -508,21 +508,21 @@ export function ArgumentChain({
     <section className="flex flex-col gap-5">
       <BackButton onClick={onBack} text={t(lang, 'backToHome')} />
 
-      <div className="rounded-[28px] bg-gradient-to-br from-violet-700 via-purple-700 to-fuchsia-700 p-6 text-white shadow-2xl">
-        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
+      <div className="rounded-2xl bg-gradient-to-br from-violet-700 via-purple-700 to-fuchsia-700 p-6 text-white shadow-md">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-fuchsia-200">
           🔗 {t(lang, 'argumentChainTitle')}
         </p>
-        <h1 className="mt-1 text-2xl font-black">{tt(lang, game.title)}</h1>
+        <h1 className="mt-1 text-2xl font-bold">{tt(lang, game.title)}</h1>
         <p className="mt-2 text-[11px] text-white/80">{t(lang, 'tapInOrder')}</p>
       </div>
 
       {/* Your order */}
-      <div className="rounded-[28px] border bg-card p-5 shadow-sm">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex items-center justify-between">
-          <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             {t(lang, 'yourOrder')}
           </p>
-          <p className="text-[10px] font-black">
+          <p className="text-xs font-bold">
             {userOrder.length} / {game.items.length}
           </p>
         </div>
@@ -543,10 +543,10 @@ export function ArgumentChain({
                     ? isCorrect
                       ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
                       : 'border-red-500 bg-red-50 dark:bg-red-950/20'
-                    : 'bg-blue-50 dark:bg-blue-950/20'
+                    : 'bg-accent dark:bg-accent'
                 }`}
               >
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-[10px] font-black text-white">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-xs font-bold text-white">
                   {i + 1}
                 </span>
                 <span className="flex-1 text-[11px] font-semibold">{getItemText(id)}</span>
@@ -556,7 +556,7 @@ export function ArgumentChain({
         </div>
 
         {checked && (
-          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] leading-5 text-blue-700 dark:border-blue-900/30 dark:bg-blue-950/20 dark:text-blue-300">
+          <div className="mt-4 rounded-xl border border-blue-200 bg-accent p-3 text-[11px] leading-5 text-primary dark:border-border dark:bg-accent dark:text-primary">
             💡 {tt(lang, game.explanation)}
           </div>
         )}
@@ -564,8 +564,8 @@ export function ArgumentChain({
 
       {/* Available items */}
       {!checked && (
-        <div className="rounded-[28px] border bg-card p-5 shadow-sm">
-          <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+        <div className="rounded-2xl border bg-card p-5 shadow-sm">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             {t(lang, 'start')}
           </p>
           <div className="mt-3 space-y-2">
@@ -596,14 +596,14 @@ export function ArgumentChain({
           <button
             onClick={handleUndo}
             disabled={userOrder.length === 0}
-            className="flex-1 rounded-[20px] border py-3 text-sm font-black disabled:opacity-40"
+            className="flex-1 rounded-2xl border py-3 text-sm font-bold disabled:opacity-40"
           >
             ↶ {t(lang, 'back')}
           </button>
           <button
             onClick={handleCheck}
             disabled={userOrder.length !== game.items.length}
-            className="flex-[2] rounded-[20px] bg-gradient-to-r from-violet-600 to-fuchsia-600 py-3 text-sm font-black text-white disabled:opacity-40"
+            className="flex-[2] rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-3 text-sm font-bold text-white disabled:opacity-40"
           >
             {t(lang, 'check')} →
           </button>
@@ -613,7 +613,7 @@ export function ArgumentChain({
       {checked && (
         <button
           onClick={onBack}
-          className="w-full rounded-[20px] bg-gradient-to-r from-blue-700 to-cyan-600 py-4 text-sm font-black text-white"
+          className="w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white"
         >
           {t(lang, 'next')} →
         </button>

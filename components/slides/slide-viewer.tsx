@@ -43,16 +43,16 @@ export default function SlideViewer({ data, onBack }: { data: PresentationData, 
   }
 
   return (
-    <section className="flex flex-col gap-4 h-[90vh] p-4 bg-slate-100">
+    <section className="flex flex-col gap-4 h-[90vh] p-4 bg-muted">
       {/* Header */}
-      <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm">
-        <button onClick={onBack} className="text-sm font-bold text-blue-600">← Yangi yaratish</button>
+      <div className="flex justify-between items-center bg-card p-3 rounded-xl shadow-sm">
+        <button onClick={onBack} className="text-sm font-bold text-primary">← Yangi yaratish</button>
         
         <p className="text-sm font-bold">{data.topic}</p>
         
         {/* 🎨 O'NG TOMON: Hisoblagich va Yuklab olish tugmasi */}
         <div className="flex items-center gap-3">
-          <div className="bg-slate-200 px-3 py-1 rounded-full text-xs font-bold">{current + 1} / {data.slides.length}</div>
+          <div className="bg-muted px-3 py-1 rounded-full text-xs font-bold">{current + 1} / {data.slides.length}</div>
           
           <button 
             onClick={handleDownloadPPTX} 
@@ -66,8 +66,8 @@ export default function SlideViewer({ data, onBack }: { data: PresentationData, 
       </div>
 
       {/* 🎨 DIZAYN TANLASH QISMI (50 ta rang) */}
-      <div className="bg-white p-2 rounded-xl shadow-sm">
-        <p className="text-[10px] font-black text-slate-400 mb-2 px-2 uppercase tracking-wider">Dizaynni tanlang:</p>
+      <div className="bg-card p-2 rounded-xl shadow-sm">
+        <p className="text-xs font-bold text-slate-400 mb-2 px-2 uppercase tracking-wider">Dizaynni tanlang:</p>
         <div className="flex gap-2 overflow-x-auto pb-2 px-2 custom-scrollbar">
           {PALETTES.map((opt, idx) => (
             <button
@@ -86,7 +86,7 @@ export default function SlideViewer({ data, onBack }: { data: PresentationData, 
       </div>
 
       {/* Slayd ekrani */}
-      <div className="flex-1 overflow-hidden rounded-2xl shadow-2xl bg-white aspect-video mx-auto w-full max-w-5xl">
+      <div className="flex-1 overflow-hidden rounded-2xl shadow-md bg-card aspect-video mx-auto w-full max-w-5xl">
         {slide.type === 'title' ? (
           <TitleSlide data={{ ...data, design: activeDesign }} />
         ) : (
@@ -96,8 +96,8 @@ export default function SlideViewer({ data, onBack }: { data: PresentationData, 
 
       {/* Navigatsiya */}
       <div className="flex justify-center gap-4">
-        <button onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0} className="rounded-xl border bg-white px-6 py-2 font-bold disabled:opacity-50">← Oldingi</button>
-        <button onClick={() => setCurrent(c => Math.min(data.slides.length - 1, c + 1))} disabled={current === data.slides.length - 1} className="rounded-xl bg-blue-600 px-6 py-2 font-bold text-white disabled:opacity-50">Keyingi →</button>
+        <button onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0} className="rounded-xl border bg-card px-6 py-2 font-bold disabled:opacity-50">← Oldingi</button>
+        <button onClick={() => setCurrent(c => Math.min(data.slides.length - 1, c + 1))} disabled={current === data.slides.length - 1} className="rounded-xl bg-teal-700 px-6 py-2 font-bold text-white disabled:opacity-50">Keyingi →</button>
       </div>
     </section>
   )

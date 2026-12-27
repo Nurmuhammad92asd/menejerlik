@@ -233,7 +233,7 @@ export function RankingScreen({
 
           <div className="flex items-start gap-3">
 
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card">
               ⚠️
             </div>
 
@@ -554,7 +554,7 @@ function MyPosition({
 
         <div className="flex items-center gap-4">
 
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-black text-primary-foreground">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-bold text-primary-foreground">
 
             {rank > 0
               ? `#${rank}`
@@ -580,11 +580,11 @@ function MyPosition({
 
           <div className="text-right">
 
-            <p className="text-lg font-black">
+            <p className="text-lg font-bold">
               {me.xp}
             </p>
 
-            <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+            <p className="text-xs font-semibold uppercase text-muted-foreground">
               XP
             </p>
 
@@ -726,7 +726,7 @@ function RankingRow({
           </p>
 
           {isMe && (
-            <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[9px] font-bold text-primary-foreground">
+            <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
               SIZ
             </span>
           )}
@@ -750,11 +750,11 @@ function RankingRow({
 
       <div className="text-right">
 
-        <p className="text-base font-black tabular-nums">
+        <p className="text-base font-bold tabular-nums">
           {user.xp}
         </p>
 
-        <p className="text-[10px] font-semibold text-muted-foreground">
+        <p className="text-xs font-semibold text-muted-foreground">
           XP
         </p>
 
@@ -821,7 +821,7 @@ function TopCard({
 
       <p
         className={[
-          'mt-1 text-lg font-black',
+          'mt-1 text-lg font-bold',
           primary
             ? 'text-primary-foreground'
             : 'text-primary',
@@ -832,7 +832,7 @@ function TopCard({
 
       <p
         className={[
-          'text-[10px]',
+          'text-xs',
           primary
             ? 'text-primary-foreground/70'
             : 'text-muted-foreground',
@@ -865,11 +865,11 @@ function StatCard({
         {icon}
       </div>
 
-      <p className="mt-2 text-lg font-black">
+      <p className="mt-2 text-lg font-bold">
         {value}
       </p>
 
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
 
@@ -891,7 +891,7 @@ function MiniStat({
   return (
     <div className="rounded-2xl bg-muted/50 p-3">
 
-      <p className="truncate text-[10px] font-semibold uppercase text-muted-foreground">
+      <p className="truncate text-xs font-semibold uppercase text-muted-foreground">
         {label}
       </p>
 
@@ -913,7 +913,7 @@ function LevelBadge({
   level: number
 }) {
   return (
-    <span className="rounded-full bg-card px-3 py-1 text-[10px] font-semibold shadow-sm">
+    <span className="rounded-full bg-card px-3 py-1 text-xs font-semibold shadow-sm">
       {level}. {LEVEL_NAMES[level] ?? `Level ${level}`}
     </span>
   )
