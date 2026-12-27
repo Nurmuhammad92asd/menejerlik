@@ -25,7 +25,6 @@ import {
   Lightbulb,
   Rocket,
   Compass,
-  Star,
   Layers3,
   Microscope,
   ShieldCheck,
@@ -881,7 +880,7 @@ export function HomeScreen({
 
 
       {/* =================================================
-          FOOTER / AUTHOR
+          FOOTER
       ================================================= */}
 
       <footer className="rounded-2xl border bg-card px-5 py-7 text-center">
@@ -905,37 +904,6 @@ export function HomeScreen({
           Sun’iy intellekt va raqamli texnologiyalar asosida
           ta’lim va rivojlanish imkoniyatlarini birlashtiruvchi platforma.
         </p>
-
-        <div className="my-5 flex items-center justify-center gap-2">
-          <span className="h-px w-10 bg-border" />
-          <Star className="size-3.5 fill-amber-400 text-amber-400" />
-          <span className="h-px w-10 bg-border" />
-        </div>
-
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-          Loyiha muallifi
-        </p>
-
-        <h3 className="mt-2 text-base font-bold text-primary">
-          Mashrabboyeva Robiya Ma'ruf qizi
-        </h3>
-
-        <div className="mx-auto mt-3 max-w-sm rounded-2xl bg-accent px-4 py-3 dark:bg-accent">
-
-          <div className="flex items-center justify-center gap-2 text-primary">
-            <School className="size-4" />
-            <span className="text-[11px] font-bold uppercase tracking-wider">
-              Ta’lim muassasasi
-            </span>
-          </div>
-
-          <p className="mt-2 text-xs font-medium leading-5 text-slate-700 dark:text-slate-200">
-            Namangan viloyati, To‘raqo‘rg‘on tumani,
-            54-sonli umumiy o‘rta ta’lim maktabining
-            11-sinf o‘quvchisi
-          </p>
-
-        </div>
 
         <div className="mt-5 flex items-center justify-center gap-2">
           <span className="h-px w-8 bg-border" />
