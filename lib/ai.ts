@@ -34,7 +34,7 @@ bo‘yicha amaliy yordam berish.
 
 Qoidalar:
 
-1. Javobni o‘zbek tilida, lotin yozuvida ber.
+1. Javobni özbek tilida, yangi lotin alifbosida ber: Ö ö, Ğ ğ, Ş ş, Ç ç. Inglizcha iqtiboslar va kodlar asl shaklida qolsin.
 
 2. Javob aniq, tushunarli va amaliy bo‘lsin.
 

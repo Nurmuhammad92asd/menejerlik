@@ -37,7 +37,7 @@ export async function requestOmniRoute(env:OmniRouteEnv,key:string,system:string
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),45000)
   try {
-    const response=await fetch(url,{method:'POST',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:env.OMNIROUTE_MODEL,messages:[{role:'system',content:system},{role:'user',content:prompt}],max_tokens:maxTokens,stream:false})})
+    const response=await fetch(url,{method:'POST',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:env.OMNIROUTE_MODEL,messages:[{role:'system',content:system+'\nÖzbekça matnda yangi alifbodan foydalan: Ö ö, Ğ ğ, Ş ş, Ç ç. Inglizcha savollar, kodlar va JSON kalitlari asl shaklida qolsin.'},{role:'user',content:prompt}],max_tokens:maxTokens,stream:false})})
     if(!response.ok) throw new Error(response.status===429?'AI limiti tugagan.':response.status===401||response.status===403?'AI kaliti yoki ruxsati noto‘g‘ri.':'AI serveri vaqtincha javob bermadi.')
     const data=await response.json() as {choices?:{message?:{content?:string}}[]}
     const answer=data.choices?.[0]?.message?.content

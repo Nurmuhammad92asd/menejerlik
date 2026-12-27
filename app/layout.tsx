@@ -3,13 +3,14 @@ import type { Metadata, Viewport } from 'next'
 import { Geist } from 'next/font/google'
 import Script from 'next/script'
 import './globals.css'
+import { UzbekDisplay } from '@/components/uzbek-display'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 
 export const metadata: Metadata = {
   title: 'Menejerlik by Nurmuhammad — Testlar',
   description:
-    "Menejment, liderlik, marketing, moliya va kadrlar boshqaruvi bo'yicha ta'limiy testlar. Telegram Mini App.",
+    "Menejment, liderlik, marketing, moliya va kadrlar boşqaruvi böyiça ta'limiy testlar. Telegram Mini App.",
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
@@ -41,6 +42,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         {children}
+        <UzbekDisplay />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

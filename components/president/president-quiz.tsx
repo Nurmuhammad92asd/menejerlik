@@ -2,6 +2,7 @@
 'use client'
 
 import { useState } from 'react'
+import {preserveQuestion} from '@/lib/uzbek-alphabet'
 import type { Question, Topic } from './president-types'
 
 export default function PresidentQuiz({
@@ -83,7 +84,7 @@ export default function PresidentQuiz({
       </div>
 
       {/* Question */}
-      <div className="rounded-2xl border bg-card p-5 shadow-sm">
+      <div key={current.id} data-alphabet-preserve={preserveQuestion(current)?true:undefined} className="rounded-2xl border bg-card p-5 shadow-sm">
         <h2 className="text-base font-bold leading-6">{current.question}</h2>
 
         <div className="mt-5 space-y-2">

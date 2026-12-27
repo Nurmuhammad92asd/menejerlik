@@ -1,3 +1,4 @@
+import { telegramAlphabet, preserveQuestion } from './lib/uzbek-alphabet';
 import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-api';
 import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
@@ -452,7 +453,8 @@ function getTashkentParts() {
 async function telegramRequest<T = unknown>(
   env: Env,
   method: string,
-  body: Record<string, unknown> = {}
+  body: Record<string, unknown> = {},
+  preserveText=false
 ): Promise<T | null> {
   if (
     !env.TELEGRAM_BOT_TOKEN
@@ -478,7 +480,7 @@ async function telegramRequest<T = unknown>(
           },
 
           body:
-            JSON.stringify(body),
+            JSON.stringify(telegramAlphabet(body,preserveText)),
         }
       );
 
@@ -709,7 +711,7 @@ async function postDailyAnnouncement(env:Env,row:AnnouncementRecipient,date:stri
   try {
     const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
       method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-      body:JSON.stringify({chat_id:row.chat_id,text:announcementText(date,row.kind),parse_mode:'HTML',disable_web_page_preview:true,reply_markup:announcementKeyboard(row.kind)})
+      body:JSON.stringify(telegramAlphabet({chat_id:row.chat_id,text:announcementText(date,row.kind),parse_mode:'HTML',disable_web_page_preview:true,reply_markup:announcementKeyboard(row.kind)}))
     });
     const body=await response.json() as {ok?:boolean;error_code?:number;description?:string;parameters?:{retry_after?:number}};
     if(body.ok===true)return {state:'sent' as const};
@@ -1679,7 +1681,7 @@ async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: s
     await env.DB.prepare('INSERT INTO group_quiz_questions(round_id,position,answer) VALUES(?,?,?)').bind(id,position,answer).run()
     const message=['📝 '+GROUP_DIRECTIONS[direction]+' · '+position+'/'+picked.length,q.question,options.map((v,j)=>String.fromCharCode(65+j)+') '+v.value).join('\n'),'👇 Javobingizni belgilang. Har savolga faqat bir marta javob beriladi.'].join('\n\n')
     const buttons=['A','B','C','D'].map((letter,j)=>({text:letter,callback_data:'gans:'+id+':'+position+':'+j}))
-    const sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:chatId,text:message,reply_markup:{inline_keyboard:[buttons]}})
+    const sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:chatId,text:message,reply_markup:{inline_keyboard:[buttons]}},preserveQuestion(q)||direction==='english')
     if(sent&&Number.isInteger(sent.message_id)){
       await env.DB.prepare('UPDATE group_quiz_questions SET message_id=? WHERE round_id=? AND position=?').bind(sent.message_id,id,position).run()
       if(await groupRoundStatus(env,'short',id,chatId)!=='sending'){
@@ -1930,12 +1932,13 @@ async function closeNativePollMessage(env:Env,chatId:string,messageId:number,sta
 }
 async function sendNativeQuizQuestion(env:Env,round:GroupMathRound,position:number,total:number,q:{question:string;options:string;answer:number;explanation:string}){
   const options=JSON.parse(q.options) as string[]
+  const keep=Boolean(getEnglishLevel(round.grade))||preserveQuestion({question:q.question,options})
   const prefix=timedGroupLabel(round.grade)+' · '+position+'/'+total
   const stem=prefix+'\n'+q.question
   const needsContext=Array.from(stem).length>300||options.some(v=>Array.from(v).length>96)
   if(needsContext){
     const context=[prefix,q.question,options.map((v,j)=>String.fromCharCode(65+j)+') '+v).join('\n')].join('\n\n')
-    const posted=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:round.chat_id,text:context})
+    const posted=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:round.chat_id,text:context},keep)
     if(!posted?.message_id)return null
   }
   const explanation=codepoints(q.explanation.replace(/\s+/g,' ').trim(),200)
@@ -1945,7 +1948,7 @@ async function sendNativeQuizQuestion(env:Env,round:GroupMathRound,position:numb
     options:options.map((v,j)=>({text:String.fromCharCode(65+j)+') '+(Array.from(v).length>96?codepoints(v,95)+'…':v)})),
     type:'quiz',is_anonymous:false,allows_multiple_answers:false,allows_revoting:false,
     correct_option_ids:[q.answer],open_period:60,...(explanation?{explanation}:{})
-  })
+  },keep)
 }
 async function tickMathRounds(env:Env,onlyChatId?:string,ready=false){
   if(!ready){await ensureGroupSettings(env);await ensureGroupMath(env)}
@@ -2001,7 +2004,7 @@ async function tickMathRounds(env:Env,onlyChatId?:string,ready=false){
         if(!sent?.poll?.id)sent=null
       }else{
         const buttons=['A','B','C','D'].map((letter,j)=>({text:letter,callback_data:'mga:'+round.id+':'+round.next_pos+':'+j}))
-        sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:round.chat_id,text:timedQuestionText(round.grade,round.next_pos,q.question,JSON.parse(q.options),60,total),reply_markup:{inline_keyboard:[buttons]}})
+        sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:round.chat_id,text:timedQuestionText(round.grade,round.next_pos,q.question,JSON.parse(q.options),60,total),reply_markup:{inline_keyboard:[buttons]}},Boolean(getEnglishLevel(round.grade))||preserveQuestion({question:q.question,options:JSON.parse(q.options)}))
       }
       if(!sent?.message_id){await env.DB.prepare("UPDATE group_math_rounds SET next_at=?,lease_at=0 WHERE id=? AND status='open'").bind(Date.now()+10000,round.id).run();continue}
       const opened=sent.date?sent.date*1000:Date.now()
@@ -2037,7 +2040,7 @@ async function pulseTimedGroupRounds(env:Env,onlyChatId?:string){
     const remaining=Math.max(0,Math.ceil((r.deadline-now)/1000)),position=r.next_pos-1
     const buttons=['A','B','C','D'].map((letter,j)=>({text:letter,callback_data:'mga:'+r.id+':'+position+':'+j}))
     if(await groupRoundStatus(env,'timed',r.id,r.chat_id)!=='open')continue
-    await telegramRequest(env,'editMessageText',{chat_id:r.chat_id,message_id:r.message_id,text:timedQuestionText(r.grade,position,r.question,JSON.parse(r.options),remaining),reply_markup:{inline_keyboard:[buttons]}})
+    await telegramRequest(env,'editMessageText',{chat_id:r.chat_id,message_id:r.message_id,text:timedQuestionText(r.grade,position,r.question,JSON.parse(r.options),remaining),reply_markup:{inline_keyboard:[buttons]}},Boolean(getEnglishLevel(r.grade))||preserveQuestion({question:r.question,options:JSON.parse(r.options)}))
     if(await groupRoundStatus(env,'timed',r.id,r.chat_id)==='cancelled')await clearGroupQuestionButtons(env,r.chat_id,r.message_id)
   }
   if(due)await tickMathRounds(env,onlyChatId,true)
@@ -4652,7 +4655,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v10-olympiad:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v11-alphabet:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }

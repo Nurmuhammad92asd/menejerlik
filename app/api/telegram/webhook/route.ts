@@ -1,3 +1,4 @@
+import { telegramAlphabet } from '@/lib/uzbek-alphabet'
 import { NextResponse } from 'next/server'
 import { askAI } from '@/lib/ai'
 import { getUser, saveUser, normalizePhone } from '@/lib/users'
@@ -72,7 +73,7 @@ async function telegram(
         headers: {
           'content-type': 'application/json',
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(telegramAlphabet(payload)),
       },
     )
 

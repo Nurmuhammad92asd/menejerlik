@@ -1,3 +1,4 @@
+import {newUzbek} from './uzbek-alphabet'
 import { ATTESTATION_TRACKS, attestationBank } from './attestation-practice'
 import { SCHOOL_SUBJECTS, schoolSubjects, schoolSubjectPool, type SchoolSubject } from './school-bank'
 import { randomSample } from './bank-expansion'
@@ -82,7 +83,7 @@ async function deliverAward(db:D1Database,token:string,a:Attempt,manual=false){
    form.append('chat_id',a.user_id)
    const pdf=awardPdf(c)
    form.append('document',new Blob([pdf.buffer as ArrayBuffer],{type:'application/pdf'}),(winner?'Diplom-'+c.rank:'Sertifikat')+'-'+c.code+'.pdf')
-   form.append('caption',(winner?'🏆 Tabriklaymiz! '+c.rank+'-o‘rinni egalladingiz.':'🎓 Olimpiadada ishtirokingiz uchun rahmat!')+'\n'+c.stage+' · '+c.track+'\nNatija: '+c.score+'/'+c.total+'\nBILIM AI')
+   form.append('caption',newUzbek((winner?'🏆 Tabriklaymiz! '+c.rank+'-o‘rinni egalladingiz.':'🎓 Olimpiadada ishtirokingiz uchun rahmat!')+'\n'+c.stage+' · '+c.track+'\nNatija: '+c.score+'/'+c.total+'\nBILIM AI'))
    // A network-ambiguous outcome is not retried automatically to avoid duplicate PDFs.
    state='unknown'
    const response=await fetch('https://api.telegram.org/bot'+token+'/sendDocument',{method:'POST',body:form,signal:AbortSignal.timeout(15000)})

@@ -711,12 +711,12 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
           </div>
           <div className="sa-content-card">
             <span className="sa-badge blue">{getQuestionLabel(type)}</span>
-            {question.passage && <div className="sa-example" style={{ marginTop: 12 }}>{question.passage}</div>}
-            <div className="sa-test-question" style={{ marginTop: 14 }}>{question.question}</div>
+            {question.passage && <div lang="en" className="sa-example" style={{ marginTop: 12 }}>{question.passage}</div>}
+            <div lang="en" className="sa-test-question" style={{ marginTop: 14 }}>{question.question}</div>
 
             {(["choose", "match", "reading"].includes(type) || (!question.type && !!question.options?.length)) && question.options?.length ? (
               <div className="sa-options">
-                {question.options.map((option, index) => <button key={`${option}-${index}`} type="button" className={`sa-option ${selected === option ? "selected" : ""}`} onClick={() => answerQuestion(option)}><span className="sa-option-letter">{String.fromCharCode(65 + index)}</span><span>{option}</span></button>)}
+                {question.options.map((option, index) => <button key={`${option}-${index}`} type="button" className={`sa-option ${selected === option ? "selected" : ""}`} onClick={() => answerQuestion(option)}><span className="sa-option-letter">{String.fromCharCode(65 + index)}</span><span lang="en">{option}</span></button>)}
               </div>
             ) : (
               <div>
@@ -901,27 +901,27 @@ function LessonContent({
       {tab === "learn" && <>
         <div className="sa-content-card"><div className="sa-content-title">Dars maqsadi</div><p className="sa-small">Mavzuni tushuning, yangi so‘zlarni o‘zlashtiring va ingliz tilida mustaqil gap tuzishga harakat qiling.</p></div>
         <div className="sa-content-card"><div className="sa-content-title">Asosiy tushunchalar</div>{grammar.length ? grammar.map((item: any) => <div key={item.id} className="sa-example"><strong>{item.title}</strong><div className="sa-small" style={{ marginTop: 5 }}>{item.explanation}</div></div>) : <div className="sa-empty">Ushbu dars uchun qo‘shimcha konseptlar tayyorlanmoqda.</div>}</div>
-        <div className="sa-content-card"><div className="sa-content-title">Misollar</div>{(meta.examples ?? []).length ? (meta.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>) : <div className="sa-empty">Misollar mavjud emas.</div>}</div>
+        <div className="sa-content-card"><div className="sa-content-title">Misollar</div>{(meta.examples ?? []).length ? (meta.examples ?? []).map((example: string, index: number) => <div lang="en" className="sa-example" key={`${example}-${index}`}>{example}</div>) : <div className="sa-empty">Misollar mavjud emas.</div>}</div>
         <div className="sa-content-card"><div className="sa-content-title">O‘rganish tartibi</div><div className="sa-feature-grid"><Feature icon="1️⃣" title="Tushunish" text="Avval qoidani tushuning."/><Feature icon="2️⃣" title="Practice" text="Mashqlarni bajaring."/><Feature icon="3️⃣" title="Qo‘llash" text="O‘zingiz gap tuzing."/></div></div>
       </>}
 
       {tab === "words" && <div className="sa-content-card"><div className="sa-content-title">Yangi so‘zlar</div>{vocabulary.length ? <div className="sa-word-grid">{vocabulary.map((word: any) => <div className="sa-word" key={word.id}><strong>{word.word}</strong>{word.phonetic && <span>{word.phonetic}</span>}<div style={{ color: "var(--muted-foreground)", marginTop: 7, fontSize: 13 }}>{word.meaning}</div>{word.example && <div className="sa-small" style={{ marginTop: 7 }}>{word.example}</div>}</div>)}</div> : <div className="sa-empty">Vocabulary mavjud emas.</div>}</div>}
 
-      {tab === "grammar" && <div className="sa-content-card"><div className="sa-content-title">🧠 Grammatika Lab</div>{grammar.length ? grammar.map((item: any) => <div className="sa-card" style={{ marginBottom: 10 }} key={item.id}><strong>{item.title}</strong>{item.formula && <div className="sa-example">{item.formula}</div>}<p className="sa-small">{item.explanation}</p>{(item.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>)}</div>) : <div className="sa-empty">Grammar Lab ma’lumotlari mavjud emas.</div>}</div>}
+      {tab === "grammar" && <div className="sa-content-card"><div className="sa-content-title">🧠 Grammatika Lab</div>{grammar.length ? grammar.map((item: any) => <div className="sa-card" style={{ marginBottom: 10 }} key={item.id}><strong>{item.title}</strong>{item.formula && <div lang="en" className="sa-example">{item.formula}</div>}<p className="sa-small">{item.explanation}</p>{(item.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>)}</div>) : <div className="sa-empty">Grammar Lab ma’lumotlari mavjud emas.</div>}</div>}
 
-      {tab === "speak" && <div className="sa-content-card"><div className="sa-content-title">Inglizcha dialog</div>{dialogue.length ? <div className="sa-dialogue">{dialogue.map((line: { speaker: string; text: string }, index: number) => <div className="sa-bubble" key={`${line.speaker}-${index}`}><div className="sa-bubble-label">{line.speaker}</div>{line.text}</div>)}</div> : <div className="sa-empty">Dialogue mavjud emas.</div>}<div className="sa-card" style={{ marginTop: 15 }}><strong>Nutq mashqi</strong><p className="sa-small">Dialogni ovoz chiqarib o‘qing, so‘ng javoblarni mustaqil aytib ko‘ring.</p></div></div>}
+      {tab === "speak" && <div className="sa-content-card"><div className="sa-content-title">Inglizcha dialog</div>{dialogue.length ? <div className="sa-dialogue">{dialogue.map((line: { speaker: string; text: string }, index: number) => <div className="sa-bubble" key={`${line.speaker}-${index}`}><div className="sa-bubble-label">{line.speaker}</div><span lang="en">{line.text}</span></div>)}</div> : <div className="sa-empty">Dialogue mavjud emas.</div>}<div className="sa-card" style={{ marginTop: 15 }}><strong>Nutq mashqi</strong><p className="sa-small">Dialogni ovoz chiqarib o‘qing, so‘ng javoblarni mustaqil aytib ko‘ring.</p></div></div>}
 
       {tab === "practice" && <div className="sa-content-card"><div className="sa-content-title">🧩 Mashq Arena</div>{practice.length ? practice.map((item: any, index: number) => {
         const selected = practiceAnswers[index];
         return <div className="sa-card" key={`${item.question}-${index}`} style={{ marginBottom: 10 }}>
-          <div className="sa-level-number">Mashq {index + 1}</div><strong>{item.question}</strong>
-          {item.options?.length > 0 && <div className="sa-options" style={{ marginTop: 10 }}>{item.options.map((option: string) => <button key={option} type="button" className={`sa-option ${selected === option ? "selected" : ""}`} onClick={() => setPracticeAnswers((old) => ({ ...old, [index]: option }))}>{option}</button>)}</div>}
+          <div className="sa-level-number">Mashq {index + 1}</div><strong lang="en">{item.question}</strong>
+          {item.options?.length > 0 && <div className="sa-options" style={{ marginTop: 10 }}>{item.options.map((option: string) => <button key={option} type="button" className={`sa-option ${selected === option ? "selected" : ""}`} onClick={() => setPracticeAnswers((old) => ({ ...old, [index]: option }))}><span lang="en">{option}</span></button>)}</div>}
           {selected && <div className="sa-small" style={{ color: selected === item.answer ? "var(--success-text)" : "var(--warning-text)", marginTop: 10 }}>{selected === item.answer ? "✓ To‘g‘ri javob." : "Javobingizni yana tekshiring."}</div>}
           <details style={{ marginTop: 10 }}><summary style={{ cursor: "pointer" }}>Javob / izoh</summary><div className="sa-small" style={{ marginTop: 7 }}>{item.answer}</div></details>
         </div>;
       }) : <div className="sa-empty">Practice Arena ma’lumotlari mavjud emas.</div>}</div>}
 
-      {tab === "reading" && <div className="sa-content-card"><div className="sa-content-title">📖 O‘qish Lab</div>{reading.title && <h3>{reading.title}</h3>}{reading.text ? <p style={{ color: "var(--muted-foreground)", lineHeight: 1.9 }}>{reading.text}</p> : <div className="sa-empty">Reading passage mavjud emas.</div>}{(reading.questions ?? []).map((question: any) => <div className="sa-example" key={question.id}><strong>{question.question}</strong>{question.options?.length > 0 && <div className="sa-small" style={{ marginTop: 8 }}>{question.options.join(" • ")}</div>}</div>)}</div>}
+      {tab === "reading" && <div className="sa-content-card"><div className="sa-content-title">📖 O‘qish Lab</div>{reading.title && <h3>{reading.title}</h3>}{reading.text ? <p lang="en" style={{ color: "var(--muted-foreground)", lineHeight: 1.9 }}>{reading.text}</p> : <div className="sa-empty">Reading passage mavjud emas.</div>}{(reading.questions ?? []).map((question: any) => <div className="sa-example" key={question.id}><strong>{question.question}</strong>{question.options?.length > 0 && <div className="sa-small" style={{ marginTop: 8 }}>{question.options.join(" • ")}</div>}</div>)}</div>}
 
       {tab === "writing" && <div className="sa-content-card"><div className="sa-content-title">✍️ Yozish Mission</div>{(writing.tasks ?? []).length ? (writing.tasks ?? []).map((task: any, index: number) => <div className="sa-card" key={task.id} style={{ marginBottom: 10 }}><span className="sa-badge blue">TASK {index + 1}</span><p className="sa-small">{task.instruction}</p><textarea className="sa-writing" placeholder="Write your answer here..."/></div>) : <div className="sa-empty">Writing topshiriqlari mavjud emas.</div>}</div>}
 

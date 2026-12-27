@@ -1,3 +1,4 @@
+import {newUzbek} from './uzbek-alphabet'
 import {certificateQr} from './certificate-qr'
 import {fonts} from './olympiad-pdf-fonts'
 import bg1 from './olympiad-pdf-bg1'
@@ -26,12 +27,12 @@ export function awardPdf(c:Cert):Uint8Array{
   commands.push('BT /'+(bold?'F1':'F2')+' '+n(size*sy)+' Tf '+rgb(color)+' rg '+n(scale*sx/sy)+' 0 0 1 '+n(xx*sx)+' '+n((H-y)*sy)+' Tm <'+data.map(g=>hex(g[0])).join('')+'> Tj ET')
  }
  txt(c.name,800,532,62,ink,true,1280)
- txt(c.school,800,604,33,ink,true,1290)
- txt(c.region+'  ·  '+c.district,800,643,26,ink,false,1290)
- txt(c.stage.toLocaleUpperCase('uz')+' BOSQICHI',800,714,21,light,true,1190)
- txt(c.track,800,750,30,'#fffdf5',true,1175)
+ txt(newUzbek(c.school,true),800,604,33,ink,true,1290)
+ txt(newUzbek(c.region+'  ·  '+c.district,true),800,643,26,ink,false,1290)
+ txt(newUzbek(c.stage.toLocaleUpperCase('uz')+' BOSQICHI',true),800,714,21,light,true,1190)
+ txt(newUzbek(c.track,true),800,750,30,'#fffdf5',true,1175)
  txt('NATIJA  ·  '+c.score+' / '+c.total,475,802,23,'#fffdf5',true,560)
- txt('EGALLAGAN O‘RNI  ·  '+c.rank,1120,802,23,'#fffdf5',true,560)
+ txt('EGALLAGAN ÖRNI  ·  '+c.rank,1120,802,23,'#fffdf5',true,560)
  txt(c.week,169,916,28,ink,true,400,true)
  txt(c.code,169,995,23,ink,false,1020,true)
  const qr=certificateQr('https://menejerlik.nurmuhammadtalatbekov.workers.dev/api/olympiad/verify?code='+c.code)
