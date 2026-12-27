@@ -374,6 +374,13 @@ const styles = `
 .sa-root .sa-hero .sa-subtitle,.sa-root .sa-lesson-desc{color:#d2ebe5}
 .sa-root .sa-result-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:650px){.sa-root{padding:0}.sa-root .sa-hero{padding:20px;border-radius:20px}.sa-root .sa-title{font-size:28px}.sa-root .sa-result-grid{gap:5px}.sa-root .sa-result-stat{padding:10px 5px}.sa-root .sa-result-stat span{font-size:11px}.sa-root .sa-hero-actions>.sa-action{flex:1 1 100%;width:100%!important}}
+
+.sa-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--accent);border-color:var(--ring);text-align:left;width:100%;margin-bottom:12px}
+.sa-filter{margin-bottom:10px}.sa-search{width:100%;min-height:44px;padding:11px 13px;border:1px solid var(--input);background:var(--card);border-radius:12px;color:var(--foreground);margin-bottom:12px}
+.sa-tabs{position:sticky;top:var(--header-height);z-index:15;background:var(--background);padding-block:8px}
+.sa-tab{min-height:44px;font-size:13px}
+.sa-lesson:not(.locked){background:var(--card)}.sa-lesson.locked{opacity:.65}.sa-root button.sa-level:disabled{cursor:not-allowed}
+@media(max-width:520px){.sa-resume{flex-direction:column;align-items:stretch}.sa-resume .platform-action{width:100%}}
 `;
 
 /* =========================================================
@@ -382,6 +389,8 @@ const styles = `
 
 export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }: Props) {
   const [screen, setScreen] = useState<Screen>("academy");
+  const [lessonFilter,setLessonFilter]=useState<"all"|"available"|"completed">("all");
+  const [lessonQuery,setLessonQuery]=useState("");
   const [progress, setProgress] = useState<FoundationProgress>(DEFAULT_PROGRESS);
   const [selectedLessonId, setSelectedLessonId] = useState("foundation-01");
   const [testAnswers, setTestAnswers] = useState<Record<number, string>>({});
@@ -407,6 +416,8 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
   const courseTotal = FOUNDATION_LESSONS.length;
   const completedCount = progress.completedLessonIds.length;
   const foundationComplete = completedCount >= courseTotal;
+  const nextAvailable = FOUNDATION_LESSONS.find(lesson => !progress.completedLessonIds.includes(lesson.id) && isFoundationLessonUnlocked(lesson.number,progress.completedLessonIds));
+  const filteredLessons = FOUNDATION_LESSONS.filter(lesson => { const completed=progress.completedLessonIds.includes(lesson.id); const unlocked=isFoundationLessonUnlocked(lesson.number,progress.completedLessonIds); return (lessonFilter==="all" || (lessonFilter==="completed" ? completed : unlocked&&!completed)) && (lesson.title+" "+lesson.subtitle+" "+lesson.number).toLowerCase().includes(lessonQuery.trim().toLowerCase()); });
 
   const foundationProgress = useMemo(
     () => safePercentage(calculateFoundationProgress(progress.completedLessonIds)),
@@ -596,9 +607,9 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
             <section className="sa-section">
               <SectionHead title="Ta’lim tizimi" caption="Natija faqat test bilan emas, ko‘nikma bilan o‘lchanadi" />
               <div className="sa-feature-grid">
-                <Feature icon="📖" title="Learn" text="Avval tushunish, keyin amalda qo‘llash." />
-                <Feature icon="🧠" title="Practice" text="Ko‘nikmani mashqlar orqali mustahkamlash." />
-                <Feature icon="🎯" title="Assessment" text="Test orqali o‘zlashtirish darajasini aniqlash." />
+                <Feature icon="📖" title="O‘rganish" text="Avval tushunish, keyin amalda qo‘llash." />
+                <Feature icon="🧠" title="Mashq qilish" text="Ko‘nikmani mashqlar orqali mustahkamlash." />
+                <Feature icon="🎯" title="Sinov" text="Test orqali o‘zlashtirish darajasini aniqlash." />
               </div>
             </section>
           </div>
@@ -621,21 +632,21 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
             <div className="sa-kicker">ENGLISH LEARNING SYSTEM</div>
             <h1 className="sa-title">English.<br />Bosqichma-bosqich.</h1>
             <p className="sa-subtitle">Foundationdan C2 gacha. Darsni o‘rganing, mashq qiling, testdan o‘ting va keyingi darsni oching.</p>
-            <div className="sa-hero-actions"><button className="sa-action" style={{ width: "auto" }} onClick={openFoundation}>🚀 Continue Foundation →</button></div>
+            <div className="sa-hero-actions"><button className="sa-action" style={{ width: "auto" }} onClick={openFoundation}>Darslarni davom ettirish →</button></div>
           </section>
           <section className="sa-grid sa-grid-4">
-            <Stat icon="📖" value={courseTotal} label="Foundation lessons" />
-            <Stat icon="📝" value={TEST_SIZE} label="Test / lesson target" />
-            <Stat icon="🎯" value={`${PASS_PERCENT}%`} label="Passing score" />
-            <Stat icon="📊" value={`${averageScore}%`} label="Average score" />
+            <Stat icon="📖" value={courseTotal} label="Darslar soni" />
+            <Stat icon="📝" value={TEST_SIZE} label="Test savollari" />
+            <Stat icon="🎯" value={`${PASS_PERCENT}%`} label="O‘tish bali" />
+            <Stat icon="📊" value={`${averageScore}%`} label="O‘rtacha natija" />
           </section>
           <section className="sa-section">
-            <SectionHead title="English Roadmap" caption="Foundation → Pre-A1 → A1 → A2 → B1 → B2 → C1/C2" />
+            <SectionHead title="Ingliz tili bosqichlari" caption="Foundation → Pre-A1 → A1 → A2 → B1 → B2 → C1/C2" />
             <div className="sa-grid sa-grid-2">
               {englishLevels.map((level) => {
                 const active = level.id === "foundation";
                 return (
-                  <button key={level.id} type="button" className={`sa-card sa-level ${active ? "sa-level-active" : "sa-level-lock"}`} style={{ color: "inherit", textAlign: "left" }} onClick={() => active && openFoundation()}>
+                  <button key={level.id} type="button" className={`sa-card sa-level ${active ? "sa-level-active" : "sa-level-lock"}`} style={{ color: "inherit", textAlign: "left" }} disabled={!active} onClick={() => active && openFoundation()}>
                     <div className="sa-level-number">LEVEL {level.number}</div>
                     <div className="sa-level-name">{level.title}</div>
                     <div className="sa-level-meta">{level.subtitle}</div>
@@ -663,36 +674,40 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
           </div>
           <section className="sa-hero">
             <div className="sa-kicker">ENGLISH FOUNDATION</div>
-            <h1 className="sa-title">Strong English Starts Here.</h1>
+            <h1 className="sa-title">Ingliz tili asoslari</h1>
             <p className="sa-subtitle">30 ta ketma-ket dars. Har bir darsda vocabulary, grammar, speaking, reading, writing, practice va yakuniy test mavjud.</p>
             <div style={{ marginTop: 22, maxWidth: 560 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span>Course progress</span><strong>{foundationProgress}%</strong></div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span>Kurs natijasi</span><strong>{foundationProgress}%</strong></div>
               <div className="sa-progress"><div style={{ width: `${foundationProgress}%` }} /></div>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 15 }}>
-              <span className="sa-badge">📚 {completedCount}/{courseTotal} lessons</span>
+              <span className="sa-badge">📚 {completedCount}/{courseTotal} dars</span>
               <span className="sa-badge">⭐ {progress.xp} XP</span>
-              <span className="sa-badge">🔥 {progress.streak} streak</span>
+              <span className="sa-badge">🔥 {progress.streak} kun</span>
             </div>
           </section>
           <section className="sa-section">
-            <SectionHead title="Your Learning Path" caption="Har bir dars oldingisidan keyin ochiladi" badge={`${completedCount}/${courseTotal}`} />
+            <SectionHead title="Darslar ketma-ketligi" caption="Har bir dars oldingisidan keyin ochiladi" badge={`${completedCount}/${courseTotal}`} />
+            {nextAvailable&&<button type="button" className="sa-card sa-resume" onClick={()=>openLesson(nextAvailable.id)}><span><small className="sa-small">Navbatdagi dars · {nextAvailable.number}</small><strong className="block text-lg">{nextAvailable.title}</strong><span className="sa-small">{nextAvailable.subtitle}</span></span><span className="platform-action">Boshlash →</span></button>}
+            <div className="inner-filter sa-filter">{([["all","Barchasi"],["available","Ochiq"],["completed","Bajarilgan"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={lessonFilter===id} onClick={()=>setLessonFilter(id)}>{label}</button>)}</div>
+            <input className="sa-search" type="search" aria-label="Darsni qidirish" value={lessonQuery} onChange={e=>setLessonQuery(e.target.value)} placeholder="Dars nomi yoki raqami"/>
+            {!filteredLessons.length&&<div className="sa-empty">Tanlangan mezonda dars yo‘q.</div>}
             <div className="sa-lesson-list">
-              {FOUNDATION_LESSONS.map((lesson) => {
+              {filteredLessons.map((lesson) => {
                 const completed = progress.completedLessonIds.includes(lesson.id);
                 const unlocked = isFoundationLessonUnlocked(lesson.number, progress.completedLessonIds);
                 const score = progress.lessonScores[lesson.id];
                 return (
-                  <button key={lesson.id} type="button" className={`sa-lesson ${!unlocked ? "locked" : ""} ${completed ? "done" : ""}`} style={{ color: "inherit", textAlign: "left" }} onClick={() => unlocked && openLesson(lesson.id)}>
+                  <button key={lesson.id} type="button" className={`sa-lesson ${!unlocked ? "locked" : ""} ${completed ? "done" : ""}`} style={{ color: "inherit", textAlign: "left" }} disabled={!unlocked} onClick={() => unlocked && openLesson(lesson.id)}>
                     <div className="sa-lesson-number">{completed ? "✓" : unlocked ? String(lesson.number).padStart(2, "0") : "🔒"}</div>
                     <div><div className="sa-lesson-title">{lesson.title}</div><div className="sa-lesson-subtitle">{lesson.subtitle}</div></div>
-                    <span className={`sa-badge ${completed ? "green" : unlocked ? "blue" : ""}`}>{completed ? `✓ ${score ?? 0}%` : unlocked ? "Start →" : "Locked"}</span>
+                    <span className={`sa-badge ${completed ? "green" : unlocked ? "blue" : ""}`}>{completed ? `✓ ${score ?? 0}%` : unlocked ? "Boshlash →" : "Yopiq"}</span>
                   </button>
                 );
               })}
             </div>
           </section>
-          <section className="sa-section"><div className="sa-callout"><strong>🎯 Learning rule</strong><div className="sa-small" style={{ marginTop: 6 }}>Darsni o‘rganing → mashq qiling → test topshiring → kamida {PASS_PERCENT}% natija oling → keyingi darsni oching.</div></div></section>
+          <section className="sa-section"><div className="sa-callout"><strong>Keyingi darsga o‘tish sharti</strong><div className="sa-small" style={{ marginTop: 6 }}>Darsni o‘rganing → mashq qiling → test topshiring → kamida {PASS_PERCENT}% natija oling → keyingi darsni oching.</div></div></section>
         </div></main>
       </>
     );
@@ -704,14 +719,12 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
       <>
         <style>{styles}</style>
         <main className="sa-root"><div className="sa-lesson-screen">
-          <div className="sa-topbar"><button className="sa-back" onClick={() => setScreen("foundation")}>← Lessons</button><span className="sa-badge gold">⭐ Assessment XP</span></div>
+          <div className="sa-topbar"><button className="sa-back" onClick={() => setScreen("foundation")}>← Darslar</button><span className="sa-badge gold">⭐ Dars va test</span></div>
           <section className="sa-lesson-hero">
             <div className="sa-level-number">LESSON {String(currentLesson.number).padStart(2, "0")}</div>
             <h1 className="sa-lesson-big-title">{currentLesson.title}</h1>
             <p className="sa-lesson-desc">{currentLesson.subtitle}</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 14 }}>
-              {["📖 Learn", "📚 Vocabulary", "🧠 Grammar", "🗣 Speaking", "📝 Assessment"].map((item) => <span className="sa-badge" key={item}>{item}</span>)}
-            </div>
+            
           </section>
           <LessonContent lesson={currentLesson} meta={currentMeta} practiceAnswers={practiceAnswers} setPracticeAnswers={setPracticeAnswers} onStartTest={beginTest} />
         </div></main>
@@ -736,15 +749,15 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident }:
         <style>{styles}</style>
         <main className="sa-root"><div className="sa-lesson-screen">
           <div className="sa-test-header"><div className="sa-topbar">
-            <button className="sa-back" onClick={() => setScreen("lesson")}>← Lesson</button>
+            <button className="sa-back" onClick={() => setScreen("lesson")}>← Dars</button>
             <span className="sa-badge blue">{testIndex + 1}/{questions.length}</span>
           </div></div>
           <div className="sa-content-card">
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 10, color: "#94a3b8", fontSize: 12 }}><span>FOUNDATION ASSESSMENT</span><span>🎯 {PASS_PERCENT}% required</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 10, color: "var(--muted-foreground)", fontSize: 12 }}><span>Dars yakuniy sinovi</span><span>🎯 {PASS_PERCENT}% o‘tish bali</span></div>
             <div className="sa-progress"><div style={{ width: `${((testIndex + 1) / questions.length) * 100}%` }} /></div>
             <div className="sa-question-dots">{questions.map((_, index) => <div key={index} className={`sa-question-dot ${index === testIndex ? "active" : ""} ${testAnswers[index]?.trim() ? "done" : ""}`} />)}</div>
             <div className="sa-small" style={{ marginTop: 8 }}>{answeredCount}/{questions.length} savolga javob berildi</div>
-            {questions.length !== TEST_SIZE && <p className="sa-small" style={{ color: "var(--warning-text)", marginTop: 8 }}>Eslatma: bu darsda {questions.length} ta savol bor. 15 ta savol uchun foundation-data.ts ichidagi test massivida 15 ta savol bo‘lishi kerak.</p>}
+            {questions.length !== TEST_SIZE && <p className="sa-small" style={{ color: "var(--warning-text)", marginTop: 8 }}>Eslatma: ushbu dars testida {questions.length} ta savol mavjud.</p>}
           </div>
           <div className="sa-content-card">
             <span className="sa-badge blue">{getQuestionLabel(type)}</span>
@@ -924,48 +937,48 @@ function LessonContent({
   return (
     <>
       <div className="sa-tabs">
-        <Tab active={tab === "learn"} onClick={() => setTab("learn")} label="📖 Learn" />
-        <Tab active={tab === "words"} onClick={() => setTab("words")} label="📚 Vocabulary" />
-        <Tab active={tab === "grammar"} onClick={() => setTab("grammar")} label="🧠 Grammar" />
-        <Tab active={tab === "speak"} onClick={() => setTab("speak")} label="🗣 Speak" />
-        <Tab active={tab === "practice"} onClick={() => setTab("practice")} label="🧩 Practice" />
-        <Tab active={tab === "reading"} onClick={() => setTab("reading")} label="📖 Reading" />
-        <Tab active={tab === "writing"} onClick={() => setTab("writing")} label="✍️ Writing" />
+        <Tab active={tab === "learn"} onClick={() => setTab("learn")} label="📖 Dars" />
+        <Tab active={tab === "words"} onClick={() => setTab("words")} label="📚 Lug‘at" />
+        <Tab active={tab === "grammar"} onClick={() => setTab("grammar")} label="🧠 Grammatika" />
+        <Tab active={tab === "speak"} onClick={() => setTab("speak")} label="🗣 Nutq" />
+        <Tab active={tab === "practice"} onClick={() => setTab("practice")} label="🧩 Mashq" />
+        <Tab active={tab === "reading"} onClick={() => setTab("reading")} label="📖 O‘qish" />
+        <Tab active={tab === "writing"} onClick={() => setTab("writing")} label="✍️ Yozish" />
       </div>
 
       {tab === "learn" && <>
-        <div className="sa-content-card"><div className="sa-content-title">🎯 Today’s Mission</div><p className="sa-small">Mavzuni tushuning, yangi so‘zlarni o‘zlashtiring va ingliz tilida mustaqil gap tuzishga harakat qiling.</p></div>
-        <div className="sa-content-card"><div className="sa-content-title">💡 Key Concepts</div>{grammar.length ? grammar.map((item: any) => <div key={item.id} className="sa-example"><strong>{item.title}</strong><div className="sa-small" style={{ marginTop: 5 }}>{item.explanation}</div></div>) : <div className="sa-empty">Ushbu dars uchun qo‘shimcha konseptlar tayyorlanmoqda.</div>}</div>
-        <div className="sa-content-card"><div className="sa-content-title">✨ Examples</div>{(meta.examples ?? []).length ? (meta.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>) : <div className="sa-empty">Misollar mavjud emas.</div>}</div>
-        <div className="sa-content-card"><div className="sa-content-title">🚀 Learning Strategy</div><div className="sa-feature-grid"><Feature icon="1️⃣" title="Understand" text="Avval qoidani tushuning."/><Feature icon="2️⃣" title="Practice" text="Mashqlarni bajaring."/><Feature icon="3️⃣" title="Produce" text="O‘zingiz gap tuzing."/></div></div>
+        <div className="sa-content-card"><div className="sa-content-title">Dars maqsadi</div><p className="sa-small">Mavzuni tushuning, yangi so‘zlarni o‘zlashtiring va ingliz tilida mustaqil gap tuzishga harakat qiling.</p></div>
+        <div className="sa-content-card"><div className="sa-content-title">Asosiy tushunchalar</div>{grammar.length ? grammar.map((item: any) => <div key={item.id} className="sa-example"><strong>{item.title}</strong><div className="sa-small" style={{ marginTop: 5 }}>{item.explanation}</div></div>) : <div className="sa-empty">Ushbu dars uchun qo‘shimcha konseptlar tayyorlanmoqda.</div>}</div>
+        <div className="sa-content-card"><div className="sa-content-title">Misollar</div>{(meta.examples ?? []).length ? (meta.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>) : <div className="sa-empty">Misollar mavjud emas.</div>}</div>
+        <div className="sa-content-card"><div className="sa-content-title">O‘rganish tartibi</div><div className="sa-feature-grid"><Feature icon="1️⃣" title="Tushunish" text="Avval qoidani tushuning."/><Feature icon="2️⃣" title="Practice" text="Mashqlarni bajaring."/><Feature icon="3️⃣" title="Qo‘llash" text="O‘zingiz gap tuzing."/></div></div>
       </>}
 
-      {tab === "words" && <div className="sa-content-card"><div className="sa-content-title">📚 New Vocabulary</div>{vocabulary.length ? <div className="sa-word-grid">{vocabulary.map((word: any) => <div className="sa-word" key={word.id}><strong>{word.word}</strong>{word.phonetic && <span>{word.phonetic}</span>}<div style={{ color: "var(--muted-foreground)", marginTop: 7, fontSize: 13 }}>{word.meaning}</div>{word.example && <div className="sa-small" style={{ marginTop: 7 }}>{word.example}</div>}</div>)}</div> : <div className="sa-empty">Vocabulary mavjud emas.</div>}</div>}
+      {tab === "words" && <div className="sa-content-card"><div className="sa-content-title">Yangi so‘zlar</div>{vocabulary.length ? <div className="sa-word-grid">{vocabulary.map((word: any) => <div className="sa-word" key={word.id}><strong>{word.word}</strong>{word.phonetic && <span>{word.phonetic}</span>}<div style={{ color: "var(--muted-foreground)", marginTop: 7, fontSize: 13 }}>{word.meaning}</div>{word.example && <div className="sa-small" style={{ marginTop: 7 }}>{word.example}</div>}</div>)}</div> : <div className="sa-empty">Vocabulary mavjud emas.</div>}</div>}
 
-      {tab === "grammar" && <div className="sa-content-card"><div className="sa-content-title">🧠 Grammar Lab</div>{grammar.length ? grammar.map((item: any) => <div className="sa-card" style={{ marginBottom: 10 }} key={item.id}><strong>{item.title}</strong>{item.formula && <div className="sa-example">{item.formula}</div>}<p className="sa-small">{item.explanation}</p>{(item.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>)}</div>) : <div className="sa-empty">Grammar Lab ma’lumotlari mavjud emas.</div>}</div>}
+      {tab === "grammar" && <div className="sa-content-card"><div className="sa-content-title">🧠 Grammatika Lab</div>{grammar.length ? grammar.map((item: any) => <div className="sa-card" style={{ marginBottom: 10 }} key={item.id}><strong>{item.title}</strong>{item.formula && <div className="sa-example">{item.formula}</div>}<p className="sa-small">{item.explanation}</p>{(item.examples ?? []).map((example: string, index: number) => <div className="sa-example" key={`${example}-${index}`}>{example}</div>)}</div>) : <div className="sa-empty">Grammar Lab ma’lumotlari mavjud emas.</div>}</div>}
 
-      {tab === "speak" && <div className="sa-content-card"><div className="sa-content-title">🗣️ Real English Dialogue</div>{dialogue.length ? <div className="sa-dialogue">{dialogue.map((line: { speaker: string; text: string }, index: number) => <div className="sa-bubble" key={`${line.speaker}-${index}`}><div className="sa-bubble-label">{line.speaker}</div>{line.text}</div>)}</div> : <div className="sa-empty">Dialogue mavjud emas.</div>}<div className="sa-card" style={{ marginTop: 15 }}><strong>🎙 Speaking Mission</strong><p className="sa-small">Dialogni ovoz chiqarib o‘qing, so‘ng javoblarni mustaqil aytib ko‘ring.</p></div></div>}
+      {tab === "speak" && <div className="sa-content-card"><div className="sa-content-title">Inglizcha dialog</div>{dialogue.length ? <div className="sa-dialogue">{dialogue.map((line: { speaker: string; text: string }, index: number) => <div className="sa-bubble" key={`${line.speaker}-${index}`}><div className="sa-bubble-label">{line.speaker}</div>{line.text}</div>)}</div> : <div className="sa-empty">Dialogue mavjud emas.</div>}<div className="sa-card" style={{ marginTop: 15 }}><strong>Nutq mashqi</strong><p className="sa-small">Dialogni ovoz chiqarib o‘qing, so‘ng javoblarni mustaqil aytib ko‘ring.</p></div></div>}
 
-      {tab === "practice" && <div className="sa-content-card"><div className="sa-content-title">🧩 Practice Arena</div>{practice.length ? practice.map((item: any, index: number) => {
+      {tab === "practice" && <div className="sa-content-card"><div className="sa-content-title">🧩 Mashq Arena</div>{practice.length ? practice.map((item: any, index: number) => {
         const selected = practiceAnswers[index];
         return <div className="sa-card" key={`${item.question}-${index}`} style={{ marginBottom: 10 }}>
-          <div className="sa-level-number">TASK {index + 1}</div><strong>{item.question}</strong>
+          <div className="sa-level-number">Mashq {index + 1}</div><strong>{item.question}</strong>
           {item.options?.length > 0 && <div className="sa-options" style={{ marginTop: 10 }}>{item.options.map((option: string) => <button key={option} type="button" className={`sa-option ${selected === option ? "selected" : ""}`} onClick={() => setPracticeAnswers((old) => ({ ...old, [index]: option }))}>{option}</button>)}</div>}
           {selected && <div className="sa-small" style={{ color: selected === item.answer ? "var(--success-text)" : "var(--warning-text)", marginTop: 10 }}>{selected === item.answer ? "✓ To‘g‘ri javob." : "Javobingizni yana tekshiring."}</div>}
           <details style={{ marginTop: 10 }}><summary style={{ cursor: "pointer" }}>Javob / izoh</summary><div className="sa-small" style={{ marginTop: 7 }}>{item.answer}</div></details>
         </div>;
       }) : <div className="sa-empty">Practice Arena ma’lumotlari mavjud emas.</div>}</div>}
 
-      {tab === "reading" && <div className="sa-content-card"><div className="sa-content-title">📖 Reading Lab</div>{reading.title && <h3>{reading.title}</h3>}{reading.text ? <p style={{ color: "var(--muted-foreground)", lineHeight: 1.9 }}>{reading.text}</p> : <div className="sa-empty">Reading passage mavjud emas.</div>}{(reading.questions ?? []).map((question: any) => <div className="sa-example" key={question.id}><strong>{question.question}</strong>{question.options?.length > 0 && <div className="sa-small" style={{ marginTop: 8 }}>{question.options.join(" • ")}</div>}</div>)}</div>}
+      {tab === "reading" && <div className="sa-content-card"><div className="sa-content-title">📖 O‘qish Lab</div>{reading.title && <h3>{reading.title}</h3>}{reading.text ? <p style={{ color: "var(--muted-foreground)", lineHeight: 1.9 }}>{reading.text}</p> : <div className="sa-empty">Reading passage mavjud emas.</div>}{(reading.questions ?? []).map((question: any) => <div className="sa-example" key={question.id}><strong>{question.question}</strong>{question.options?.length > 0 && <div className="sa-small" style={{ marginTop: 8 }}>{question.options.join(" • ")}</div>}</div>)}</div>}
 
-      {tab === "writing" && <div className="sa-content-card"><div className="sa-content-title">✍️ Writing Mission</div>{(writing.tasks ?? []).length ? (writing.tasks ?? []).map((task: any, index: number) => <div className="sa-card" key={task.id} style={{ marginBottom: 10 }}><span className="sa-badge blue">TASK {index + 1}</span><p className="sa-small">{task.instruction}</p><textarea className="sa-writing" placeholder="Write your answer here..."/></div>) : <div className="sa-empty">Writing topshiriqlari mavjud emas.</div>}</div>}
+      {tab === "writing" && <div className="sa-content-card"><div className="sa-content-title">✍️ Yozish Mission</div>{(writing.tasks ?? []).length ? (writing.tasks ?? []).map((task: any, index: number) => <div className="sa-card" key={task.id} style={{ marginBottom: 10 }}><span className="sa-badge blue">TASK {index + 1}</span><p className="sa-small">{task.instruction}</p><textarea className="sa-writing" placeholder="Write your answer here..."/></div>) : <div className="sa-empty">Writing topshiriqlari mavjud emas.</div>}</div>}
 
       <div className="sa-content-card" style={{ marginTop: 15 }}>
-        <div className="sa-content-title">🏆 Ready for the Challenge?</div>
+        <div className="sa-content-title">Yakuniy test</div>
         <p className="sa-small">Bo‘limlarni o‘rganib chiqing, so‘ng yakuniy testni ishlang. Kamida {PASS_PERCENT}% natija keyingi darsni ochadi.</p>
         <div className="sa-divider"/>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 13 }}>{["📖 Learn", "📚 Vocabulary", "🧠 Grammar", "🗣 Speaking", "🧩 Practice", "📖 Reading", "✍️ Writing"].map((item) => <span className="sa-badge" key={item}>{item}</span>)}</div>
-        <button className="sa-action" onClick={onStartTest}>📝 Start Test →</button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 13 }}>{["📖 Dars", "📚 Lug‘at", "🧠 Grammatika", "🗣 Nutqing", "🧩 Mashq", "📖 O‘qish", "✍️ Yozish"].map((item) => <span className="sa-badge" key={item}>{item}</span>)}</div>
+        <button className="sa-action" onClick={onStartTest}>Testni boshlash →</button>
       </div>
     </>
   );

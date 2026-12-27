@@ -1,6 +1,7 @@
 // components/president/president-section.tsx
 'use client'
 
+import { useState } from 'react'
 import type { Section, Topic, Progress } from './president-types'
 
 export default function PresidentSection({
@@ -14,6 +15,9 @@ export default function PresidentSection({
   onTopicClick: (topic: Topic) => void
   onBack: () => void
 }) {
+  const [query,setQuery]=useState('')
+  const [filter,setFilter]=useState<'all'|'todo'|'done'>('all')
+  const topics=section.topics.filter(t=> (t.title+' '+t.description).toLowerCase().includes(query.trim().toLowerCase()) && (filter==='all'||(filter==='done'?progress.completedTopics.includes(t.id):!progress.completedTopics.includes(t.id))))
   return (
     <section className="flex flex-col gap-5">
       <button
@@ -37,15 +41,17 @@ export default function PresidentSection({
           <h1 className="mt-1 text-3xl font-bold tracking-tight">
             {section.title}
           </h1>
-          <p className="mt-2 max-w-md text-[12px] leading-6 text-white/85">
+          <p className="mt-2 max-w-md text-sm leading-6 hero-muted">
             {section.description}
           </p>
         </div>
       </div>
 
-      {/* Topics */}
+      <div className="platform-card p-3 space-y-3"><input className="w-full rounded-xl border bg-background px-3 py-3 text-sm" type="search" aria-label="Mavzuni qidiring" placeholder="Mavzuni qidiring" value={query} onChange={e=>setQuery(e.target.value)}/><div className="inner-filter">{([["all","Barchasi"],["todo","Bajarilmagan"],["done","Bajarilgan"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}</div></div>
+      <h2 className="text-lg font-bold">Mavzular <span className="text-sm font-normal text-muted-foreground">({topics.length})</span></h2>
+      {!topics.length&&<div className="platform-card p-5 text-center text-muted-foreground">Mos mavzu topilmadi.</div>}
       <div className="grid gap-3">
-        {section.topics.map(topic => {
+        {topics.map(topic => {
           const isCompleted = progress.completedTopics.includes(topic.id)
           const correct = progress.correctByTopic[topic.id] || 0
           const total = progress.totalByTopic[topic.id] || 0
@@ -55,7 +61,7 @@ export default function PresidentSection({
             <button
               key={topic.id}
               onClick={() => onTopicClick(topic)}
-              className="group relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
+              className="group relative overflow-hidden platform-card platform-card-button p-4 text-left"
             >
               <div className="flex items-center gap-4">
                 <div className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-gradient-to-br from-blue-50 to-indigo-100 text-2xl dark:from-blue-950/30 dark:to-indigo-950/20">
@@ -63,14 +69,14 @@ export default function PresidentSection({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold">{topic.title}</h3>
+                    <h3 className="text-base font-bold">{topic.title}</h3>
                     {isCompleted && (
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
                         ✓ {percent}%
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  <p className="mt-1 text-sm leading-5 text-muted-foreground">
                     {topic.description}
                   </p>
                   <p className="mt-1 text-[11px] font-bold text-muted-foreground">

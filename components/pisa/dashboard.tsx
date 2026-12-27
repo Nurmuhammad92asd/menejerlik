@@ -37,10 +37,10 @@ export default function Dashboard({
             </div>
             <div className="flex size-12 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-2xl">🌍</div>
           </div>
-          <div className="mt-7">
+          <div className="mt-4">
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-200">Amaliy savodxonlik</p>
             <h1 className="mt-2 text-[31px] font-bold tracking-tight">PISA akademiyasi</h1>
-            <p className="mt-3 max-w-xl text-[12px] leading-6 text-white/70">
+            <p className="mt-3 max-w-xl text-sm leading-6 hero-muted">
               Avval o'rganing, keyin sinab ko'ring. Tahlil qiling. Dalil toping. Qaror qabul qiling.
             </p>
           </div>
@@ -52,40 +52,16 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* LEADERBOARD — YANGI */}
-      <button
-        onClick={onLeaderboard}
-        className="group relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 p-5 text-left text-white shadow-sm shadow-orange-900/20 transition-all hover:-translate-y-1"
-      >
-        <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-10 -left-10 size-32 rounded-full bg-white/5" />
-        <div className="relative flex items-center gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-[19px] border border-white/10 bg-white/10 text-2xl">
-            🏆
-          </div>
-          <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-yellow-100">
-              PISA LEADERBOARD
-            </p>
-            <h2 className="mt-1 text-lg font-bold">Umumiy reyting</h2>
-            <p className="mt-1 text-xs leading-5 text-white/70">
-              Eng ko'p XP to'plagan o'quvchilar bilan raqobatlashing
-            </p>
-          </div>
-          <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
-        </div>
-      </button>
-
       {/* DOMAINS */}
       <div>
         <div className="mb-4 flex items-end justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">PISA DOMAINS</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Mashqlar</p>
             <h2 className="mt-1 text-xl font-bold">Savodxonlik yo'nalishlari</h2>
           </div>
           <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground">4 yo'nalish</span>
         </div>
-        <div className="grid gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {(Object.entries(DOMAIN_META) as [Domain, typeof DOMAIN_META[Domain]][]).map(([id, item]) => {
             const accuracy = skills[id]
             return (
@@ -97,20 +73,20 @@ export default function Dashboard({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold">{item.title}</h3>
+                      <h3 className="text-base font-bold">{item.title}</h3>
                       <span className="text-xs font-bold text-muted-foreground">{accuracy}%</span>
                     </div>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
+                    <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p>
                     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
                       <div className={`h-full rounded-full bg-gradient-to-r ${item.gradient} transition-all duration-700`} style={{ width: `${accuracy}%` }} />
                     </div>
                   </div>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <button onClick={() => onLearn(id)} className="rounded-xl bg-teal-700 py-2.5 text-[11px] font-bold text-white transition hover:bg-teal-700">
+                  <button onClick={() => onLearn(id)} className="platform-action text-sm">
                     📚 O'rganish
                   </button>
-                  <button onClick={() => onTest(id)} className="rounded-xl border py-2.5 text-[11px] font-bold transition hover:bg-muted">
+                  <button onClick={() => onTest(id)} className="platform-secondary text-sm">
                     🎯 Test
                   </button>
                 </div>
@@ -120,22 +96,51 @@ export default function Dashboard({
         </div>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
       {/* FULL CHALLENGE */}
-      <button onClick={() => onTest(null)} className="group relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-700 via-blue-700 to-cyan-600 p-5 text-left text-white shadow-sm shadow-blue-900/20 transition-all hover:-translate-y-1">
+      <button onClick={() => onTest(null)} className="group relative overflow-hidden rounded-2xl brand-hero p-5 text-left text-white shadow-sm shadow-blue-900/20 transition-all hover:-translate-y-1">
         <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-10 -left-10 size-32 rounded-full bg-white/5" />
         <div className="relative flex items-center gap-4">
           <div className="flex size-14 shrink-0 items-center justify-center rounded-[19px] border border-white/10 bg-white/10 text-2xl">🏆</div>
           <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-100">ULTIMATE CHALLENGE</p>
-            <h2 className="mt-1 text-lg font-bold">PISA Full Challenge</h2>
-            <p className="mt-1 text-xs leading-5 text-white/70">4 yo'nalish. Adaptive engine. 8 daraja. Bitta katta sinov.</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] hero-muted">Aralash sinov</p>
+            <h2 className="mt-1 text-lg font-bold">Barcha yo‘nalishlar sinovi</h2>
+            <p className="mt-1 text-xs leading-5 text-white/70">4 yo‘nalish · 8 daraja · moslashuvchan test</p>
           </div>
           <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
         </div>
       </button>
 
-      {/* SKILL MAP */}
+
+      {/* LEADERBOARD — YANGI */}
+      <button
+        onClick={onLeaderboard}
+        className="group relative overflow-hidden platform-card platform-card-button p-5 text-left"
+      >
+        <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-10 -left-10 size-32 rounded-full bg-white/5" />
+        <div className="relative flex items-center gap-4">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-[19px] bg-accent text-2xl">
+            🏆
+          </div>
+          <div className="flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+              PISA
+            </p>
+            <h2 className="mt-1 text-lg font-bold">Umumiy reyting</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Eng ko'p XP to'plagan o'quvchilar bilan raqobatlashing
+            </p>
+          </div>
+          <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
+        </div>
+      </button>
+
+
+      </div>
+
+      {/*  */}
       <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex items-start justify-between">
           <div>
@@ -156,7 +161,7 @@ export default function Dashboard({
         <div className="flex gap-3">
           <div className="text-xl">💡</div>
           <div>
-            <p className="text-sm font-bold">PISA Academy haqida</p>
+            <p className="text-sm font-bold">PISA mashqlari haqida</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Ushbu tizim PISA frameworklaridan ilhomlangan original mashqlar asosida. Bu OECDning rasmiy PISA testi emas.
             </p>

@@ -98,13 +98,13 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
           <div className="pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-indigo-300/20 blur-2xl" />
           <div className="relative">
             <div className="text-4xl">🧠</div>
-            <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-fuchsia-200">
+            <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] hero-muted">
               {t(lang, 'tagline')}
             </p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">
               {t(lang, 'academyTitle')}
             </h1>
-            <p className="mt-2 max-w-md text-[12px] leading-6 text-white/80">
+            <p className="mt-2 max-w-md text-sm leading-6 hero-muted">
               {t(lang, 'academySubtitle')}
             </p>
 
@@ -121,7 +121,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
             {t(lang, 'chooseGame')}
           </p>
-          <div className="mt-3 grid gap-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {/* Fallacy */}
             <GameCard
               icon="🔍"
@@ -170,7 +170,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
             <div className="text-xl">💡</div>
             <div>
               <p className="text-sm font-bold">{t(lang, 'academyTitle')}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              <p className="mt-1 text-sm leading-5 text-muted-foreground">
                 {lang === 'uz'
                   ? "O'yinlar orqali mantiqiy fikrlashni kuchaytiring. Har bir to'g'ri javob XP beradi."
                   : 'Strengthen logical thinking through games. Every correct answer gives XP.'}

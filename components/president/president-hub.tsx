@@ -35,13 +35,13 @@ export default function PresidentHub({
         <div className="pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-red-300/20 blur-2xl" />
         <div className="relative">
           <div className="text-4xl">🏫</div>
-          <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-yellow-200">
+          <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] hero-muted">
             Kirish imtihoni
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">
             Prezident maktabi
           </h1>
-          <p className="mt-2 max-w-md text-[12px] leading-6 text-white/85">
+          <p className="mt-2 max-w-md text-sm leading-6 hero-muted">
             Har bir bo'lim va mavzu bo'yicha tayyorgarlik. Haqiqiy imtihon
             formatida mashq qiling.
           </p>
@@ -55,7 +55,7 @@ export default function PresidentHub({
       </div>
 
       {/* Sections */}
-      <div className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {sections.map(section => {
           const sectionCompleted = section.topics.filter(t =>
             progress.completedTopics.includes(t.id),
@@ -70,7 +70,7 @@ export default function PresidentHub({
             <button
               key={section.id}
               onClick={() => onSectionClick(section.id)}
-              className="group relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
+              className="group relative overflow-hidden platform-card platform-card-button p-5 text-left"
             >
               <div
                 className={`absolute left-0 top-0 h-full w-1 bg-gradient-to-b ${section.gradient}`}
@@ -83,12 +83,12 @@ export default function PresidentHub({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold">{section.title}</h3>
+                    <h3 className="text-base font-bold">{section.title}</h3>
                     <span className="text-xs font-bold text-muted-foreground">
                       {sectionCompleted}/{sectionTotal}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  <p className="mt-1 text-sm leading-5 text-muted-foreground">
                     {section.description}
                   </p>
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
