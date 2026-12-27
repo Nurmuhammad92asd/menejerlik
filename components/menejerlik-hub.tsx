@@ -7,6 +7,8 @@ import {getStructuredQuestions,type PracticeFormat} from '@/lib/structured-pract
 import {MATERIAL_MODULES,type MaterialFile,type MaterialTopic,type MaterialModule} from '@/lib/material-catalog'
 import {getTelegramUser,getInitData,getWebApp} from '@/lib/telegram'
 import {useHistory} from '@/hooks/use-history'
+import MttCourseMaterials from '@/components/mtt-course-materials'
+import TechnicalCourseMaterials from '@/components/technical-course-materials'
 
 type Sector='school'|'preschool'|'technical'
 type Tab='tests'|'mentor'|'materials'|'live'|'results'|'profile'
@@ -199,10 +201,11 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
 
  {tab==='materials'&&<div className="inner-flow">
  {sector!=='school'?<>
+  {sector==='technical'?<TechnicalCourseMaterials/>:<MttCourseMaterials/>}
+  <h2 className="text-lg font-bold">Mustaqil test mashqlari</h2>
   <SearchField value={query} onChange={setQuery} placeholder="Mavzu yoki modulni qidiring"/>
   {groups.filter(g=>searchable(g.title+' '+g.topics.map(t=>t.title).join(' ')).includes(searchable(query))).length===0&&<EmptyNotice title="Mos mavzu topilmadi" description="Boshqa so‘z bilan qidiring."/>}
   {groups.filter(g=>searchable(g.title+' '+g.topics.map(t=>t.title).join(' ')).includes(searchable(query))).map(g=><Section key={g.id} title={g.title}>{g.topics.filter(t=>!query||searchable(g.title+' '+t.title).includes(searchable(query))).map(t=>{const qs=getTopicQuestions(t.id);return <ContentRow key={t.id} title={t.title} meta={qs.length+' savol · mustaqil mashq'} disabled={!qs.length} onClick={()=>begin({title:t.title,questions:qs,minutes:15,kind:'practice'})}/>})}</Section>)}
-  <p className="text-sm text-muted-foreground">Ushbu yo‘nalish uchun alohida dars fayllari hali yuklanmagan.</p>
  </>:<>
   {module&&<Breadcrumb items={[{name:'Modullar',onClick:()=>{setModule(null);setTopic(null);setPreview(null)}},{name:module.title,...(topic||preview?{onClick:()=>{setTopic(null);setPreview(null)}}:{})},...(topic?[{name:topic.title,...(preview?{onClick:()=>setPreview(null)}:{})}]:[]),...(preview?[{name:'Material'}]:[])]}/>}
   {preview?<div className="inner-flow">
