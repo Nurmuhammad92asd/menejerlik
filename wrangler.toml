@@ -15,3 +15,11 @@ database_id = "24278777-7393-4cb0-acb4-5ad35b5392d0"
 
 [triggers]
 crons = ["* * * * *"]
+
+[[durable_objects.bindings]]
+name = "GROUP_QUIZ_CLOCK"
+class_name = "GroupQuizClock"
+
+[[migrations]]
+tag = "group-quiz-clock-v1"
+new_sqlite_classes = ["GroupQuizClock"]

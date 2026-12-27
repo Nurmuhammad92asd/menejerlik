@@ -68,6 +68,7 @@ import {
 interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  GROUP_QUIZ_CLOCK?: DurableObjectNamespace;
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
 
@@ -1412,6 +1413,7 @@ async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: s
     env.DB.prepare("UPDATE group_quiz_rounds SET status='open',ends_at=? WHERE id=? AND status='sending'").bind(Date.now()+GROUP_QUIZ_DURATION_MS,id),
     env.DB.prepare('UPDATE group_test_settings SET last_sent_date=? WHERE chat_id=? AND ?=0 AND (last_sent_date IS NULL OR last_sent_date<?)').bind(date,chatId,manual?1:0,date)
   ])
+  await wakeGroupQuizClock(env,chatId)
   await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'⏳ Test boshlandi! '+delivered+' ta savolga 1 daqiqa ichida javob bering. Vaqt tugashi bilan to‘g‘ri javoblar va g‘oliblarni e’lon qilaman.'})
   return true
 }
@@ -1432,10 +1434,10 @@ async function groupAnswer(env:Env,cb:TelegramCallbackQuery) {
     .bind(String(cb.from.id),displayName,choice,now,id,chatId,now,position,cb.message.message_id).run()
   await answerCallback(env,cb.id,vote.meta.changes?'✅ Javobingiz qabul qilindi. Natija test oxirida.':'Siz javob bergansiz yoki vaqt tugagan.')
 }
-async function closeGroupQuizzes(env:Env,ready=false){
+async function closeGroupQuizzes(env:Env,ready=false,onlyChatId?:string){
   if(!ready)await ensureGroupSettings(env)
   const now=Date.now()
-  const due=await env.DB.prepare(`SELECT * FROM group_quiz_rounds WHERE (status='open' AND ends_at<=?) OR (status IN ('closing','sending') AND ends_at<=? AND lease_at<?) ORDER BY ends_at LIMIT 15`).bind(now,now,now-GROUP_QUIZ_LEASE_MS).all<GroupQuizRound>()
+  const due=await env.DB.prepare(`SELECT * FROM group_quiz_rounds WHERE ((status='open' AND ends_at<=?) OR (status IN ('closing','sending') AND ends_at<=? AND lease_at<?)) AND (? IS NULL OR chat_id=?) ORDER BY ends_at LIMIT 15`).bind(now,now,now-GROUP_QUIZ_LEASE_MS,onlyChatId??null,onlyChatId??null).all<GroupQuizRound>()
   for(const round of due.results??[]){
     try{
       const claim=await env.DB.prepare(`UPDATE group_quiz_rounds SET status='closing',lease_at=? WHERE id=? AND ends_at<=? AND (status='open' OR (status IN ('closing','sending') AND lease_at<?))`).bind(now,round.id,now,now-GROUP_QUIZ_LEASE_MS).run()
@@ -1494,12 +1496,15 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
         const resumed=await env.DB.prepare("UPDATE group_math_rounds SET status='open',next_at=?,lease_at=0 WHERE id=? AND status='paused'").bind(now,active.id).run()
         if(!resumed.meta.changes)return false
         await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'▶️ '+timedGroupLabel(grade)+' davom ettirildi. Shu savol qayta yuboriladi.'})
+        await wakeGroupQuizClock(env,chatId)
         await tickMathRounds(env,chatId);return true
       }
       if(active.status==='open'&&active.next_pos===1&&active.grade===grade){
         await env.DB.prepare("UPDATE group_math_rounds SET next_at=? WHERE id=? AND status='open' AND next_pos=1 AND lease_at<?").bind(now,active.id,now-55000).run()
+        await wakeGroupQuizClock(env,chatId)
         await tickMathRounds(env,chatId);return true
       }
+      await wakeGroupQuizClock(env,chatId)
       return false
     }
   }
@@ -1520,6 +1525,7 @@ async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:st
   const created=await env.DB.prepare('SELECT id FROM group_math_rounds WHERE id=?').bind(id).first<{id:string}>()
   if(!created)return false
   await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'🏆 '+timedGroupLabel(grade)+' musobaqasi!\n\n'+(grade===0?'30 ta aralash savol.':'30 savol: 24 matematika + 6 mantiqiy.')+' Har savolga taxminan 1 daqiqa. Javob faqat vaqtida va bir marta qabul qilinadi. Natijalar yakunda e’lon qilinadi.\n\nOmad!'})
+  await wakeGroupQuizClock(env,chatId)
   if(manual)await tickMathRounds(env,chatId)
   return true
 }
@@ -1596,7 +1602,7 @@ async function tickMathRounds(env:Env,onlyChatId?:string,ready=false){
       const buttons=['A','B','C','D'].map((letter,j)=>({text:letter,callback_data:'mga:'+round.id+':'+round.next_pos+':'+j}))
       const text=timedQuestionText(round.grade,round.next_pos,q.question,options,60,false)
       const sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:round.chat_id,text,reply_markup:{inline_keyboard:[buttons]}})
-      if(!sent?.message_id){await env.DB.prepare('UPDATE group_math_rounds SET next_at=?,lease_at=0 WHERE id=?').bind(nextMinute(),round.id).run();continue}
+      if(!sent?.message_id){await env.DB.prepare('UPDATE group_math_rounds SET next_at=?,lease_at=0 WHERE id=?').bind(Date.now()+10000,round.id).run();continue}
       const deadline=Date.now()+60000
       await env.DB.batch([
         env.DB.prepare('UPDATE group_math_items SET message_id=?,deadline=? WHERE round_id=? AND position=?').bind(sent.message_id,deadline,round.id,round.next_pos),
@@ -1615,17 +1621,17 @@ async function pauseTimedQuestion(env:Env,round:GroupMathRound,position:number,q
     WHERE id=? AND status='open' AND next_pos=? AND EXISTS(SELECT 1 FROM group_math_items i WHERE i.round_id=? AND i.position=? AND i.message_id=? AND i.deadline-30000<=?)
     AND NOT EXISTS(SELECT 1 FROM group_quiz_votes v WHERE v.round_id=? AND v.position=?)`).bind(position,round.id,position+1,round.id,position,q.message_id,now,round.id,position).run()
   if(!paused.meta.changes)return false
-  const markup={inline_keyboard:[[{text:'▶️ Davom ettirish (admin)',callback_data:'gstart'}]]}
+  const markup={inline_keyboard:[[{text:'▶️ Davom ettirish (admin)',callback_data:'gresume:'+round.id}]]}
   const edited=await telegramRequest(env,'editMessageText',{chat_id:round.chat_id,message_id:q.message_id,text:timedQuestionText(round.grade,position,q.question,JSON.parse(q.options),0,true),reply_markup:markup})
   if(!edited)await sendMessage(env,round.chat_id,'⏸ Test pauzada: 30 soniya ichida javob bo‘lmadi.',markup)
   return true
 }
-async function pulseTimedGroupRounds(env:Env){
+async function pulseTimedGroupRounds(env:Env,onlyChatId?:string){
   const now=Date.now()
   const rows=(await env.DB.prepare(`SELECT r.*,q.message_id,q.deadline,q.question,q.options,
     EXISTS(SELECT 1 FROM group_quiz_votes v WHERE v.round_id=r.id AND v.position=q.position) AS has_vote
     FROM group_math_rounds r LEFT JOIN group_math_items q ON q.round_id=r.id AND q.position=r.next_pos-1
-    WHERE r.status IN ('open','closing') ORDER BY r.next_at LIMIT 6`).all<GroupMathRound&TimedQuestionState&{has_vote:number}>()).results??[]
+    WHERE r.status IN ('open','closing') AND (? IS NULL OR r.chat_id=?) ORDER BY r.next_at LIMIT 6`).bind(onlyChatId??null,onlyChatId??null).all<GroupMathRound&TimedQuestionState&{has_vote:number}>()).results??[]
   let due=false
   for(const r of rows){
     if(r.status==='closing'||!r.message_id||r.deadline<=now){if(r.next_at<=now)due=true;continue}
@@ -1637,9 +1643,30 @@ async function pulseTimedGroupRounds(env:Env){
     const buttons=['A','B','C','D'].map((letter,j)=>({text:letter,callback_data:'mga:'+r.id+':'+position+':'+j}))
     await telegramRequest(env,'editMessageText',{chat_id:r.chat_id,message_id:r.message_id,text:timedQuestionText(r.grade,position,r.question,JSON.parse(r.options),remaining,false),reply_markup:{inline_keyboard:[buttons]}})
   }
-  if(due)await tickMathRounds(env,undefined,true)
+  if(due)await tickMathRounds(env,onlyChatId,true)
 }
 async function runTimedGroupClock(env:Env){
+  if(env.GROUP_QUIZ_CLOCK){
+    await ensureGroupSettings(env);await ensureGroupMath(env)
+    // Cron is a watchdog only. Durable Object alarms own the countdown and wake up on demand.
+    // Rotate the watchdog across groups so a large group list cannot starve the end of the queue.
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS group_clock_watchdog(id INTEGER PRIMARY KEY,cursor TEXT NOT NULL)").run()
+    const checkpoint=await env.DB.prepare("SELECT cursor FROM group_clock_watchdog WHERE id=1").first<{cursor:string}>()
+    const cursor=checkpoint?.cursor??''
+    const active=(await env.DB.prepare(`WITH chats AS (
+      SELECT chat_id FROM group_math_rounds WHERE status IN ('open','closing')
+      UNION SELECT chat_id FROM group_quiz_rounds WHERE status IN ('open','closing','sending')
+      UNION SELECT chat_id FROM group_test_settings WHERE enabled=1)
+      SELECT chat_id FROM chats ORDER BY CASE WHEN chat_id>? THEN 0 ELSE 1 END,chat_id LIMIT 12`).bind(cursor).all<{chat_id:string}>()).results??[]
+    for(const row of active){
+      if(!await wakeGroupQuizClock(env,row.chat_id)){
+        await pulseTimedGroupRounds(env,row.chat_id)
+        await closeGroupQuizzes(env,true,row.chat_id)
+      }
+    }
+    if(active.length)await env.DB.prepare("INSERT INTO group_clock_watchdog(id,cursor) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET cursor=excluded.cursor").bind(active[active.length-1].chat_id).run()
+    return
+  }
   const end=Date.now()+55000
   await tickMathRounds(env)
   await closeGroupQuizzes(env,true)
@@ -1648,6 +1675,91 @@ async function runTimedGroupClock(env:Env){
     await new Promise<void>(resolve=>setTimeout(resolve,10000))
     await pulseTimedGroupRounds(env)
     await closeGroupQuizzes(env,true)
+  }
+}
+// Internal per-chat Durable Object alarm. Its durable alarm survives request completion,
+// Worker restarts, and delayed cron invocations. No new cron trigger is required.
+async function wakeGroupQuizClock(env:Env,chatId:string){
+  if(!env.GROUP_QUIZ_CLOCK)return false
+  try{
+    const stub=env.GROUP_QUIZ_CLOCK.get(env.GROUP_QUIZ_CLOCK.idFromName(chatId))
+    const result=await stub.fetch('https://group-quiz-clock.internal/wake',{method:'POST',body:JSON.stringify({chatId})})
+    return result.ok
+  }catch(error){console.error('Group quiz clock wake failed',error);return false}
+}
+async function nextGroupAlarm(env:Env,chatId:string,now:number){
+  const timed=(await env.DB.prepare(`SELECT r.status,r.next_at,r.lease_at,q.deadline,
+    EXISTS(SELECT 1 FROM group_quiz_votes v WHERE v.round_id=r.id AND v.position=q.position) AS has_vote
+    FROM group_math_rounds r LEFT JOIN group_math_items q ON q.round_id=r.id AND q.position=r.next_pos-1
+    WHERE r.chat_id=? AND r.status IN ('open','closing')`).bind(chatId).all<{status:string;next_at:number;lease_at:number;deadline:number|null;has_vote:number}>()).results??[]
+  const short=await env.DB.prepare(`SELECT MIN(CASE WHEN status='open' THEN ends_at ELSE MAX(ends_at,lease_at+?) END) AS next_at
+    FROM group_quiz_rounds WHERE chat_id=? AND status IN ('open','closing','sending')`).bind(GROUP_QUIZ_LEASE_MS,chatId).first<{next_at:number|null}>()
+  const times=timed.map(r=>{
+    if(r.status==='open'&&r.deadline&&r.deadline>now){
+      return Math.min(now+10000,r.deadline,r.has_vote?r.deadline:r.deadline-30000)
+    }
+    return Math.max(r.next_at,r.lease_at+55000)
+  })
+  if(short?.next_at!=null)times.push(short.next_at)
+  return times.length?Math.max(now+1000,Math.min(...times)):null
+}
+function nextDailyGroupClock(now:number){
+  // Tashkent is UTC+05:00. A newly enabled group within the daily 09:00–09:05 window is eligible.
+  const local=new Date(now+5*3600000)
+  const today=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate(),4,0,0)
+  return now<=today+5*60000?today:today+86400000
+}
+export class GroupQuizClock {
+  constructor(private state:DurableObjectState,private env:Env){}
+  async fetch(request:Request){
+    if(request.method!=='POST'||new URL(request.url).pathname!=='/wake')return new Response('Not found',{status:404})
+    const {chatId}=await request.json() as {chatId?:string}
+    if(!chatId||!/^-[0-9]+$/.test(chatId))return new Response('Invalid group',{status:400})
+    await this.state.storage.put('chatId',chatId)
+    const running=await this.state.storage.getAlarm()
+    // Don't push a countdown backwards, but wake earlier if a manual game starts while a daily alarm is pending.
+    const now=Date.now()
+    if(running===null){
+      await ensureGroupSettings(this.env);await ensureGroupMath(this.env)
+      await this.state.storage.setAlarm(now+2000)
+    }else if(running>now+2000){
+      const pending=await nextGroupAlarm(this.env,chatId,now)
+      if(pending!==null)await this.state.storage.setAlarm(now+2000)
+    }
+    return new Response('OK')
+  }
+  async alarm(){
+    const chatId=await this.state.storage.get<string>('chatId')
+    if(!chatId)return
+    // Each group owns its daily alarm as well as the active countdown.
+    const settings=await this.env.DB.prepare("SELECT direction,enabled FROM group_test_settings WHERE chat_id=?").bind(chatId).first<{direction:string;enabled:number}>()
+    let daily=await this.state.storage.get<number>('dailyAt')
+    const now=Date.now()
+    if(settings?.enabled){
+      if(daily===undefined){daily=nextDailyGroupClock(now);await this.state.storage.put('dailyAt',daily)}
+      if(daily<=now){
+        // Do not start a test from an overdue day. Queue at most once per group/date.
+        if(now-daily<6*60*1000){
+          const bot=await telegramRequest<{id:number}>(this.env,'getMe')
+          if(bot&&await groupAdmin(this.env,Number(chatId),bot.id)){
+            // Inside this object no self-RPC wake is needed.
+            await sendGroupBatch({...this.env,GROUP_QUIZ_CLOCK:undefined},chatId,settings.direction,getTashkentParts().date,false)
+          }
+        }
+        daily=nextDailyGroupClock(now+6*60*1000)
+        await this.state.storage.put('dailyAt',daily)
+      }
+    }else{
+      if(daily!==undefined)await this.state.storage.delete('dailyAt')
+      daily=undefined
+      await tickMathRounds(this.env,chatId,true)
+    }
+    // Each pulse is a separate invocation; no long-running setTimeout loop or HTTP waitUntil.
+    await pulseTimedGroupRounds(this.env,chatId)
+    await closeGroupQuizzes(this.env,true,chatId)
+    const next=await nextGroupAlarm(this.env,chatId,Date.now())
+    const upcoming=[next,daily??null].filter((t):t is number=>t!==null)
+    if(upcoming.length)await this.state.storage.setAlarm(Math.max(Date.now()+1000,Math.min(...upcoming)))
   }
 }
 async function startSavedGroupQuiz(env:Env,chatId:number){
@@ -1664,6 +1776,7 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
     await ensureGroupMath(env)
     const active=(await env.DB.prepare("SELECT * FROM group_math_rounds WHERE chat_id=? AND status IN ('open','closing','paused') ORDER BY next_at").bind(key).all<GroupMathRound>()).results??[]
     if(active.length){
+      await wakeGroupQuizClock(env,key)
       await tickMathRounds(env,key)
       return active.map(r=>timedGroupLabel(r.grade)+': '+(r.status==='closing'?'natijalar hisoblanmoqda':r.status==='paused'?'pauzada; shu yo‘nalishni tanlab /guruh_sinov bosing':'musobaqa davom etmoqda ('+Math.min(30,Math.max(1,r.next_pos-1))+'/30)')).join('\n')+'. Yakunlangach yangi test boshlang.'
     }
@@ -1685,6 +1798,20 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     return true
   }
   const cb=update.callback_query
+  if(cb?.data?.startsWith('gresume:')&&cb.message&&isGroup(cb.message.chat)){
+    const chatId=cb.message.chat.id,key=String(chatId),id=cb.data.slice(8)
+    if(!/^[a-f0-9]{20}$/.test(id)){await answerCallback(env,cb.id,'Tugma yaroqsiz.');return true}
+    const bot=await telegramRequest<{id:number}>(env,'getMe')
+    if(!bot||!await groupAdmin(env,chatId,bot.id)||!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id,'Faqat guruh administratori davom ettira oladi.');return true}
+    await ensureGroupSettings(env);await ensureGroupMath(env)
+    const resumed=await env.DB.prepare(`UPDATE group_math_rounds SET status='open',next_at=?,lease_at=0 WHERE id=? AND chat_id=? AND status='paused'
+      AND EXISTS(SELECT 1 FROM group_test_settings g WHERE g.chat_id=? AND g.enabled=1)`).bind(Date.now(),id,key,key).run()
+    if(!resumed.meta.changes){await answerCallback(env,cb.id,'Test faol yoki eski pauza.');return true}
+    await answerCallback(env,cb.id,'Davom ettirilmoqda.')
+    await wakeGroupQuizClock(env,key)
+    await tickMathRounds(env,key)
+    return true
+  }
   if((cb?.data==='gstart'||cb?.data==='gmenu')&&cb.message&&isGroup(cb.message.chat)){
     const chatId=cb.message.chat.id,bot=await telegramRequest<{id:number}>(env,'getMe')
     if(!bot||!await groupAdmin(env,chatId,bot.id)){await answerCallback(env,cb.id,'Avval botni guruh administratori qiling.');return true}
@@ -1728,6 +1855,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
         env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=? AND token=? AND directions=?').bind(key,token,draft.directions)
       ])
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
+      await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n')+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
       if(selection==='save-start'){
@@ -1739,6 +1867,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
         env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=? AND EXISTS (SELECT 1 FROM group_test_drafts WHERE chat_id=? AND token=?)').bind(key,key,token),
         env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=? AND token=?').bind(key,token)
       ])
+      await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'To‘xtatildi')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'⏸ Avtomatik testlar to‘xtatildi. /guruh_test orqali qayta yoqing.',reply_markup:{inline_keyboard:[]}})
     }else if(selection==='all'||selection==='clear'||selection==='grade-back'||selection==='grade-remove'||/^grade-(?:[1-9]|10|11)$/.test(selection)||isGroupDirection(selection)){
@@ -1793,6 +1922,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   return false
 }
 async function scheduledGroups(env:Env,date:string){
+  // Daily alarms are owned by each enabled group's Durable Object. Legacy cron remains a fallback.
+  if(env.GROUP_QUIZ_CLOCK)return
   await ensureGroupSettings(env)
   const rows=await env.DB.prepare('SELECT chat_id,direction FROM group_test_settings WHERE enabled=1').all<{chat_id:string;direction:string}>()
   const bot=await telegramRequest<{id:number}>(env,'getMe')
@@ -4108,7 +4239,8 @@ async function healthResponse(
     },
 
     cron:
-      "0 * * * *",
+      "* * * * *",
+    groupQuizClock: { configured:Boolean(env.GROUP_QUIZ_CLOCK), countdownSeconds:10, questionSeconds:60, idlePauseSeconds:30 },
 
     challenge: {
       startHour:
