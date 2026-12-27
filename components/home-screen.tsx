@@ -401,6 +401,20 @@ export function HomeScreen({
       </section>
 
 
+      <section className="rounded-2xl border border-emerald-500/25 bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Users className="size-6" /></div>
+          <div>
+            <h2 className="font-bold">Guruhingizda bepul test musobaqasi</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Botni guruhga qo‘shing, administrator qiling va guruhda /start orqali sinf hamda fanlarni tanlang. 30 ta test va jonli reyting.</p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href="https://t.me/topmenejerbot?startgroup=week10k" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white">+ Guruhga qo‘shish</a>
+          <a href={'https://t.me/share/url?url='+encodeURIComponent('https://t.me/topmenejerbot?start=week10k')+'&text='+encodeURIComponent('Guruhingizda bepul 30 ta test va reytingli musobaqa! Botni admin qiling va /start bosing.')} target="_blank" rel="noopener noreferrer" className="rounded-xl border px-4 py-2.5 text-sm font-semibold">Ulashish</a>
+        </div>
+      </section>
+
       {/* =================================================
           SEARCH
       ================================================= */}

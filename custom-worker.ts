@@ -633,8 +633,20 @@ function getMiniAppStartLink(
 }
 
 
+const GROWTH_GOAL = 10000;
+const GROWTH_URL = 'https://t.me/'+BOT_USERNAME+'?start=week10k';
+const GROWTH_GROUP_URL = 'https://t.me/'+BOT_USERNAME+'?startgroup=week10k';
+const GROWTH_SHARE_TEXT = '🎓 Bepul bilim musobaqasi! Botni guruhga qo‘shing, admin qiling, /start orqali sinf va fanlarni tanlang. 30 ta test, jonli reyting va g‘oliblar!';
+const growthShareUrl = () => 'https://t.me/share/url?url='+encodeURIComponent(GROWTH_URL)+'&text='+encodeURIComponent(GROWTH_SHARE_TEXT);
+function growthButtons() {
+  return [[{text:'➕ GURUHGA QO‘SHISH',url:GROWTH_GROUP_URL}],[{text:'📣 Do‘stlarga ulashish',url:growthShareUrl()}]];
+}
+const GROUP_GUIDE = '<b>🏆 Guruhingizda bepul test musobaqasi!</b>\n\n1️⃣ «GURUHGA QO‘SHISH» tugmasini bosing va guruhni tanlang.\n2️⃣ Botni administrator qiling.\n3️⃣ Guruh admini /start yozib yo‘nalish, sinf va fanlarni tanlaydi.\n4️⃣ Musobaqani boshlang: 30 ta savol, har biriga 60 soniya, yakunda reyting va g‘oliblar.\n\nO‘quvchilar, pedagoglar, direktorlar, bog‘cha va texnikum yo‘nalishlari mavjud. Istalgan vaqtda boshlash mumkin.';
+async function sendGrowthGuide(env:Env,chatId:number) {
+  await sendMessage(env,chatId,GROUP_GUIDE,{inline_keyboard:growthButtons()});
+}
 function accessKeyboard() {
-  return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }]] };
+  return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],...growthButtons()] };
 }
 
 /* =========================================================
@@ -903,9 +915,13 @@ async function trackBotActivity(env:Env,user:TelegramUser|undefined) {
 async function botStatistics(env:Env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_activity (telegram_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)').run();
   const now=Date.now();
-  const stats=await env.DB.prepare('SELECT COUNT(*) AS tracked, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS day, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS month FROM bot_activity').bind(now-86400000,now-30*86400000).first<{tracked:number;day:number;month:number}>();
+  const stats=await env.DB.prepare('SELECT COUNT(*) AS tracked, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS day, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS week, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS month FROM bot_activity').bind(now-86400000,now-7*86400000,now-30*86400000).first<{tracked:number;day:number;week:number;month:number}>();
   const registered=await env.DB.prepare("SELECT COUNT(*) AS total FROM bot_users WHERE phone IS NOT NULL AND LENGTH(TRIM(phone))>=7").first<{total:number}>();
-  return {registered:registered?.total??0,day:stats?.day??0,month:stats?.month??0};
+  let campaign:number|null=null;
+  try { const c=await env.DB.prepare('SELECT COUNT(*) AS total FROM growth_campaign_starts').first<{total:number}>(); campaign=c?.total??0; } catch {}
+  let groups:number|null=null;
+  try { const g=await env.DB.prepare('SELECT COUNT(*) AS total FROM group_test_settings WHERE enabled=1').first<{total:number}>(); groups=g?.total??0; } catch {}
+  return {registered:registered?.total??0,day:stats?.day??0,week:stats?.week??0,month:stats?.month??0,groups,campaign};
 }
 async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: number, intro?: string) {
   const status = await getAccessStatus(env, telegramUser.id);
@@ -915,10 +931,11 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
     await sendMessage(env, chatId,
       "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
       phoneKeyboard());
+    await sendGrowthGuide(env,chatId);
     return;
   }
   await sendMessage(env, chatId,
-    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul."+countLine,
+    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.\n\n🏆 Yangilik: botni guruhga qo‘shib bepul musobaqa o‘tkazing! Botni admin qiling, guruhda /start bosing. Batafsil: /guruh."+countLine,
     accessKeyboard());
 }
 
@@ -931,6 +948,12 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
 async function handleStart(env: Env, message: TelegramMessage) {
   if (!message.from || message.chat.type !== "private") return;
   await ensureAccessTables(env);
+  if(message.text?.trim().split(/\s+/)[1]==='week10k'){
+    try {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS growth_campaign_starts (telegram_id INTEGER PRIMARY KEY, first_seen INTEGER NOT NULL)').run();
+      await env.DB.prepare('INSERT OR IGNORE INTO growth_campaign_starts(telegram_id,first_seen) VALUES(?,?)').bind(message.from.id,Date.now()).run();
+    } catch(error){console.error('Campaign tracking failed',error);}
+  }
   await sendAccessPanel(env, message.from, message.chat.id);
 }
 
@@ -1034,7 +1057,7 @@ async function handleStatus(
 ========================================================= */
 
 async function handleReferral(env: Env, message: TelegramMessage) {
-  await handleStart(env, message);
+  await sendGrowthGuide(env,message.chat.id);
 }
 
 /* =========================================================
@@ -1075,7 +1098,7 @@ async function handleText(
     case "/statistika": {
       try {
         const stats=await botStatistics(env);
-        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+'\n\nFaollik yangi kuzatuv boshlanganidan hisoblanadi; bot va Mini App bo‘yicha takrorlanmagan foydalanuvchilar.');
+        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 7 kunda faol: '+stats.week.toLocaleString('uz-UZ')+'\n🎯 Haftalik maqsad: '+GROWTH_GOAL.toLocaleString('uz-UZ')+' ('+(stats.week/GROWTH_GOAL*100).toFixed(1)+'%)'+(stats.groups===null?'':'\n👥 Testlari yoqilgan guruhlar: '+stats.groups.toLocaleString('uz-UZ'))+(stats.campaign===null?'':'\n📣 Kampaniya havolasi orqali boshlaganlar: '+stats.campaign.toLocaleString('uz-UZ'))+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+'\n\nFaollik yangi kuzatuv boshlanganidan hisoblanadi; bot va Mini App bo‘yicha takrorlanmagan foydalanuvchilar.');
       } catch { await sendMessage(env,message.chat.id,'Statistika vaqtincha mavjud emas.'); }
       return;
     }
@@ -1087,6 +1110,7 @@ async function handleText(
       );
       return;
 
+    case "/guruh":
     case "/ref":
     case "/referral":
       await handleReferral(
@@ -1107,11 +1131,13 @@ async function handleText(
 /start — boshlash
 /status — holatni ko‘rish
 /stats — foydalanuvchilar soni
+/guruh — guruhga qo‘shish va musobaqa yo‘riqnomasi
+/ref — botni ulashish
 /test — platformani ochish
 /help — yordam
 
-Kirish bepul. Faqat telefon raqamingizni tasdiqlang.
-`.trim()
+Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh testlari uchun botni administrator qiling.
+`.trim(), {inline_keyboard:growthButtons()}
       );
       return;
 
@@ -1346,7 +1372,7 @@ async function showGroupStartKeyboard(env:Env,chatId:number){
 }
 async function welcomeGroup(env:Env,chatId:number,botIsAdmin:boolean){
   if(!botIsAdmin){await sendMessage(env,chatId,'👋 Assalomu alaykum! Testlarni yoqish uchun botni guruh administratori qiling.');return}
-  await sendMessage(env,chatId,'👋 Assalomu alaykum! Menejerlik botiga xush kelibsiz. Testlar bepul. Admin /start orqali test tanlaydi.',groupStartKeyboard())
+  await sendMessage(env,chatId,'👋 Assalomu alaykum! Bu guruhda bepul test musobaqasi o‘tkazish mumkin. Admin /start orqali yo‘nalish, sinf va fanlarni tanlaydi. 30 ta savol, har biriga 60 soniya. Yakunda reyting va g‘oliblar! /guruh_yordam — yo‘riqnoma.',groupStartKeyboard())
   await groupMenu(env,chatId)
 }
 async function groupAdmin(env: Env, chatId: number, userId: number) {
@@ -1461,7 +1487,7 @@ async function clearGroupQuestionButtons(env:Env,chatId:string,messageId:number)
   await telegramRequest(env,'editMessageReplyMarkup',{chat_id:chatId,message_id:messageId,reply_markup:{inline_keyboard:[]}})
 }
 function groupInviteKeyboard() {
-  return {inline_keyboard:[[{text:'📚 Bepul testlar guruhi',url:GROUP_URL}],[{text:'🎓 Menejerlik botini ochish',url:'https://t.me/'+BOT_USERNAME}]]}
+  return {inline_keyboard:[[{text:'📚 Bepul testlar guruhi',url:GROUP_URL}],[{text:'🎓 Menejerlik botini ochish',url:GROWTH_URL}],...growthButtons()]}
 }
 async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: string, date: string, manual=false) {
   const directions=parseGroupDirections(rawDirections).filter(d=>d==='technical')
@@ -4426,7 +4452,12 @@ async function ensureGroupBotCommands(env:Env){
     const commands=[...required,...(type==='all_chat_administrators'?adminCommands:[]),...existing.filter(c=>!managed.has(c.command))]
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
-  return true
+  const scope={type:'all_private_chats'}
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
+  if(!existing)return false
+  const names=new Set(privateCommands.map(c=>c.command))
+  return await telegramRequest<boolean>(env,'setMyCommands',{scope,commands:[...privateCommands,...existing.filter(c=>!names.has(c.command))]})===true
 }
 async function repairTelegramWebhook(env: Env, _onDemand = false) {
   await ensureWebhookState(env);
@@ -4446,7 +4477,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v7-school-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v8-growth-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
