@@ -5,13 +5,14 @@ import { getInitData } from '@/lib/telegram'
 
 type Question = {question:string;options:string[];answer:number;explanation:string}
 type Practice = {id?:string;day?:string;subject:string;questions:Question[]}
-type Status = {configured:boolean;automated:boolean;dailyBatches:number;subjects:string[];practice:Practice[];report?:{recommendations:string[]}|null}
+type Status = {configured:boolean;admin?:boolean;userLimit:number;globalLimit:number;remaining:number;maxUserLimit?:number;maxGlobalLimit?:number;automated:boolean;dailyBatches:number;subjects:string[];practice:Practice[];report?:{recommendations:string[]}|null}
 const card='platform-card rounded-2xl border border-border bg-card text-card-foreground p-4'
 const btn='rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-40'
 const field='w-full rounded-xl border border-input bg-background p-3'
 export function AIAssistant({onBack}:{onBack:()=>void}){
   const [status,setStatus]=useState<Status|null>(null)
-  const [key,setKey]=useState(''),[question,setQuestion]=useState(''),[answer,setAnswer]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+  const [userLimit,setUserLimit]=useState(''),[globalLimit,setGlobalLimit]=useState('')
+  const [question,setQuestion]=useState(''),[answer,setAnswer]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
   const [mode,setMode]=useState<'chat'|'test'>('chat'),[subject,setSubject]=useState('Matematika'),[grade,setGrade]=useState(5)
   const [count,setCount]=useState(10),[difficulty,setDifficulty]=useState('o‘rta'),[topic,setTopic]=useState(''),[filter,setFilter]=useState('')
   const general=['Maktab direktorlari','Maktabgacha ta’lim','Texnikum','Mantiq va IQ','PISA','Prezident maktabi','Pedagoglar va attestatsiya'].includes(subject)
@@ -25,17 +26,17 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
     if(!response.ok)throw new Error(data.error||'AI xizmatiga ulanishda xato.')
     return data
   }
-  useEffect(()=>{let live=true;call().then(data=>{if(live)setStatus(data)}).catch(e=>{if(live)setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')});return()=>{live=false}},[])
+  useEffect(()=>{let live=true;call().then(data=>{if(live){setStatus(data);setUserLimit(String(data.userLimit));setGlobalLimit(String(data.globalLimit))}}).catch(e=>{if(live)setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')});return()=>{live=false}},[])
   function start(p:Practice){setPractice(p);setIndex(0);setAnswers({})}
   async function submit(e:FormEvent){
     e.preventDefault();if(busy)return
     setBusy(true);setAnswer('');setError('')
     try{
-      const data=await call({mode,key:key.trim(),question:question.trim(),subject,grade:selectedGrade,count,difficulty,topic:topic.trim()})
+      const data=await call({mode,question:question.trim(),subject,grade:selectedGrade,count,difficulty,topic:topic.trim()})
       if(data.practice)start(data.practice)
       else setAnswer(data.answer)
     }catch(e){setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')}
-    finally{setBusy(false)}
+    finally{setBusy(false);call().then(setStatus).catch(()=>{})}
   }
   const q=practice?.questions[index],done=practice&&index>=practice.questions.length
   const score=practice?.questions.filter((q,i)=>answers[i]===q.answer).length??0
@@ -69,17 +70,23 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
             <button type="button" className={mode==='chat'?btn:field} onClick={()=>setMode('chat')}>AI yordamchi</button>
             <button type="button" className={mode==='test'?btn:field} onClick={()=>setMode('test')}>Test yaratish</button>
           </div>
-          <label className="block text-sm font-medium">Shaxsiy OmniRoute API kaliti<input type="password" autoComplete="off" value={key} onChange={e=>setKey(e.target.value)} className={field+' mt-1'} required maxLength={512}/></label>
-          <p className="text-xs text-muted-foreground">Kalit saqlanmaydi; shaxsiy OmniRoute hisobingiz orqali yuboriladi. Ulanish xarajati provayder hisobiga bog‘liq. Maxfiy ma’lumot yubormang.</p>
+          {status?.configured&&<p className="text-sm text-muted-foreground">Bugungi AI so‘rovlari: {status.remaining} / {status.userLimit} qoldi. Maxfiy ma’lumot yubormang.</p>}
           {mode==='chat'?<label className="block text-sm font-medium">Savolingiz<textarea value={question} onChange={e=>setQuestion(e.target.value)} rows={4} maxLength={2000} required className={field+' mt-1'}/></label>:<>
             <label className="block text-sm font-medium">Fan yoki yo‘nalish<select value={subject} onChange={e=>setSubject(e.target.value)} className={field+' mt-1'}>{(status?.subjects??['Matematika']).map(s=><option key={s}>{s}</option>)}</select></label>
             {!general&&<label className="block text-sm font-medium">Sinf<select className={field+' mt-1'} value={selectedGrade} onChange={e=>setGrade(Number(e.target.value))}>{Array.from({length:maxGrade-minGrade+1},(_,i)=>minGrade+i).map(i=><option key={i} value={i}>{i}-sinf</option>)}</select></label>}
             <label className="block text-sm font-medium">Mavzu (ixtiyoriy)<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} maxLength={150} placeholder="Masalan, kasrlar"/></label>
             <div className="grid grid-cols-2 gap-2"><label className="text-sm font-medium">Savollar soni<select className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}>{[10,20,30].map(n=><option key={n} value={n}>{n} ta</option>)}</select></label><label className="text-sm font-medium">Daraja<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="oson">Oson</option><option value="o‘rta">O‘rta</option><option value="murakkab">Murakkab</option></select></label></div>
           </>}
-          <button className={btn+' w-full'} disabled={busy||!status?.configured}>{busy?'AI tayyorlamoqda…':mode==='chat'?'Savol berish':count+' ta test yaratish'}</button>
+          <button className={btn+' w-full'} disabled={busy||!status?.configured||status.remaining===0}>{busy?'AI tayyorlamoqda…':mode==='chat'?'Savol berish':count+' ta test yaratish'}</button>
         </form>
         {answer&&<article className={card+' whitespace-pre-wrap leading-relaxed'}>{answer}</article>}
+        {status?.admin&&<form className={card+' space-y-3'} onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError('');try{await call({mode:'limits',userLimit:Number(userLimit),globalLimit:Number(globalLimit)});setStatus(await call())}catch(e){setError(e instanceof Error?e.message:'Saqlanmadi.')}finally{setBusy(false)}}}>
+          <h2 className="font-bold">Administrator: AI limitlari</h2>
+          <label className="block text-sm">Bir foydalanuvchi uchun kunlik so‘rov<input className={field} type="number" min={0} max={status.maxUserLimit} required value={userLimit} onChange={e=>setUserLimit(e.target.value)}/></label>
+          <label className="block text-sm">Platforma uchun kunlik so‘rov<input className={field} type="number" min={0} max={status.maxGlobalLimit} required value={globalLimit} onChange={e=>setGlobalLimit(e.target.value)}/></label>
+          <button className={btn+' w-full'} disabled={busy}>Limitlarni saqlash</button>
+          <p className="text-xs text-muted-foreground">0 — AI so‘rovlarini vaqtincha to‘xtatish. Tayyor testlar ishlashda davom etadi.</p>
+        </form>}
         {status?.report&&<section className={card+' space-y-2'}><h2 className="font-bold">Administrator: AI takomillashtirish tavsiyalari</h2>{status.report.recommendations.map((r,i)=><p key={i} className="text-sm">• {r}</p>)}<p className="text-xs text-slate-500">Kod va deploy avtomatik o‘zgartirilmaydi.</p></section>}
       </>}
     </div>

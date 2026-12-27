@@ -889,16 +889,33 @@ async function getAccessStatus(env: Env, telegramId: number) {
    ACCESS PANEL
 ========================================================= */
 
+async function trackBotActivity(env:Env,user:TelegramUser|undefined) {
+  if(!user||user.is_bot||!Number.isSafeInteger(user.id)||user.id<=0)return;
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_activity (telegram_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)').run();
+    const now=Date.now();
+    await env.DB.prepare('INSERT INTO bot_activity(telegram_id,last_seen) VALUES(?,?) ON CONFLICT(telegram_id) DO UPDATE SET last_seen=excluded.last_seen WHERE bot_activity.last_seen<?').bind(user.id,now,now-60000).run();
+  } catch(error){console.error('Bot activity tracking failed',error);}
+}
+async function botStatistics(env:Env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_activity (telegram_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)').run();
+  const now=Date.now();
+  const stats=await env.DB.prepare('SELECT COUNT(*) AS tracked, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS day, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS month FROM bot_activity').bind(now-86400000,now-30*86400000).first<{tracked:number;day:number;month:number}>();
+  const registered=await env.DB.prepare("SELECT COUNT(*) AS total FROM bot_users WHERE phone IS NOT NULL AND LENGTH(TRIM(phone))>=7").first<{total:number}>();
+  return {registered:registered?.total??0,day:stats?.day??0,month:stats?.month??0};
+}
 async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: number, intro?: string) {
   const status = await getAccessStatus(env, telegramUser.id);
+  let countLine='';
+  try{const stats=await botStatistics(env);countLine='\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+' ta\n📊 Batafsil: /stats';}catch{}
   if (!status.phoneVerified) {
     await sendMessage(env, chatId,
-      "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi.",
+      "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
       phoneKeyboard());
     return;
   }
   await sendMessage(env, chatId,
-    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.",
+    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul."+countLine,
     accessKeyboard());
 }
 
@@ -1051,6 +1068,15 @@ async function handleText(
       );
       return;
 
+    case "/stats":
+    case "/statistika": {
+      try {
+        const stats=await botStatistics(env);
+        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+'\n\nFaollik yangi kuzatuv boshlanganidan hisoblanadi; bot va Mini App bo‘yicha takrorlanmagan foydalanuvchilar.');
+      } catch { await sendMessage(env,message.chat.id,'Statistika vaqtincha mavjud emas.'); }
+      return;
+    }
+
     case "/status":
       await handleStatus(
         env,
@@ -1077,6 +1103,7 @@ async function handleText(
 
 /start — boshlash
 /status — holatni ko‘rish
+/stats — foydalanuvchilar soni
 /test — platformani ochish
 /help — yordam
 
@@ -2445,7 +2472,14 @@ async function processTelegramUpdate(
   update: TelegramUpdate
 ) {
   try {
-    if(await groupUpdate(env,update))return;
+    if(await groupUpdate(env,update)){
+      if(update.poll_answer?.option_ids?.length)await trackBotActivity(env,update.poll_answer.user);
+      else if(update.callback_query)await trackBotActivity(env,update.callback_query.from);
+      else if(update.message?.text&&!update.message.sender_chat){const command=update.message.text.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting)(?:@(\w+))?(?:\s|$)/i);if(command&&(!command[2]||command[2].toLowerCase()===BOT_USERNAME.toLowerCase()))await trackBotActivity(env,update.message.from);}
+      return;
+    }
+    if(update.message?.chat.type==='private')await trackBotActivity(env,update.message.from);
+    else if(update.callback_query?.message?.chat.type==='private')await trackBotActivity(env,update.callback_query.from);
     if (
       update.callback_query
     ) {
@@ -3675,6 +3709,7 @@ async function authenticateMiniAppUser(
       user.id
     );
 
+  await trackBotActivity(env,user);
   return {
     user,
     access,

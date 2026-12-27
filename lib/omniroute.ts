@@ -6,7 +6,10 @@ export interface OmniRouteEnv {
   OMNIROUTE_SYSTEM_KEY?: string
   AI_AUTOGENERATE?: string
   AI_DAILY_BATCHES?: string
-  AI_PERSONAL_KEYS_READY?: string
+  OMNIROUTE_USER_KEY?: string
+  AI_FREE_ROUTE_READY?: string
+  AI_USER_DAILY_LIMIT?: string
+  AI_GLOBAL_DAILY_LIMIT?: string
   AI_ADMIN_TELEGRAM_ID?: string
 }
 export type AIQuestion = { question: string; options: string[]; answer: number; explanation: string }
@@ -18,6 +21,10 @@ export const aiSubjects: readonly string[] = subjects
 const difficulties=['oson','o‘rta','murakkab'] as const
 const gradeBounds=(subject:string):[number,number]=>[({Fizika:7,Kimyo:7,Biologiya:5,Geografiya:5,Tarix:5,'Rus tili':2,Informatika:5} as Record<string,number>)[subject]??1,subject==='O‘qish savodxonligi'?4:subject==='Tabiiy fanlar'?6:11]
 export function dailyBatchCount(env:OmniRouteEnv){const n=Number(env.AI_DAILY_BATCHES??'1');return Number.isInteger(n)&&n>=1&&n<=24?n:1}
+function boundedLimit(value:string|undefined,fallback:number,max:number){const n=Number(value??fallback);return Number.isInteger(n)&&n>=0&&n<=max?n:fallback}
+export function userDailyLimit(env:OmniRouteEnv){return boundedLimit(env.AI_USER_DAILY_LIMIT,10,100)}
+export function globalDailyLimit(env:OmniRouteEnv){return boundedLimit(env.AI_GLOBAL_DAILY_LIMIT,100,10000)}
+export function sharedReady(env:OmniRouteEnv){return configured(env)&&env.AI_FREE_ROUTE_READY==='true'&&Boolean(env.OMNIROUTE_USER_KEY)&&env.OMNIROUTE_USER_KEY!==env.OMNIROUTE_SYSTEM_KEY}
 const dayKey = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)
 const fail = (message:string,status=400) => Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}})
 const success = (data:unknown) => Response.json(data,{headers:{'Cache-Control':'no-store'}})
@@ -58,11 +65,19 @@ function promptFor(subject:string,count:number){return subject+' bo‘yicha '+co
 async function ensure(env:OmniRouteEnv){
   await env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_daily_usage (day TEXT NOT NULL,user_id TEXT NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(day,user_id))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_limit_settings (id INTEGER PRIMARY KEY CHECK(id=1), user_limit INTEGER NOT NULL, global_limit INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_daily_practice (day TEXT PRIMARY KEY,subject TEXT NOT NULL,state TEXT NOT NULL,payload TEXT,report TEXT)'),
   ])
 }
-async function limit(env:OmniRouteEnv,userId:string){
-  const result=await env.DB.prepare('INSERT INTO ai_daily_usage(day,user_id,count) VALUES(?,?,1) ON CONFLICT(day,user_id) DO UPDATE SET count=count+1 WHERE count<10').bind(dayKey(),userId).run()
+async function limits(env:OmniRouteEnv){
+  const row=await env.DB.prepare('SELECT user_limit,global_limit FROM ai_limit_settings WHERE id=1').first<{user_limit:number;global_limit:number}>()
+  return {userLimit:Math.min(userDailyLimit(env),row?.user_limit??userDailyLimit(env)),globalLimit:Math.min(globalDailyLimit(env),row?.global_limit??globalDailyLimit(env))}
+}
+async function limit(env:OmniRouteEnv,userId:string,userLimit:number,globalLimit:number){
+  if(userLimit<=0||globalLimit<=0)return false
+  const day=dayKey()
+  // One atomic D1 statement enforces both ceilings, including concurrent callers.
+  const result=await env.DB.prepare('INSERT INTO ai_daily_usage(day,user_id,count) SELECT ?,?,1 WHERE (SELECT COALESCE(SUM(count),0) FROM ai_daily_usage WHERE day=?)<? ON CONFLICT(day,user_id) DO UPDATE SET count=count+1 WHERE count<?').bind(day,userId,day,globalLimit,userLimit).run()
   return (result.meta.changes??0)>0
 }
 export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Promise<Response>{
@@ -76,17 +91,23 @@ export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Prom
         const row=await env.DB.prepare("SELECT report FROM ai_daily_practice WHERE state='published' ORDER BY day DESC LIMIT 1").first<{report:string}>()
         if(row?.report)report=JSON.parse(row.report)
       }
-      return success({configured:configured(env)&&env.AI_PERSONAL_KEYS_READY==='true',automated:env.AI_AUTOGENERATE==='true'&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&configured(env),dailyBatches:dailyBatchCount(env),admin,subjects,practice:(rows.results??[]).map(row=>({id:row.day,day:row.day.slice(0,10),...JSON.parse(row.payload)})),report})
+      const caps=await limits(env)
+      const usage=await env.DB.prepare('SELECT count FROM ai_daily_usage WHERE day=? AND user_id=?').bind(dayKey(),userId).first<{count:number}>()
+      return success({configured:sharedReady(env),...caps,remaining:Math.max(0,caps.userLimit-(usage?.count??0)),...(admin?{maxUserLimit:userDailyLimit(env),maxGlobalLimit:globalDailyLimit(env)}:{}),automated:env.AI_AUTOGENERATE==='true'&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&configured(env),dailyBatches:dailyBatchCount(env),admin,subjects,practice:(rows.results??[]).map(row=>({id:row.day,day:row.day.slice(0,10),...JSON.parse(row.payload)})),report})
     }
     if(request.method!=='POST')return fail('Usul ruxsat etilmagan.',405)
-    if(!configured(env)||env.AI_PERSONAL_KEYS_READY!=='true')return fail('Shaxsiy AI ulanishlari hali sozlanmagan.',503)
     const input=await request.text()
     if(input.length>9000)return fail('So‘rov juda uzun.',413)
-    const body=JSON.parse(input) as {key?:unknown;question?:unknown;mode?:unknown;subject?:unknown;grade?:unknown;difficulty?:unknown;count?:unknown;topic?:unknown}
-    if(!bounded(body.key,8,512)||/\s/.test(body.key))return fail('Shaxsiy OmniRoute API kalitingizni kiriting.')
-    const key=body.key.trim()
-    // Never let a user reuse the automation credential even by accident.
-    if(env.OMNIROUTE_SYSTEM_KEY&&key===env.OMNIROUTE_SYSTEM_KEY)return fail('Avtomatik tizim kaliti foydalanuvchi uchun ruxsat etilmagan.',403)
+    const body=JSON.parse(input) as {question?:unknown;mode?:unknown;subject?:unknown;grade?:unknown;difficulty?:unknown;count?:unknown;topic?:unknown;userLimit?:unknown;globalLimit?:unknown}
+    if(body.mode==='limits'){
+      if(!admin)return fail('Faqat administrator uchun.',403)
+      if(!Number.isInteger(body.userLimit)||Number(body.userLimit)<0||Number(body.userLimit)>userDailyLimit(env)||!Number.isInteger(body.globalLimit)||Number(body.globalLimit)<0||Number(body.globalLimit)>globalDailyLimit(env))return fail('Limit ruxsat etilgan chegaradan oshmasin.')
+      await ensure(env)
+      await env.DB.prepare('INSERT INTO ai_limit_settings(id,user_limit,global_limit) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET user_limit=excluded.user_limit,global_limit=excluded.global_limit').bind(body.userLimit,body.globalLimit).run()
+      return success({ok:true})
+    }
+    if(!sharedReady(env))return fail('AI xizmati hali administrator tomonidan sozlanmagan.',503)
+    const key=env.OMNIROUTE_USER_KEY!
     let label='',count=10,extra=''
     if(body.mode==='test'){
       if(typeof body.subject!=='string'||!subjects.includes(body.subject))return fail('Yo‘nalishni tanlang.')
@@ -103,7 +124,8 @@ export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Prom
       label=subjectLabel(body.subject,Number(body.grade))
     }else if(body.mode!=='chat'||!bounded(body.question,1,2000))return fail('Savol 1–2000 belgidan iborat bo‘lishi kerak.')
     await ensure(env)
-    if(!await limit(env,userId))return fail('Bugungi 10 ta AI so‘rov limitingiz tugadi.',429)
+    const caps=await limits(env)
+    if(!await limit(env,userId,caps.userLimit,caps.globalLimit))return fail('Bugungi shaxsiy yoki platforma AI limiti tugadi.',429)
     if(body.mode==='test'){
       const raw=parseAI(await requestOmniRoute(env,key,instructions,promptFor(label,count)+extra,Math.min(10000,350*count))) as {questions:unknown}
       return success({practice:{subject:label,questions:validatePractice(raw.questions,count)}})
