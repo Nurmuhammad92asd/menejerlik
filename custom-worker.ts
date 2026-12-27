@@ -1,7 +1,7 @@
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
 import { SCHOOL_SUBJECTS, schoolSubjects, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
-import { aiApi, generateDailyPractice, type OmniRouteEnv } from './lib/omniroute';
+import { aiApi, generateDailyPractice, configured as aiConfigured, sharedReady as aiSharedReady, type OmniRouteEnv } from './lib/omniroute';
 import { DurableObject } from 'cloudflare:workers';
 import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions, attestationBank } from './lib/attestation-practice';
 import { GROUP_MATH_BANK, sampleMathQuestions } from './lib/group-math-bank';
@@ -4520,9 +4520,22 @@ async function healthResponse(
   let repairFailed = false;
   try { await repairTelegramWebhook(env, true); } catch { repairFailed = true; }
 
+  // Public aggregates only: the same counts already available in the bot's /stats command.
+  // Do not expose user identifiers, provider URLs, keys, or database errors.
+  let growth: Awaited<ReturnType<typeof botStatistics>> | null = null;
+  let databaseReachable = false;
+  try { await env.DB.prepare('SELECT 1 AS ok').first(); databaseReachable = true; } catch {}
+  if(databaseReachable){
+    try { await ensureAccessTables(env); growth = await botStatistics(env); } catch {}
+  }
+
   return json({
     ok:
-      true,
+      databaseReachable,
+
+    growth: growth === null ? null : {...growth,weeklyGoal:GROWTH_GOAL},
+    databaseReachable,
+    ai: {providerConfigured:aiConfigured(env),sharedRouteConfigured:aiSharedReady(env),dailyGenerationConfigured:aiConfigured(env)&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&env.AI_AUTOGENERATE==='true'},
 
     service:
       "menejerlik-worker",
