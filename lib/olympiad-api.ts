@@ -1,6 +1,8 @@
 import { ATTESTATION_TRACKS, attestationBank } from './attestation-practice'
 import { SCHOOL_SUBJECTS, schoolSubjects, schoolSubjectPool, type SchoolSubject } from './school-bank'
 import { randomSample } from './bank-expansion'
+import { awardPdf } from './olympiad-pdf'
+import type { Cert } from './olympiad-certificate'
 import { weekInfo, stageEnd, validName, validSchool, trackId, fullName, STAGES, QUEST_COUNT, LIMIT_MS, type Profile } from './olympiad-shared'
 
 type Q={id:string;question:string;options:string[];answer:number}
@@ -14,6 +16,7 @@ export async function ensureOlympiad(db:D1Database){
   db.prepare('CREATE TABLE IF NOT EXISTS olympiad_entries(user_id TEXT NOT NULL,week TEXT NOT NULL,track TEXT NOT NULL,region TEXT NOT NULL,district TEXT NOT NULL,school TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(user_id,week))'),
   db.prepare('CREATE TABLE IF NOT EXISTS olympiad_papers(week TEXT NOT NULL,stage INTEGER NOT NULL,track TEXT NOT NULL,questions TEXT NOT NULL,PRIMARY KEY(week,stage,track))'),
   db.prepare('CREATE TABLE IF NOT EXISTS olympiad_attempts(user_id TEXT NOT NULL,week TEXT NOT NULL,stage INTEGER NOT NULL,track TEXT NOT NULL,started_at INTEGER NOT NULL,deadline INTEGER NOT NULL,submitted_at INTEGER,score INTEGER,duration INTEGER,code TEXT UNIQUE,PRIMARY KEY(user_id,week,stage))'),
+  db.prepare("CREATE TABLE IF NOT EXISTS olympiad_award_delivery(code TEXT PRIMARY KEY, state TEXT NOT NULL, next_attempt_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)"),
   db.prepare('CREATE INDEX IF NOT EXISTS olympiad_rank ON olympiad_attempts(week,stage,track,score DESC,duration)')])
 }
 function cleanProfile(raw:unknown):Profile|null{
@@ -54,6 +57,57 @@ async function getPaper(db:D1Database,week:string,stage:number,track:string,p:Pr
  return paper?JSON.parse(paper.questions) as Q[]:null
 }
 function publicQuestions(qs:Q[]){return qs.map(({id,question,options})=>({id,question,options}))}
+
+async function certificateData(db:D1Database,a:Attempt):Promise<Cert|null>{
+ const e=await entryFor(db,a.user_id,a.week);if(!e||!a.code||a.score===null)return null
+ const p:Profile=JSON.parse(e.profile)
+ return {name:fullName(p),school:p.school,region:p.region,district:p.district,track:label(p),stage:STAGES[a.stage-1],week:a.week,score:a.score,total:QUEST_COUNT,rank:await rank(db,e,a),code:a.code}
+}
+// The only destination is the authenticated entrant's existing private Telegram chat.
+// A durable claim prevents duplicate sends even if cron overlaps with a manual request.
+async function deliverAward(db:D1Database,token:string,a:Attempt,manual=false){
+ if(!token||!a.code||a.submitted_at===null||Date.now()<stageEnd(a.week,a.stage))return 'pending'
+ const now=Date.now(),code=a.code
+ const claim=await db.prepare(`INSERT INTO olympiad_award_delivery(code,state,next_attempt_at,updated_at) VALUES(?,'sending',0,?)
+ ON CONFLICT(code) DO UPDATE SET state='sending',updated_at=excluded.updated_at WHERE
+ (olympiad_award_delivery.state='retry' AND olympiad_award_delivery.next_attempt_at<=excluded.updated_at)
+ OR (?=1 AND olympiad_award_delivery.state='failed')`).bind(code,now,manual?1:0).run()
+ if(!claim.meta.changes){const row=await db.prepare('SELECT state FROM olympiad_award_delivery WHERE code=?').bind(code).first<{state:string}>();return row?.state??'pending'}
+ let state='failed',retryAt=0
+ try{
+  const c=await certificateData(db,a)
+  if(c){
+   const winner=c.score>0&&c.rank<=3
+   const form=new FormData()
+   form.append('chat_id',a.user_id)
+   const pdf=awardPdf(c)
+   form.append('document',new Blob([pdf.buffer as ArrayBuffer],{type:'application/pdf'}),(winner?'Diplom-'+c.rank:'Sertifikat')+'-'+c.code+'.pdf')
+   form.append('caption',(winner?'🏆 Tabriklaymiz! '+c.rank+'-o‘rinni egalladingiz.':'🎓 Olimpiadada ishtirokingiz uchun rahmat!')+'\n'+c.stage+' · '+c.track+'\nNatija: '+c.score+'/'+c.total+'\nBILIM AI')
+   // A network-ambiguous outcome is not retried automatically to avoid duplicate PDFs.
+   state='unknown'
+   const response=await fetch('https://api.telegram.org/bot'+token+'/sendDocument',{method:'POST',body:form,signal:AbortSignal.timeout(15000)})
+   const result=await response.json() as {ok?:boolean;error_code?:number;parameters?:{retry_after?:number}}
+   if(result.ok)state='sent'
+   else if(result.error_code===429||response.status===429){state='retry';retryAt=now+Math.max(60,Number(result.parameters?.retry_after)||60)*1000}
+   else if(response.status>=400&&response.status<500)state='failed'
+  }
+ }catch{}
+ await db.prepare('UPDATE olympiad_award_delivery SET state=?,next_attempt_at=?,updated_at=? WHERE code=?').bind(state,retryAt,Date.now(),code).run()
+ return state
+}
+export async function runOlympiadAwards(db:D1Database,token:string){
+ if(!token)return
+ await ensureOlympiad(db)
+ const now=Date.now()
+ // Only finalized, submitted attempts. Bounded batches keep Workers and Telegram traffic controlled.
+ const rows=(await db.prepare(`SELECT a.* FROM olympiad_attempts a LEFT JOIN olympiad_award_delivery d ON d.code=a.code
+ WHERE a.week>=? AND a.submitted_at IS NOT NULL AND a.code IS NOT NULL
+ AND (CAST(strftime('%s',a.week||'T00:00:00Z') AS INTEGER)*1000+(a.stage-1)*86400000+61200000)<=?
+ AND (d.code IS NULL OR (d.state='retry' AND d.next_attempt_at<=?))
+ ORDER BY a.week ASC,a.stage ASC,a.submitted_at ASC LIMIT 3`).bind(new Date(now-14*86400000).toISOString().slice(0,10),now,now).all<Attempt>()).results??[]
+ for(const a of rows)await deliverAward(db,token,a)
+}
+
 export async function olympiadVerify(request:Request,db:D1Database){
  const code=new URL(request.url).searchParams.get('code')??''
  if(!/^[a-f0-9]{32}$/.test(code))return err('Sertifikat kodi noto‘g‘ri',404)
@@ -63,7 +117,7 @@ export async function olympiadVerify(request:Request,db:D1Database){
  const e=await entryFor(db,a.user_id,a.week);if(!e)return err('Sertifikat topilmadi',404)
  return respond({valid:true,week:a.week,stage:STAGES[a.stage-1],track:label(JSON.parse(e.profile)),score:a.score,total:QUEST_COUNT,rank:await rank(db,e,a),issuer:'BILIM AI mustaqil onlayn olimpiadasi'})
 }
-export async function olympiadApi(request:Request,db:D1Database,id:string,directorPool:()=>Q[]){
+export async function olympiadApi(request:Request,db:D1Database,id:string,directorPool:()=>Q[],token:string){
  await ensureOlympiad(db)
  const now=Date.now(), info=weekInfo(now),week=info.week,stage=info.stage
  const row=await db.prepare('SELECT profile FROM olympiad_profiles WHERE user_id=?').bind(id).first<{profile:string}>()
@@ -71,8 +125,8 @@ export async function olympiadApi(request:Request,db:D1Database,id:string,direct
  const profile:Profile|null=row?JSON.parse(row.profile):null
  if(request.method==='GET'){
   const a=stage?await attemptFor(db,id,week,stage):null
-  const history=(await db.prepare('SELECT week,stage,score,duration,code,submitted_at FROM olympiad_attempts WHERE user_id=? AND submitted_at IS NOT NULL ORDER BY week DESC,stage DESC LIMIT 32').bind(id).all<Attempt>()).results??[]
-  const results=history.map(x=>({week:x.week,stage:x.stage,score:x.score,code:now>=stageEnd(x.week,x.stage)?x.code:null}))
+  const history=(await db.prepare('SELECT a.week,a.stage,a.score,a.duration,a.code,a.submitted_at,d.state AS delivery FROM olympiad_attempts a LEFT JOIN olympiad_award_delivery d ON d.code=a.code WHERE a.user_id=? AND a.submitted_at IS NOT NULL ORDER BY a.week DESC,a.stage DESC LIMIT 32').bind(id).all<Attempt&{delivery:string|null}>()).results??[]
+  const results=history.map(x=>({week:x.week,stage:x.stage,score:x.score,code:now>=stageEnd(x.week,x.stage)?x.code:null,delivery:now>=stageEnd(x.week,x.stage)?x.delivery:null}))
   return respond({info,profile,locked:!!entry,eligible:stage===1||Boolean(entry&&stage&&await eligible(db,entry,stage,now)),attempt:a?{submitted:a.submitted_at!==null,score:a.score,deadline:a.deadline,expired:now>a.deadline}:null,results})
  }
  if(request.method!=='POST')return err('Usul noto‘g‘ri',405)
@@ -92,13 +146,11 @@ export async function olympiadApi(request:Request,db:D1Database,id:string,direct
   const top=(await db.prepare('SELECT e.school,e.district,e.region,a.score,a.duration,RANK() OVER(ORDER BY a.score DESC,a.duration ASC) AS place FROM olympiad_attempts a JOIN olympiad_entries e ON e.user_id=a.user_id AND e.week=a.week WHERE a.week=? AND a.stage=? AND a.track=? AND a.submitted_at IS NOT NULL'+sc.where+' ORDER BY a.score DESC,a.duration ASC LIMIT 10').bind(a.week,a.stage,a.track,...sc.args).all()).results??[]
   return respond({place:await rank(db,e,a),top})
  }
- if(body.action==='certificate'){
+ if(body.action==='send_award'){
   if(typeof body.code!=='string'||!/^[a-f0-9]{32}$/.test(body.code))return err('Kod noto‘g‘ri')
   const a=await db.prepare('SELECT * FROM olympiad_attempts WHERE user_id=? AND code=? AND submitted_at IS NOT NULL').bind(id,body.code).first<Attempt>()
-  if(!a||now<stageEnd(a.week,a.stage))return err('Bosqich tugagandan keyin sertifikat chiqadi')
-  const e=await entryFor(db,id,a.week);if(!e)return err('Natija topilmadi')
-  const p:Profile=JSON.parse(e.profile)
-  return respond({name:fullName(p),school:p.school,region:p.region,district:p.district,track:label(p),stage:STAGES[a.stage-1],week:a.week,score:a.score,total:QUEST_COUNT,rank:await rank(db,e,a),code:a.code})
+  if(!a||now<stageEnd(a.week,a.stage))return err('Bosqich yakunlanmagan')
+  return respond({delivery:await deliverAward(db,token,a,true)})
  }
  if(!stage)return err('Musobaqalar dushanbadan payshanbagacha o‘tkaziladi.')
  if(body.action==='start'){

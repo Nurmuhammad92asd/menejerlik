@@ -1,4 +1,4 @@
-import { olympiadApi, olympiadVerify } from './lib/olympiad-api';
+import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-api';
 import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
@@ -5116,7 +5116,7 @@ export default {
       try{
         const auth=await authenticateMiniAppUser(request,env);
         if(!auth?.access.phoneVerified)return json({error:"Avval botda telefon raqamingizni tasdiqlang."},401);
-        return await olympiadApi(request,env.DB,String(auth.user.id),()=>directionPool('director-exam'));
+        return await olympiadApi(request,env.DB,String(auth.user.id),()=>directionPool('director-exam'),env.TELEGRAM_BOT_TOKEN);
       }catch(error){console.error("Olympiad request failed",error);return json({error:"Olimpiada vaqtincha mavjud emas"},503)}
     }
     if(url.pathname==="/api/ai"){
@@ -5156,6 +5156,7 @@ export default {
     if (_controller.cron === "* * * * *") {
       const minute = new Date(_controller.scheduledTime).getUTCMinutes();
       ctx.waitUntil(runTimedGroupClock(env));
+      ctx.waitUntil(runOlympiadAwards(env.DB,env.TELEGRAM_BOT_TOKEN).catch(error=>console.error('Olympiad award dispatch failed',error)));
       if(minute!==0)ctx.waitUntil(runDailyAnnouncements(env).catch(error=>console.error('Announcement dispatch failed',error)));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
       if (minute === 0) {
