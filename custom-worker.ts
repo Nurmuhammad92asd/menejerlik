@@ -1288,6 +1288,13 @@ async function ensureGroupSettings(env: Env) {
 }
 function isGroup(chat: TelegramChat) { return chat.type === 'group' || chat.type === 'supergroup' }
 function isAdmin(status?: string) { return status === 'administrator' || status === 'creator' }
+function welcomeGroupKeyboard() {
+  return {inline_keyboard:[[{text:'▶️ Testni boshlash',callback_data:'gmenu'}]]}
+}
+async function welcomeGroup(env:Env,chatId:number,botIsAdmin:boolean){
+  const instruction=botIsAdmin?'Guruh administratori /start buyrug‘i yoki quyidagi tugma orqali fan va sinfni tanlab testni boshlashi mumkin.':'Testlarni boshlash uchun botni guruh administratori qiling, keyin /start yoki quyidagi tugmani bosing.'
+  await sendMessage(env,chatId,'👋 Assalomu alaykum! Men <b>Menejerlik test botiman</b>.\n\n'+instruction+'\n\nGuruh a’zolari testlarda bepul qatnashishi mumkin.',welcomeGroupKeyboard())
+}
 async function groupAdmin(env: Env, chatId: number, userId: number) {
   const member = await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
   return isAdmin(member?.status)
@@ -1296,6 +1303,7 @@ function groupKeyboard(token:string, selected:GroupDirection[],grade:number|null
   return {inline_keyboard:[
     ...GROUP_DIRECTION_IDS.map(id=>[{text:(selected.includes(id)?'✅ ':'⬜ ')+groupDirectionLabel(id,grade),callback_data:'gtest:'+token+':'+id}]),
     [{text:'Barchasini tanlash',callback_data:'gtest:'+token+':all'},{text:'Tozalash',callback_data:'gtest:'+token+':clear'}],
+    [{text:'▶️ Saqlash va testni boshlash',callback_data:'gtest:'+token+':save-start'}],
     [{text:'💾 Saqlash va yoqish ('+selected.length+')',callback_data:'gtest:'+token+':save'}],
     [{text:'▶️ Saqlangan testni hozir boshlash',callback_data:'gstart'}],
     [{text:'⏸ Avtomatik testlarni to‘xtatish',callback_data:'gtest:'+token+':stop'}]
@@ -1316,7 +1324,7 @@ function groupGradeText(grade:number|null){
 }
 function groupMenuText(selected:GroupDirection[],grade:number|null=null) {
   const count = selected.length
-  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. Boshqa yo‘nalishlarda 3–4 savollik alohida sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nSozlamalarni o‘zgartirish: /guruh_test'
+  return '📚 <b>Guruh uchun bepul testlar</b>\n\nQaysi yo‘nalishlardan test beray? Bir yoki bir nechta yo‘nalishni belgilang, keyin “Saqlash va testni boshlash” yoki “Saqlash va yoqish” tugmasini bosing.\n\nHar kuni Toshkent vaqti bilan <b>09:00</b> da testlar boshlanadi. Matematika: sinfni tanlang, 30 savol, har savolga taxminan 1 daqiqa. Yakunda shu sinf g‘oliblari e’lon qilinadi. Boshqa yo‘nalishlarda 3–4 savollik alohida sinov.\n\nTanlangan: <b>'+count+' ta</b>'+(count?'\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'):'')+'\n\nIstalgan vaqtda admin “Hozir boshlash” tugmasi yoki /guruh_sinov orqali musobaqani boshlaydi.\n\nSozlamalarni o‘zgartirish: /guruh_test'
 }
 async function groupMenu(env: Env, chatId: number) {
   await ensureGroupSettings(env)
@@ -1562,17 +1570,26 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   const change=update.my_chat_member
   if(change&&isGroup(change.chat)){
     await ensureGroupSettings(env)
-    if(isAdmin(change.new_chat_member.status)&&!isAdmin(change.old_chat_member.status))await groupMenu(env,change.chat.id)
-    else if(!isAdmin(change.new_chat_member.status))await env.DB.batch([
+    const oldStatus=change.old_chat_member.status,newStatus=change.new_chat_member.status
+    const joined=(oldStatus==='left'||oldStatus==='kicked')&&(newStatus==='member'||isAdmin(newStatus))
+    const promoted=isAdmin(newStatus)&&!isAdmin(oldStatus)
+    if(joined||promoted)await welcomeGroup(env,change.chat.id,isAdmin(newStatus))
+    if(!isAdmin(newStatus))await env.DB.batch([
       env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)),
       env.DB.prepare('DELETE FROM group_test_drafts WHERE chat_id=?').bind(String(change.chat.id))
     ])
     return true
   }
   const cb=update.callback_query
-  if(cb?.data==='gstart'&&cb.message&&isGroup(cb.message.chat)){
+  if((cb?.data==='gstart'||cb?.data==='gmenu')&&cb.message&&isGroup(cb.message.chat)){
     const chatId=cb.message.chat.id,bot=await telegramRequest<{id:number}>(env,'getMe')
-    if(!bot||!await groupAdmin(env,chatId,bot.id)||!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id,'Faqat guruh administratori boshlashi mumkin.');return true}
+    if(!bot||!await groupAdmin(env,chatId,bot.id)){await answerCallback(env,cb.id,'Avval botni guruh administratori qiling.');return true}
+    if(!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id,'Faqat guruh administratori boshlashi mumkin.');return true}
+    if(cb.data==='gmenu'){
+      await answerCallback(env,cb.id,'Fanlarni tanlang.')
+      await groupMenu(env,chatId)
+      return true
+    }
     await answerCallback(env,cb.id,'Musobaqa tekshirilmoqda...')
     const result=await startSavedGroupQuiz(env,chatId)
     if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
@@ -1593,7 +1610,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       await answerCallback(env,cb.id,'Bu menyu eskirgan. /guruh_test orqali yangi menyu oching.');return true
     }
     const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions)
-    if(selection==='save'){
+    if(selection==='save'||selection==='save-start'){
       if(!selected.length){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Kamida bitta yo‘nalishni tanlang.',show_alert:true});return true}
       if(selected.includes('matematika')&&!grade){await answerCallback(env,cb.id,'Matematika uchun sinfni tanlang.');await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:groupGradeText(grade),parse_mode:'HTML',reply_markup:groupGradeKeyboard(token,grade)});return true}
       const missing=selected.filter(id=>id==='matematika'?GROUP_MATH_BANK[grade??0]?.length!==30:!validGroupPool(id).length)
@@ -1608,6 +1625,10 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n')+'\n\nHar kuni 09:00 · bepul. Istalgan vaqtda quyidagi tugmani bosing.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
+      if(selection==='save-start'){
+        const result=await startSavedGroupQuiz(env,chatId)
+        if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
+      }
     }else if(selection==='stop'){
       await env.DB.batch([
         env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=? AND EXISTS (SELECT 1 FROM group_test_drafts WHERE chat_id=? AND token=?)').bind(key,key,token),
@@ -1634,24 +1655,24 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     return true
   }
   const msg=update.message
-  if(msg&&isGroup(msg.chat)&&/^\/guruh_sinov(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
-    const addressed=msg.text?.match(/^\/guruh_sinov@(\w+)/)?.[1]
-    if(addressed&&addressed.toLowerCase()!==BOT_USERNAME.toLowerCase())return true
-    if(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id))return true
+  if(msg&&isGroup(msg.chat)){
+    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov)(?:@(\w+))?(?:\s|$)/i)
+    if(!command)return true
+    if(command[2]&&command[2].toLowerCase()!==BOT_USERNAME.toLowerCase())return true
+    if(!msg.from||msg.from.is_bot)return true
     const bot=await telegramRequest<{id:number}>(env,'getMe')
-    if(!bot||!await groupAdmin(env,msg.chat.id,bot.id))return true
-    const result=await startSavedGroupQuiz(env,msg.chat.id)
-    if(!result.startsWith('✅'))await sendMessage(env,msg.chat.id,result)
-    return true
-  }
-  if(msg&&isGroup(msg.chat)&&/^\/guruh_test(?:@\w+)?(?:\s|$)/.test(msg.text??'')){
-    const addressed=msg.text?.match(/^\/guruh_test@(\w+)/)?.[1]
-    if(addressed&&addressed.toLowerCase()!==BOT_USERNAME.toLowerCase())return true
-    if(msg.from&&await groupAdmin(env,msg.chat.id,msg.from.id)){
-      const bot=await telegramRequest<{id:number}>(env,'getMe')
-      if(bot&&await groupAdmin(env,msg.chat.id,bot.id))await groupMenu(env,msg.chat.id)
-      else await sendMessage(env,msg.chat.id,'Testlarni sozlash uchun botga guruh administratori huquqini bering.')
+    if(!bot||!await groupAdmin(env,msg.chat.id,bot.id)){
+      await sendMessage(env,msg.chat.id,'Testlarni boshlash uchun botni guruh administratori qiling.',welcomeGroupKeyboard())
+      return true
     }
+    if(!await groupAdmin(env,msg.chat.id,msg.from.id)){
+      await sendMessage(env,msg.chat.id,'Testni faqat guruh administratori boshlashi mumkin.')
+      return true
+    }
+    if(command[1].toLowerCase()==='guruh_sinov'){
+      const result=await startSavedGroupQuiz(env,msg.chat.id)
+      if(!result.startsWith('✅'))await sendMessage(env,msg.chat.id,result)
+    }else await groupMenu(env,msg.chat.id)
     return true
   }
   return false
@@ -3855,6 +3876,22 @@ async function readWebhookHealth(env: Env) {
   } catch { return {status:"waiting_for_schedule"}; }
 }
 
+// Register group-scoped commands without changing private-chat commands.
+async function ensureGroupBotCommands(env:Env){
+  const required=[
+    {command:'start',description:'Testni boshlash — fan va sinfni tanlash'},
+    {command:'guruh_test',description:'Guruh testlarini sozlash'},
+    {command:'guruh_sinov',description:'Saqlangan testni hozir boshlash'}
+  ]
+  for(const type of ['all_group_chats','all_chat_administrators']){
+    const scope={type}
+    const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
+    if(!existing)return false
+    const commands=[...required,...existing.filter(c=>!required.some(r=>r.command===c.command))]
+    if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
+  }
+  return true
+}
 async function repairTelegramWebhook(env: Env, onDemand = false) {
   await ensureWebhookState(env);
   // One shared D1 lease across cron and startup requests; never accept a caller-supplied URL or secret.
@@ -3874,7 +3911,7 @@ async function repairTelegramWebhook(env: Env, onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v1:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v2-group-commands:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
@@ -3890,6 +3927,9 @@ async function repairTelegramWebhook(env: Env, onDemand = false) {
     if (installed !== true) { await saveWebhookState(env,"webhook_setup_error",null,info.pending_update_count); return; }
   }
   const verified = await telegramRequest<{url:string;pending_update_count:number}>(env,"getWebhookInfo");
+  if(verified?.url===WEBHOOK_TARGET&&previous?.fingerprint!==fingerprint&&!await ensureGroupBotCommands(env)){
+    await saveWebhookState(env,"group_commands_setup_error",null,verified.pending_update_count);return;
+  }
   await saveWebhookState(env,verified?.url===WEBHOOK_TARGET?"ready":"webhook_verification_error",verified?.url===WEBHOOK_TARGET?fingerprint:null,verified?.pending_update_count??0);
 }
 
