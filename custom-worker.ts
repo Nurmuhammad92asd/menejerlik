@@ -1293,10 +1293,14 @@ function welcomeGroupKeyboard() {
   return {inline_keyboard:[[{text:'▶️ Testni boshlash',callback_data:'gmenu'}]]}
 }
 function groupStartKeyboard(){
-  return {keyboard:[[{text:'/start@'+BOT_USERNAME}]],resize_keyboard:true,is_persistent:true,one_time_keyboard:false}
+  return {keyboard:[
+    [{text:'/start'}],
+    [{text:'/guruh_test'},{text:'/guruh_sinov'}],
+    [{text:'/guruh_yordam'}]
+  ],resize_keyboard:true,is_persistent:true,one_time_keyboard:false}
 }
 async function showGroupStartKeyboard(env:Env,chatId:number){
-  await sendMessage(env,chatId,'▶️ Testlarni ochish uchun chatdagi /start tugmasini bosing.',groupStartKeyboard())
+  await sendMessage(env,chatId,'📋 Guruh buyruqlari:\n/start — fan va sinfni tanlash\n/guruh_test — test sozlamalari\n/guruh_sinov — saqlangan testni boshlash\n/guruh_yordam — yordam\n\nTugmalar chat klaviaturasida chiqadi. Musobaqani faqat admin boshlaydi.',groupStartKeyboard())
 }
 async function welcomeGroup(env:Env,chatId:number,botIsAdmin:boolean){
   const instruction=botIsAdmin?'Guruh administratori /start buyrug‘i yoki quyidagi tugma orqali fan va sinfni tanlab testni boshlashi mumkin.':'Testlarni boshlash uchun botni guruh administratori qiling, keyin /start yoki quyidagi tugmani bosing.'
@@ -1688,13 +1692,17 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   }
   const msg=update.message
   if(msg&&isGroup(msg.chat)){
-    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov)(?:@(\w+))?(?:\s|$)/i)
+    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|guruh_yordam)(?:@(\w+))?(?:\s|$)/i)
     if(!command)return true
     if(command[2]&&command[2].toLowerCase()!==BOT_USERNAME.toLowerCase())return true
     // Telegram marks anonymous group administrators by sender_chat equal to the group itself.
     // Other channels and bots must not gain administrator privileges.
     const anonymousAdmin=msg.sender_chat?.id===msg.chat.id
     if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
+    if(command[1].toLowerCase()==='guruh_yordam'){
+      await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n\n/start — fan va sinfni tanlash (admin)\n/guruh_test — test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n\nBarcha guruh a’zolari A, B, C, D tugmalari orqali javob berishi mumkin. Matematika: 30 savol, har savolga taxminan 1 daqiqa.',groupStartKeyboard())
+      return true
+    }
     const bot=await telegramRequest<{id:number}>(env,'getMe')
     if(!bot||!await groupAdmin(env,msg.chat.id,bot.id)){
       await sendMessage(env,msg.chat.id,'Testlarni boshlash uchun botni guruh administratori qiling.',welcomeGroupKeyboard())
@@ -3919,7 +3927,8 @@ async function ensureGroupBotCommands(env:Env){
   const required=[
     {command:'start',description:'Testni boshlash — fan va sinfni tanlash'},
     {command:'guruh_test',description:'Guruh testlarini sozlash'},
-    {command:'guruh_sinov',description:'Saqlangan testni hozir boshlash'}
+    {command:'guruh_sinov',description:'Saqlangan testni hozir boshlash'},
+    {command:'guruh_yordam',description:'Test qoidalari va buyruqlar'}
   ]
   for(const type of ['all_group_chats','all_chat_administrators']){
     const scope={type}
@@ -3949,7 +3958,7 @@ async function repairTelegramWebhook(env: Env, onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v2-group-commands:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v3-group-keyboard:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
