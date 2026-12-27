@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { GROUP_MATH_BANK } from "@/lib/group-math-bank";
 import { ENGLISH_LEVELS } from "@/lib/group-english-bank";
 import EnglishLevelPractice from "@/components/english-level-practice";
+import StudentExtraPractice from "@/components/student-extra-practice";
 import {
   FOUNDATION_LESSONS,
   calculateFoundationProgress,
@@ -30,6 +31,8 @@ type TrackId =
 
 type Screen =
   | "academy"
+  | "science"
+  | "olympiad"
   | "math"
   | "english"
   | "english-practice"
@@ -224,7 +227,7 @@ const tracks: {
     icon: "🇬🇧",
     title: "English Academy",
     description: "Foundationdan C2 gacha bosqichma-bosqich ingliz tili.",
-    meta: "7 Level",
+    meta: "8 bosqich · 240 savol",
   },
   {
     id: "math",
@@ -238,7 +241,7 @@ const tracks: {
     icon: "🔬",
     title: "Fanlar",
     description: "Tabiiy fanlar va ilmiy fikrlash.",
-    meta: "Science Lab",
+    meta: "30 savol · 3 bosqich",
   },
   {
     id: "logic",
@@ -259,7 +262,7 @@ const tracks: {
     icon: "🏆",
     title: "Olimpiada",
     description: "Yuqori darajadagi masalalar va musobaqa tayyorgarligi.",
-    meta: "Advanced",
+    meta: "30 savol · 3 bosqich",
   },
 ];
 const englishLevels = ENGLISH_LEVELS;
@@ -394,7 +397,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
       onPresident?.();
       return;
     }
-    // Other tracks are shown as roadmap cards until their modules are connected.
+    if (id === "science" || id === "olympiad") setScreen(id);
   }
 
   function openFoundation() {
@@ -498,6 +501,8 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
     return <><style>{styles}</style><main className="sa-root"><div className="sa-lesson-screen"><GradeMathPractice onBack={backToAcademy}/></div></main></>;
   }
 
+  if (screen === "science" || screen === "olympiad") return <><style>{styles}</style><main className="sa-root"><StudentExtraPractice track={screen} onBack={backToAcademy}/></main></>;
+
   /* ACADEMY HOME */
   if (screen === "academy") {
     return (
@@ -535,12 +540,12 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
               <SectionHead title="O‘quvchi yo‘nalishlari" caption="O‘zingizga mos yo‘nalishni tanlang" badge={`${completedCount}/${courseTotal} Foundation`} />
               <div className="sa-grid sa-grid-2">
                 {tracks.map((item) => (
-                  <button key={item.id} type="button" className="sa-card sa-track" style={{ color: "inherit", textAlign: "left" }} onClick={() => openTrack(item.id)} disabled={item.id === "science" || item.id === "olympiad"}>
+                  <button key={item.id} type="button" className="sa-card sa-track" style={{ color: "inherit", textAlign: "left" }} onClick={() => openTrack(item.id)}>
                     <div className="sa-track-icon">{item.icon}</div>
                     <div className="sa-track-title">{item.title}</div>
                     <div className="sa-track-desc">{item.description}</div>
                     <div className="sa-progress"><div style={{ width: item.id === "english" ? `${foundationProgress}%` : "0%" }} /></div>
-                    <div className="sa-track-footer"><span>{item.meta}</span><span>{item.id === "science" || item.id === "olympiad" ? "Tayyorlanmoqda" : "Boshlash →"}</span></div>
+                    <div className="sa-track-footer"><span>{item.meta}</span><span>Boshlash →</span></div>
                   </button>
                 ))}
               </div>
@@ -792,13 +797,15 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
       }
     } catch { /* Practice also works without local storage. */ }
   }, []);
-  const questions = grade === null ? [] : GROUP_MATH_BANK[grade] ?? [];
+  const [questions, setQuestions] = useState<(typeof GROUP_MATH_BANK)[number]>([]);
   const total = questions.length;
   const answered = questions.reduce((n, _, i) => n + (answers[i] !== undefined ? 1 : 0), 0);
   const correct = questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
   const question = questions[index];
   function chooseGrade(n: number) {
-    setGrade(n); setIndex(0); setAnswers({}); setFinished(false);
+    const mixed = (GROUP_MATH_BANK[n] ?? []).map(q => { const options = q.options.map((text,i)=>({text,correct:i===q.answer})); for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];} return {...q,options:options.map(o=>o.text),answer:options.findIndex(o=>o.correct)}; });
+    for(let i=mixed.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]];}
+    setQuestions(mixed); setGrade(n); setIndex(0); setAnswers({}); setFinished(false);
   }
   function finish() {
     if (grade === null || !total) return;
@@ -811,7 +818,7 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
   function back() {
     if (grade === null) { onBack(); return; }
     if (!finished && answered > 0 && !window.confirm("Joriy urinish saqlanmaydi. Sinflarga qaytasizmi?")) return;
-    setGrade(null); setIndex(0); setAnswers({}); setFinished(false);
+    setGrade(null); setQuestions([]); setIndex(0); setAnswers({}); setFinished(false);
   }
   return <>
     <div className="sa-topbar"><div className="sa-brand">O‘quvchilar akademiyasi · Matematika</div><button type="button" className="sa-back" onClick={back}>← {grade === null ? "Akademiya" : "Sinflar"}</button></div>

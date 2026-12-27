@@ -404,7 +404,7 @@ export const ENGLISH_QUESTIONS: Question[] = [
     question: 'Choose the correct word order:',
     options: ['Always she is late.', 'She is always late.', 'She always is late.', 'Late she is always.'],
     correct: 1,
-    explanation: 'Adverb of frequency before main verb.',
+    explanation: "An adverb of frequency usually comes after the verb be: She is always late.",
   },
   {
     id: 'eng-writing-05',

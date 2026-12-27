@@ -8,6 +8,7 @@ import type {
   EnglishCourse,
   EnglishUnit,
 } from "./english-types";
+import { FOUNDATION_TOPIC_SEEDS } from "./foundation-topic-seeds";
 
 /* =========================================================
    CONSTANTS
@@ -727,7 +728,7 @@ const L02 = lesson({
       answer: "I am ten years old.",
     },
     {
-      question: "Who are you?",
+      question: "What is your role at school?",
       options: [
         "I am a student.",
         "I am ten.",
@@ -878,6 +879,18 @@ const L03 = makeCoreLesson(
       options: ["read", "reads", "reading", "am read"],
       answer: "read",
     },
+    {"question":"Complete: My brother ___ books every day.","options":["reads","read","reading","is read"],"answer":"reads"},
+    {"question":"Tarjimasini tanlang: My brother reads books every day.","options":["Biz darsdan keyin shaxmat o‘ynaymiz.","Ular yangi so‘zlarni o‘rganadilar.","U musiqani yoqtiradi.","Akam har kuni kitob o‘qiydi."],"answer":"Akam har kuni kitob o‘qiydi."},
+    {"question":"Choose the English sentence: Akam har kuni kitob o‘qiydi.","options":["They learn new words.","She likes music.","My brother reads books every day.","We play chess after class."],"answer":"My brother reads books every day."},
+    {"question":"Complete: We ___ chess after class.","options":["plays","playing","are play","play"],"answer":"play"},
+    {"question":"Tarjimasini tanlang: We play chess after class.","options":["Ular yangi so‘zlarni o‘rganadilar.","U musiqani yoqtiradi.","Akam har kuni kitob o‘qiydi.","Biz darsdan keyin shaxmat o‘ynaymiz."],"answer":"Biz darsdan keyin shaxmat o‘ynaymiz."},
+    {"question":"Choose the English sentence: Biz darsdan keyin shaxmat o‘ynaymiz.","options":["She likes music.","My brother reads books every day.","We play chess after class.","They learn new words."],"answer":"We play chess after class."},
+    {"question":"Complete: They ___ new words.","options":["learning","are learn","learn","learns"],"answer":"learn"},
+    {"question":"Tarjimasini tanlang: They learn new words.","options":["U musiqani yoqtiradi.","Akam har kuni kitob o‘qiydi.","Biz darsdan keyin shaxmat o‘ynaymiz.","Ular yangi so‘zlarni o‘rganadilar."],"answer":"Ular yangi so‘zlarni o‘rganadilar."},
+    {"question":"Choose the English sentence: Ular yangi so‘zlarni o‘rganadilar.","options":["My brother reads books every day.","We play chess after class.","They learn new words.","She likes music."],"answer":"They learn new words."},
+    {"question":"Complete: She ___ music.","options":["is like","likes","like","liking"],"answer":"likes"},
+    {"question":"Tarjimasini tanlang: She likes music.","options":["Akam har kuni kitob o‘qiydi.","Biz darsdan keyin shaxmat o‘ynaymiz.","Ular yangi so‘zlarni o‘rganadilar.","U musiqani yoqtiradi."],"answer":"U musiqani yoqtiradi."},
+    {"question":"Choose the English sentence: U musiqani yoqtiradi.","options":["We play chess after class.","They learn new words.","She likes music.","My brother reads books every day."],"answer":"She likes music."},
   ],
 );
 
@@ -922,13 +935,13 @@ const L04 = makeCoreLesson(
     },
     {
       type: "complete",
-      question: "She is ___ sister.",
+      question: "Lola has a sister. She is ___ sister.",
       options: ["his", "her", "my", "he"],
       answer: "her",
     },
     {
       type: "correct",
-      question: "Correct: He is her brother.",
+      question: "Correct: He is she brother.",
       answer: "He is her brother.",
     },
   ],
@@ -939,7 +952,7 @@ const L04 = makeCoreLesson(
       answer: "my",
     },
     {
-      question: "Choose: She is ___ sister.",
+      question: "Lola has a sister. She is ___ sister.",
       options: ["his", "her", "he", "she"],
       answer: "her",
     },
@@ -953,6 +966,18 @@ const L04 = makeCoreLesson(
       ],
       answer: "My family is big.",
     },
+    {"question":"Complete: He is Ali. ___ father is a teacher.","options":["His","Her","He","Him"],"answer":"His"},
+    {"question":"Tarjimasini tanlang: He is Ali. His father is a teacher.","options":["U Lola. Uning onasi mehribon.","Mening ukam bor. Ukam besh yoshda.","Bizda oilaviy surat bor. Bu bizning suratimiz.","U Ali. Uning otasi o‘qituvchi."],"answer":"U Ali. Uning otasi o‘qituvchi."},
+    {"question":"Choose the English sentence: U Ali. Uning otasi o‘qituvchi.","options":["I have a brother. My brother is five.","We have a family photo. It is our photo.","He is Ali. His father is a teacher.","She is Lola. Her mother is kind."],"answer":"He is Ali. His father is a teacher."},
+    {"question":"Complete: She is Lola. ___ mother is kind.","options":["His","She","Hers","Her"],"answer":"Her"},
+    {"question":"Tarjimasini tanlang: She is Lola. Her mother is kind.","options":["Mening ukam bor. Ukam besh yoshda.","Bizda oilaviy surat bor. Bu bizning suratimiz.","U Ali. Uning otasi o‘qituvchi.","U Lola. Uning onasi mehribon."],"answer":"U Lola. Uning onasi mehribon."},
+    {"question":"Choose the English sentence: U Lola. Uning onasi mehribon.","options":["We have a family photo. It is our photo.","He is Ali. His father is a teacher.","She is Lola. Her mother is kind.","I have a brother. My brother is five."],"answer":"She is Lola. Her mother is kind."},
+    {"question":"Complete: I have a brother. ___ brother is five.","options":["Mine","Me","My","I"],"answer":"My"},
+    {"question":"Tarjimasini tanlang: I have a brother. My brother is five.","options":["Bizda oilaviy surat bor. Bu bizning suratimiz.","U Ali. Uning otasi o‘qituvchi.","U Lola. Uning onasi mehribon.","Mening ukam bor. Ukam besh yoshda."],"answer":"Mening ukam bor. Ukam besh yoshda."},
+    {"question":"Choose the English sentence: Mening ukam bor. Ukam besh yoshda.","options":["He is Ali. His father is a teacher.","She is Lola. Her mother is kind.","I have a brother. My brother is five.","We have a family photo. It is our photo."],"answer":"I have a brother. My brother is five."},
+    {"question":"Complete: We have a family photo. It is ___ photo.","options":["ours","our","we","us"],"answer":"our"},
+    {"question":"Tarjimasini tanlang: We have a family photo. It is our photo.","options":["U Ali. Uning otasi o‘qituvchi.","U Lola. Uning onasi mehribon.","Mening ukam bor. Ukam besh yoshda.","Bizda oilaviy surat bor. Bu bizning suratimiz."],"answer":"Bizda oilaviy surat bor. Bu bizning suratimiz."},
+    {"question":"Choose the English sentence: Bizda oilaviy surat bor. Bu bizning suratimiz.","options":["She is Lola. Her mother is kind.","I have a brother. My brother is five.","We have a family photo. It is our photo.","He is Ali. His father is a teacher."],"answer":"We have a family photo. It is our photo."},
   ],
 );
 
@@ -1033,10 +1058,22 @@ const L05 = makeCoreLesson(
       answer: "What is her name?",
     },
     {
-      question: "Choose: ___ is your father?",
+      question: "Choose: ___ is your father? He is the man in the blue shirt.",
       options: ["Who", "What", "How", "Where"],
       answer: "Who",
     },
+    {"question":"Complete: ___ is your sister? She is seven years old.","options":["How old","Where","Who","What"],"answer":"How old"},
+    {"question":"Tarjimasini tanlang: How old is your sister? She is seven years old.","options":["Onang qayerda? U uyda.","U erkak kim? U mening otam.","Uning ismi nima? Ismi Bob.","Singling necha yoshda? U yetti yoshda."],"answer":"Singling necha yoshda? U yetti yoshda."},
+    {"question":"Choose the English sentence: Singling necha yoshda? U yetti yoshda.","options":["Who is that man? He is my father.","What is his name? His name is Bob.","How old is your sister? She is seven years old.","Where is your mother? She is at home."],"answer":"How old is your sister? She is seven years old."},
+    {"question":"Complete: ___ is your mother? She is at home.","options":["Who","What","How old","Where"],"answer":"Where"},
+    {"question":"Tarjimasini tanlang: Where is your mother? She is at home.","options":["U erkak kim? U mening otam.","Uning ismi nima? Ismi Bob.","Singling necha yoshda? U yetti yoshda.","Onang qayerda? U uyda."],"answer":"Onang qayerda? U uyda."},
+    {"question":"Choose the English sentence: Onang qayerda? U uyda.","options":["What is his name? His name is Bob.","How old is your sister? She is seven years old.","Where is your mother? She is at home.","Who is that man? He is my father."],"answer":"Where is your mother? She is at home."},
+    {"question":"Complete: ___ is that man? He is my father.","options":["How old","When","Who","Where"],"answer":"Who"},
+    {"question":"Tarjimasini tanlang: Who is that man? He is my father.","options":["Uning ismi nima? Ismi Bob.","Singling necha yoshda? U yetti yoshda.","Onang qayerda? U uyda.","U erkak kim? U mening otam."],"answer":"U erkak kim? U mening otam."},
+    {"question":"Choose the English sentence: U erkak kim? U mening otam.","options":["How old is your sister? She is seven years old.","Where is your mother? She is at home.","Who is that man? He is my father.","What is his name? His name is Bob."],"answer":"Who is that man? He is my father."},
+    {"question":"Complete: ___ is his name? His name is Bob.","options":["How old","What","Where","Who"],"answer":"What"},
+    {"question":"Tarjimasini tanlang: What is his name? His name is Bob.","options":["Singling necha yoshda? U yetti yoshda.","Onang qayerda? U uyda.","U erkak kim? U mening otam.","Uning ismi nima? Ismi Bob."],"answer":"Uning ismi nima? Ismi Bob."},
+    {"question":"Choose the English sentence: Uning ismi nima? Ismi Bob.","options":["Where is your mother? She is at home.","Who is that man? He is my father.","What is his name? His name is Bob.","How old is your sister? She is seven years old."],"answer":"What is his name? His name is Bob."},
   ],
 );
 
@@ -1101,6 +1138,18 @@ const L06 = makeCoreLesson(
       options: ["a", "an", "are", "am"],
       answer: "a",
     },
+    {"question":"Complete: I saw ___ elephant for the first time.","options":["an","a","are","am"],"answer":"an"},
+    {"question":"Tarjimasini tanlang: I saw an elephant for the first time.","options":["U o‘quvchi.","U soyabon sotib oldi.","Menda ko‘k piyola bor. Piyola stol ustida.","Men birinchi marta fil ko‘rdim."],"answer":"Men birinchi marta fil ko‘rdim."},
+    {"question":"Choose the English sentence: Men birinchi marta fil ko‘rdim.","options":["She bought an umbrella.","I have a blue cup. The cup is on the desk.","I saw an elephant for the first time.","He is a student."],"answer":"I saw an elephant for the first time."},
+    {"question":"Complete: He is ___ student.","options":["an","are","am","a"],"answer":"a"},
+    {"question":"Tarjimasini tanlang: He is a student.","options":["U soyabon sotib oldi.","Menda ko‘k piyola bor. Piyola stol ustida.","Men birinchi marta fil ko‘rdim.","U o‘quvchi."],"answer":"U o‘quvchi."},
+    {"question":"Choose the English sentence: U o‘quvchi.","options":["I have a blue cup. The cup is on the desk.","I saw an elephant for the first time.","He is a student.","She bought an umbrella."],"answer":"He is a student."},
+    {"question":"Complete: She bought ___ umbrella.","options":["are","am","an","a"],"answer":"an"},
+    {"question":"Tarjimasini tanlang: She bought an umbrella.","options":["Menda ko‘k piyola bor. Piyola stol ustida.","Men birinchi marta fil ko‘rdim.","U o‘quvchi.","U soyabon sotib oldi."],"answer":"U soyabon sotib oldi."},
+    {"question":"Choose the English sentence: U soyabon sotib oldi.","options":["I saw an elephant for the first time.","He is a student.","She bought an umbrella.","I have a blue cup. The cup is on the desk."],"answer":"She bought an umbrella."},
+    {"question":"Complete: I have a blue cup. ___ cup is on the desk.","options":["Are","The","These","An"],"answer":"The"},
+    {"question":"Tarjimasini tanlang: I have a blue cup. The cup is on the desk.","options":["Men birinchi marta fil ko‘rdim.","U o‘quvchi.","U soyabon sotib oldi.","Menda ko‘k piyola bor. Piyola stol ustida."],"answer":"Menda ko‘k piyola bor. Piyola stol ustida."},
+    {"question":"Choose the English sentence: Menda ko‘k piyola bor. Piyola stol ustida.","options":["He is a student.","She bought an umbrella.","I have a blue cup. The cup is on the desk.","I saw an elephant for the first time."],"answer":"I have a blue cup. The cup is on the desk."},
   ],
 );
 
@@ -1325,226 +1374,33 @@ const curriculum: Array<{
    AUTOMATICALLY BUILD LESSONS 07–30
 ========================================================= */
 
-const generatedLessons = curriculum.map((item) =>
-  makeCoreLesson(
-    item.number,
-    item.title,
-    item.subtitle,
-    item.theme,
-    item.grammar,
-    item.structures,
-    [
-      {
-        word: "learn",
-        meaning: "o‘rganmoq",
-        example: "I learn English.",
-      },
-      {
-        word: "practice",
-        meaning: "mashq qilmoq",
-        example: "I practice every day.",
-      },
-      {
-        word: "question",
-        meaning: "savol",
-        example: "I ask a question.",
-      },
-      {
-        word: "answer",
-        meaning: "javob",
-        example: "I know the answer.",
-      },
-      {
-        word: "example",
-        meaning: "misol",
-        example: "This is an example.",
-      },
-      {
-        word: "correct",
-        meaning: "to‘g‘ri",
-        example: "This answer is correct.",
-      },
-      {
-        word: "wrong",
-        meaning: "noto‘g‘ri",
-        example: "This answer is wrong.",
-      },
-      {
-        word: "sentence",
-        meaning: "gap",
-        example: "Write a sentence.",
-      },
-    ],
-    [
-      "I learn English every day.",
-      "I practice new sentences.",
-      "I ask questions.",
-      "I answer questions.",
-      "I can build a sentence.",
-    ],
-    [
-      {
-        speaker: "Teacher",
-        text: "Are you ready?",
-      },
-      {
-        speaker: "Student",
-        text: "Yes, I am ready.",
-      },
-      {
-        speaker: "Teacher",
-        text: "Can you make a sentence?",
-      },
-      {
-        speaker: "Student",
-        text: "Yes, I can.",
-      },
-    ],
-    `This is Foundation English. I learn new words and grammar.
-I practice sentences every day. I ask questions, answer questions,
-and speak about real things. English becomes easier when I practice.`,
-    [
-      "Write three sentences using today's grammar.",
-      "Write one question and one answer.",
-      "Write a short paragraph using today's vocabulary.",
-    ],
-    [
-      {
-        type: "choose",
-        question: "Choose the sentence that follows today's structure.",
-        options: [
-          "I practice English.",
-          "English practice I.",
-          "Practice I English.",
-          "I English practice.",
-        ],
-        answer: "I practice English.",
-      },
-      {
-        type: "correct",
-        question: "Correct the sentence: I English learn every day.",
-        answer: "I learn English every day.",
-      },
-      {
-        type: "build",
-        question: "Build a correct English sentence.",
-        answer: "I practice English every day.",
-      },
-    ],
-    [
-      {
-        question: "Choose the correct sentence.",
-        options: [
-          "I learn English every day.",
-          "I English learn every day.",
-          "English I every day learn.",
-          "Learn I English every day.",
-        ],
-        answer: "I learn English every day.",
-      },
-      {
-        question: "Choose the correct word order.",
-        options: [
-          "Subject + Verb + Object",
-          "Object + Subject + Verb",
-          "Verb + Object + Subject",
-          "Subject + Object + Verb",
-        ],
-        answer: "Subject + Verb + Object",
-      },
-      {
-        question: "Complete: I ___ English.",
-        options: ["learn", "learns", "learning", "am learn"],
-        answer: "learn",
-      },
-      {
-        question: "Choose the correct sentence.",
-        options: [
-          "I practice every day.",
-          "I every day practice.",
-          "Practice every day I.",
-          "Every practice I day.",
-        ],
-        answer: "I practice every day.",
-      },
-      {
-        question: "Choose the correct word for a question.",
-        options: ["question", "answer", "sentence", "practice"],
-        answer: "question",
-      },
-      {
-        question: "Choose the correct word for a response.",
-        options: ["answer", "question", "wrong", "example"],
-        answer: "answer",
-      },
-      {
-        question: "Choose: This answer is ___.",
-        options: ["correct", "question", "practice", "learn"],
-        answer: "correct",
-      },
-      {
-        question: "Choose: I ___ new words.",
-        options: ["learn", "learns", "learning", "am learns"],
-        answer: "learn",
-      },
-      {
-        question: "Which is a complete sentence?",
-        options: [
-          "I read books.",
-          "Books read.",
-          "Read books I.",
-          "Books I.",
-        ],
-        answer: "I read books.",
-      },
-      {
-        question: "Choose the best answer: Can you speak English?",
-        options: [
-          "Yes, I can.",
-          "Yes, I am.",
-          "Yes, I do.",
-          "Yes, I is.",
-        ],
-        answer: "Yes, I can.",
-      },
-      {
-        question: "Choose: I ___ questions.",
-        options: ["ask", "asks", "asking", "am ask"],
-        answer: "ask",
-      },
-      {
-        question: "Choose: I ___ questions.",
-        options: ["answer", "answers", "answering", "am answers"],
-        answer: "answer",
-      },
-      {
-        question: "Choose the correct sentence.",
-        options: [
-          "I practice English every day.",
-          "I English practice every day.",
-          "Every English practice I.",
-          "Practice I English every.",
-        ],
-        answer: "I practice English every day.",
-      },
-      {
-        question: "Choose the correct word.",
-        options: ["sentence", "question", "answer", "all"],
-        answer: "sentence",
-      },
-      {
-        question: "Choose the best learning action.",
-        options: [
-          "Practice regularly.",
-          "Never practice.",
-          "Ignore mistakes.",
-          "Avoid speaking.",
-        ],
-        answer: "Practice regularly.",
-      },
-    ],
-  ),
-);
+// Each topic has five grammar, five comprehension and five translation questions.
+// The original lessons and progress IDs remain unchanged.
+const generatedLessons = curriculum.map((item) => {
+  const rows = FOUNDATION_TOPIC_SEEDS[item.number];
+  const examples = rows.map(([prompt, answer]) => prompt.replace("___", answer));
+  const translations = rows.map(row => row[5]);
+  const placeAnswer = (correct: string, distractors: string[], offset: number) => {
+    const options = distractors.slice(0, 3);
+    options.splice(offset % 4, 0, correct);
+    return options;
+  };
+  const test: LessonSeed["test"] = rows.flatMap(([prompt, answer, wrong1, wrong2, wrong3, translation], i) => [
+    { question: "Complete: " + prompt, options: placeAnswer(answer, [wrong1, wrong2, wrong3], i + item.number), answer },
+    { question: "Tarjimasini tanlang: " + examples[i], options: placeAnswer(translation, translations.filter((_, j) => j !== i), i + item.number + 1), answer: translation },
+    { question: "Choose the English sentence: " + translation, options: placeAnswer(examples[i], examples.filter((_, j) => j !== i), i + item.number + 2), answer: examples[i] },
+  ]);
+  return makeCoreLesson(
+    item.number, item.title, item.subtitle, item.theme, item.grammar, item.structures,
+    examples.map((sentence, i) => ({word: sentence, meaning: translations[i], example: sentence})),
+    examples,
+    examples.map((text, i) => ({speaker: i % 2 === 0 ? "Teacher" : "Student", text})),
+    examples.join(" "),
+    ["Write three new sentences using: " + item.structures[0], "Translate two examples into Uzbek.", "Create one question about " + item.theme + "."],
+    test.slice(0, 3).map(q => ({type: "choose" as const, ...q})),
+    test,
+  );
+});
 
 /* =========================================================
    ALL FOUNDATION LESSONS
