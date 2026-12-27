@@ -1,3 +1,4 @@
+import { expandBank, englishExpansion } from './bank-expansion'
 import type { Question } from './quiz-data'
 
 // Shared original practice bank; CEFR-oriented, not a formal level certification.
@@ -3542,3 +3543,5 @@ export const GROUP_ENGLISH_BANK: Record<number, Question[]> = {
     }
   ]
 }
+
+for(const {code} of ENGLISH_LEVELS) GROUP_ENGLISH_BANK[code]=expandBank([...GROUP_ENGLISH_BANK[code],...englishExpansion(code)],'english-'+code)

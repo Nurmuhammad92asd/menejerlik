@@ -1,3 +1,4 @@
+import { expandBank } from './bank-expansion'
 import type { Question, TopicLevels } from './quiz-data'
 
 // Original, scenario-based practice for preschool managers. Not official exam items.
@@ -1356,7 +1357,7 @@ function shuffled<T>(items:T[]):T[]{const out=[...items];for(let i=out.length-1;
 // Take near-equal numbers from all eight domains, then shuffle the result.
 export function takePreschoolQuestions(count=30):Question[]{
   const ids=shuffled([...new Set(PRESCHOOL_PRACTICE.map(q=>q.topicId))]);
-  const pools=ids.map(id=>shuffled(PRESCHOOL_PRACTICE.filter(q=>q.topicId===id)));
+  const pools=ids.map(id=>shuffled(expandBank(PRESCHOOL_PRACTICE.filter(q=>q.topicId===id),'mtt-manager-'+id,Math.max(40,Math.ceil(count/ids.length)))));
   const result:Question[]=[];
   while(result.length<count){let added=false;for(const pool of pools){if(result.length>=count)break;const q=pool.shift();if(q){result.push(q);added=true}}if(!added)break}
   return shuffled(result)

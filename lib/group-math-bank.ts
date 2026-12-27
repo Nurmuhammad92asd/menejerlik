@@ -1,3 +1,4 @@
+import { expandBank, mathExpansion, randomSample } from './bank-expansion'
 import type { Question } from './quiz-data'
 
 // Original practice: 24 math + 6 reasoning tasks per grade, not official exam questions.
@@ -4645,3 +4646,7 @@ export const GROUP_MATH_BANK: Record<number, Question[]> = {
     }
   ]
 }
+
+for(let grade=1;grade<=11;grade++) GROUP_MATH_BANK[grade]=expandBank([...GROUP_MATH_BANK[grade],...mathExpansion(grade)],'math-'+grade)
+
+export function sampleMathQuestions(grade:number):Question[]{const bank=GROUP_MATH_BANK[grade]??[];const logic=bank.filter(q=>q.topicId.endsWith('-logic'));const regular=bank.filter(q=>!q.topicId.endsWith('-logic'));return randomSample([...randomSample(regular,24),...randomSample(logic,6)],30)}

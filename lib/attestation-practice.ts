@@ -1,4 +1,6 @@
+import { expandBank } from './bank-expansion'
 import type { Question } from './quiz-data'
+import { GROUP_MATH_BANK } from './group-math-bank'
 import { MATH_ATTESTATION_LEVELS } from './data/math-attestation'
 import { GROUP_ENGLISH_BANK } from './group-english-bank'
 
@@ -362,7 +364,7 @@ function normalizeMath():AttQuestion[]{
  }).filter(x=>x.question&&x.options.length===4)
 }
 function specialty(id:string):AttQuestion[]{
- if(id==='matematika')return [...normalizeMath(),...extraMath]
+ if(id==='matematika')return [...normalizeMath(),...extraMath,...GROUP_MATH_BANK[11].map(x=>({...x,id:'att-upper-'+x.id,part:'specialty' as const}))]
  if(id==='ingliz-tili')return [18,19].flatMap(k=>(GROUP_ENGLISH_BANK[k]??[]).map(x=>({...x,id:'att-'+x.id,part:'specialty' as const})))
  if(id==='mtt-musiqa')return termBank(id,mttMusicExtras+'\n'+FACTS.musiqa)
  if(id==='mtt-jismoniy')return termBank(id,mttSportExtras+'\n'+FACTS['jismoniy-tarbiya'])
@@ -422,12 +424,17 @@ function caseBank(area:'school'|'preschool',part:'standard'|'skill'){
  return list.map(([stem,correct,...wrong],i)=>q(area+'-'+part+'-'+i,stem,[correct,...wrong],0,'Maqbul yondashuv: '+correct+'.',part))
 }
 function shuffle<T>(list:readonly T[]):T[]{const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const attestationCache=new Map<string,AttQuestion[]>()
 export function attestationBank(id:string):AttQuestion[]{
- const t=attestationTrack(id);return t?[...specialty(id),...caseBank(t.area,'standard'),...caseBank(t.area,'skill')]:[]
+ const t=attestationTrack(id);if(!t)return []
+ const existing=attestationCache.get(id);if(existing)return existing
+ const parts:[Part,Question[],number][]=[['specialty',specialty(id),210],['standard',caseBank(t.area,'standard'),30],['skill',caseBank(t.area,'skill'),60]]
+ const bank=parts.flatMap(([part,items,target])=>expandBank(items,id+'-'+part,target).map(x=>({...x,id:id+'-'+part+'-'+x.id,part})))
+ attestationCache.set(id,bank);return bank
 }
 export function createAttestationQuestions(id:string,size:30|50=30):AttQuestion[]{
  const t=attestationTrack(id);if(!t)return []
- const spec=shuffle(specialty(id)),standard=shuffle(caseBank(t.area,'standard')),skill=shuffle(caseBank(t.area,'skill'))
+ const bank=attestationBank(id),spec=shuffle(bank.filter(q=>q.part==='specialty')),standard=shuffle(bank.filter(q=>q.part==='standard')),skill=shuffle(bank.filter(q=>q.part==='skill'))
  const [a,b,c]=size===50?[35,5,10]:[21,3,6]
  if(spec.length<a||standard.length<b||skill.length<c)return []
  // keep stages explicit; shuffle the variant options for every attempt

@@ -25,7 +25,7 @@ export default function EnglishLevelPractice({code,onBack}:{code:number;onBack:(
   useEffect(()=>{try{const saved=localStorage.getItem(key);if(saved!==null)setBest(Number(saved));}catch{}},[key]);
   const question=questions[index];
   const correct=questions.filter(q=>answers[q.id]===q.answer).length;
-  function start(unit:number|null){setActiveUnit(unit);setQuestions(shuffled(unit===null?bank:bank.filter(q=>q.topicId===`english-${code}-${unit+1}`)));setAnswers({});setIndex(0);setDone(false);}
+  function start(unit:number|null){setActiveUnit(unit);setQuestions(shuffled(unit===null?bank:bank.filter(q=>q.topicId===`english-${code}-${unit+1}`)).slice(0,unit===null?30:10));setAnswers({});setIndex(0);setDone(false);}
   function finish(){
     if(activeUnit===null){const value=Math.max(best??0,Math.round(correct/questions.length*100));setBest(value);try{localStorage.setItem(key,String(value));}catch{}}
     setDone(true);

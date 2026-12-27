@@ -1,7 +1,10 @@
+import { technicalCompetitionBank } from './lib/technical-competition';
+import { expandBank, randomSample } from './lib/bank-expansion';
+import { SCHOOL_SUBJECTS, schoolSubjects, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
 import { aiApi, generateDailyPractice, type OmniRouteEnv } from './lib/omniroute';
 import { DurableObject } from 'cloudflare:workers';
-import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions } from './lib/attestation-practice';
-import { GROUP_MATH_BANK } from './lib/group-math-bank';
+import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions, attestationBank } from './lib/attestation-practice';
+import { GROUP_MATH_BANK, sampleMathQuestions } from './lib/group-math-bank';
 import { takePreschoolQuestions } from './lib/preschool-practice';
 import { ENGLISH_LEVELS, GROUP_ENGLISH_BANK, getEnglishLevel } from './lib/group-english-bank';
 import { IMTIHON_TESTLARI } from './lib/imtihon-testlari';
@@ -1294,250 +1297,18 @@ function groupDirectionLabel(direction:GroupDirection,grade:number|null){
 }
 function directionPool(direction: GroupDirection): Question[] {
   if (direction === 'english') return Object.values(GROUP_ENGLISH_BANK).flat()
-  if (direction === 'director-exam') return IMTIHON_TESTLARI
-  if (direction === 'school') return getStructuredQuestions()
+  if (direction === 'director-exam') return expandBank(IMTIHON_TESTLARI,'director-exam')
+  if (direction === 'school') return expandBank(getStructuredQuestions(),'school-director')
+  if (direction === 'teacher-math') return attestationBank('matematika')
   const categories = direction === 'preschool' ? PRESCHOOL_CATEGORIES : direction === 'technical' ? TECHNICAL_CATEGORIES : CATEGORIES.filter(c => c.id === 'matematika')
-  return categories.flatMap(c => c.topics.flatMap(t => getTopicQuestions(t)))
+  const base=categories.flatMap(c => c.topics.flatMap(t => getTopicQuestions(t)))
+  return direction==='technical'?technicalCompetitionBank(base):expandBank(base,direction)
 }
 function validGroupPool(direction: GroupDirection) {
   return directionPool(direction).filter(q=>q.options.length===4 && Number.isInteger(q.answer) && q.answer>=0 && q.answer<4 && q.question.length+q.options.join('').length<3200)
 }
 // Student group competitions: independent grade and subject selection.
 // New original practice banks are age-banded, not official textbook reproductions.
-const SCHOOL_SUBJECTS = {
-  math:'Matematika', english:'Ingliz tili', uzbek:'Ona tili', science:'Tabiiy fanlar',
-  history:'Tarix', geography:'Geografiya', informatics:'Informatika',
-  physics:'Fizika', chemistry:'Kimyo', biology:'Biologiya'
-} as const
-type SchoolSubject=keyof typeof SCHOOL_SUBJECTS
-type SchoolSelection={grade:number;subjects:SchoolSubject[]}
-function schoolSubjects(grade:number):SchoolSubject[]{
-  const main:SchoolSubject[]=['math','english','uzbek']
-  return grade<=4?[...main,'science']:grade<=6?[...main,'science','history','geography','informatics']:[...main,'history','geography','informatics','physics','chemistry','biology']
-}
-function readSchoolSelection(raw:string|null|undefined):SchoolSelection|null{
-  try{
-    const values=JSON.parse(raw??'[]')
-    if(!Array.isArray(values))return null
-    const marker=values.find(x=>typeof x==='string'&&/^student-grade-(?:[1-9]|10|11)$/.test(x))
-    if(!marker)return null
-    const grade=Number(marker.slice(14))
-    return {grade,subjects:schoolSubjects(grade).filter(s=>values.includes('student-subject-'+s))}
-  }catch{return null}
-}
-function schoolSelectionJson(config:SchoolSelection){return JSON.stringify(['student-grade-'+config.grade,...config.subjects.map(s=>'student-subject-'+s)])}
-function schoolSelectionLabel(config:SchoolSelection){return config.grade+'-sinf · '+config.subjects.map(s=>SCHOOL_SUBJECTS[s]).join(', ')}
-// Each line is a unique term and an unambiguous definition; reverse prompts provide additional recall practice.
-const SCHOOL_FACTS:Record<string,string>={
-uzbek1:`Ot|Shaxs, narsa yoki joy nomini bildiradi
-Sifat|Narsaning belgisini bildiradi
-Son|Narsaning miqdori yoki tartibini bildiradi
-Fe’l|Harakat yoki holatni bildiradi
-Harf|Tovushning yozuvdagi belgisi
-Bo‘g‘in|So‘zning bir nafasda aytiladigan qismi
-Nuqta|Darak gap oxiridagi tinish belgisi
-So‘roq belgisi|Savol ifodalovchi gap oxiridagi belgi
-Undov belgisi|Kuchli his-hayajon bilan aytilgan gap oxiridagi belgi
-Unli|Og‘izda to‘siqsiz hosil bo‘ladigan tovush
-Undosh|Talaffuzda to‘siqqa uchraydigan tovush
-Alifbo|Harflarning muayyan tartibdagi jamlanmasi
-Gap|Tugallangan fikrni ifodalovchi birlik
-Ko‘plik|Birdan ortiq narsa yoki shaxsni bildiruvchi shakl
-Sinonim|Ma’nodosh so‘z`,
-uzbek2:`Antonim|Zid ma’noli so‘z
-Omonim|Shakli bir xil, ma’nosi boshqa so‘z
-Olmosh|Ot, sifat yoki son o‘rnida qo‘llanadigan so‘z turkumi
-Ravish|Harakatning belgisi, payti yoki tarzini bildiruvchi so‘z turkumi
-Ega|Gapda kim yoki nima haqida fikr yuritilganini bildiruvchi bosh bo‘lak
-Kesim|Ega haqida xabar bildiruvchi bosh bo‘lak
-Aniqlovchi|Predmetning belgisi yoki qarashliligini bildiruvchi gap bo‘lagi
-To‘ldiruvchi|Harakat ta’sir qilgan obyektni ifodalovchi gap bo‘lagi
-Hol|Harakatning o‘rni, payti yoki tarzini bildiruvchi gap bo‘lagi
-O‘zak|So‘zning asosiy lug‘aviy ma’nosini bildiruvchi qismi
-Qo‘shimcha|O‘zakka qo‘shiladigan so‘z qismi
-Tub so‘z|So‘z yasovchi qo‘shimchasiz so‘z
-Yasama so‘z|So‘z yasovchi qo‘shimcha orqali hosil qilingan so‘z
-Ibora|Ko‘chma ma’noli turg‘un birikma
-Murojaat|Nutq qaratilgan shaxs yoki narsani ifodalash`,
-uzbek3:`Metafora|O‘xshashlik asosida ma’no ko‘chishi
-Metonimiya|Aloqadorlik asosida ma’no ko‘chishi
-Sinekdoxa|Qism va butun munosabati asosidagi ma’no ko‘chishi
-Sintaksis|So‘z birikmasi va gap tuzilishini o‘rganuvchi bo‘lim
-Morfologiya|So‘z turkumlari va grammatik shakllarni o‘rganuvchi bo‘lim
-Fonetika|Nutq tovushlarini o‘rganuvchi bo‘lim
-Leksikologiya|Tilning lug‘at tarkibini o‘rganuvchi bo‘lim
-Punktuatsiya|Tinish belgilarini qo‘llash qoidalari
-Orfografiya|To‘g‘ri yozish qoidalari
-Orfoepiya|To‘g‘ri talaffuz qilish qoidalari
-Uslubiyat|Til vositalarining nutqdagi qo‘llanish xususiyatlarini o‘rganish
-Bog‘lovchi|So‘zlar va gaplarni bog‘laydigan yordamchi so‘z
-Yuklama|Nutqqa qo‘shimcha ma’no yoki ta’kid beruvchi yordamchi so‘z
-Ko‘makchi|So‘zlar orasidagi grammatik munosabatni ifodalovchi yordamchi so‘z
-Undalma|Nutq qaratilgan shaxsni bildiruvchi gap bo‘lagi bo‘lmagan birlik`,
-science1:`Quyosh|Yerga yorug‘lik va issiqlik beruvchi yulduz
-Oy|Yerning tabiiy yo‘ldoshi
-Ildiz|O‘simlikni tuproqqa biriktiradigan va suv shimadigan qism
-Barg|O‘simlikda yorug‘lik yordamida oziq hosil bo‘ladigan qism
-Gul|Ko‘p o‘simliklarda ko‘payish vazifasini bajaradigan qism
-Muz|Suvning qattiq holati
-Bug‘|Suvning gaz holati
-Yomg‘ir|Bulutdan tomchi shaklida tushadigan yog‘in
-Qor|Muz kristallari ko‘rinishidagi yog‘in
-Shamol|Havoning harakati
-Kompas|Tomonlarni aniqlash uchun asbob
-Termometr|Haroratni o‘lchovchi asbob
-Bahor|Qishdan keyin keladigan fasl
-Kuz|Yozdan keyin keladigan fasl
-Tuproq|O‘simlik o‘sadigan Yerning ustki unumdor qatlami`,
-science2:`Fotosintez|Yorug‘lik energiyasi yordamida organik modda hosil bo‘lishi
-Bug‘lanish|Suyuqlikning gaz holatiga o‘tishi
-Kondensatsiya|Gazning suyuq holatga o‘tishi
-Erish|Qattiq moddaning suyuq holatga o‘tishi
-Muzlash|Suyuqlikning qattiq holatga o‘tishi
-Sutemizuvchi|Bolasini sut bilan boqadigan hayvon
-Umurtqali|Umurtqa pog‘onasi mavjud hayvon
-Changlanish|Chang donalarining gul tumshuqchasiga tushishi
-Ekotizim|Tirik organizmlar va ularning muhiti birligi
-Magnit|Temir kabi ayrim materiallarni tortuvchi jism
-Gravitatsiya|Massali jismlar orasidagi tortishish
-Atmosfera|Yer atrofidagi gaz qobig‘i
-Oziq zanjiri|Organizmlar orasida oziq orqali energiya uzatilishi
-Mineral|Tabiiy hosil bo‘ladigan muayyan tarkibli modda
-Eroziya|Yer yuzasidagi jins va tuproqning yemirilishi`,
-history:`Amir Temur|1370-yilda Movarounnahrda hokimiyatni qo‘lga olgan sarkarda
-Mirzo Ulug‘bek|Samarqandda rasadxona barpo ettirgan temuriy hukmdor
-Al-Xorazmiy|Algebra rivojiga ulkan hissa qo‘shgan olim
-Beruniy|Hindiston haqida mashhur ilmiy asar yozgan olim
-Ibn Sino|Tib qonunlari asari muallifi
-Alisher Navoiy|Xamsani turkiy tilda yaratgan buyuk shoir
-Zahiriddin Muhammad Bobur|Boburnoma muallifi va Hindistonda sulola asoschisi
-Jaloliddin Manguberdi|Mo‘g‘ul istilosiga qarshi kurashgan Xorazmshoh
-Spitamen|Aleksandr Makedonskiyga qarshi So‘g‘diyona qo‘zg‘oloni rahbari
-1991-yil 31-avgust|O‘zbekiston davlat mustaqilligi e’lon qilingan sana
-1992-yil 8-dekabr|O‘zbekiston Konstitutsiyasi ilk bor qabul qilingan sana
-Buyuk ipak yo‘li|Sharq va G‘arbni bog‘lagan tarixiy savdo yo‘llari tarmog‘i
-Arxeologiya|Moddiy yodgorliklar orqali o‘tmishni o‘rganadigan fan
-Xronologiya|Tarixiy voqealar vaqtini o‘rganuvchi soha
-Numizmatika|Qadimiy tangalar va pul tarixini o‘rganuvchi soha`,
-geography:`Ekvator|Yerni shimoliy va janubiy yarimsharlarga ajratuvchi xayoliy chiziq
-Meridian|Qutblarni tutashtiruvchi xayoliy chiziq
-Parallellar|Ekvatorga parallel xayoliy chiziqlar
-Tinch okeani|Maydoni eng katta okean
-Afrika|Sahroi Kabir joylashgan qit’a
-Antarktida|Janubiy qutb joylashgan qit’a
-Amudaryo|Panj va Vaxsh daryolari qo‘shilishidan hosil bo‘ladigan daryo
-Sirdaryo|Norin va Qoradaryo qo‘shilishidan hosil bo‘ladigan daryo
-Toshkent|O‘zbekiston poytaxti
-Qizilqum|Amudaryo va Sirdaryo oralig‘idagi yirik cho‘l
-Delta|Daryo quyilishidagi tarmoqlangan yotqiziq shakli
-Litosfera|Yerning qattiq tashqi qobig‘i
-Gidrosfera|Yerning suv qobig‘i
-Masshtab|Xaritadagi masofa bilan haqiqiy masofa nisbati
-Iqlim|Hududning ko‘p yillik ob-havo xususiyati`,
-informatics:`Algoritm|Masalani yechish uchun aniq ketma-ket amallar
-Bit|Axborotning ikkilik eng kichik birligi
-Bayt|Sakkiz bitdan iborat birlik
-Protsessor|Kompyuterda buyruqlarni bajaruvchi qurilma
-Tezkor xotira|Ishlayotgan dasturlar ma’lumotini vaqtincha saqlovchi xotira
-SSD|Ma’lumotlarni elektr energiyasisiz ham saqlovchi yarimo‘tkazgichli qurilma
-Brauzer|Veb-sahifalarni ko‘rishga mo‘ljallangan dastur
-Operatsion tizim|Kompyuter resurslarini boshqaradigan asosiy dasturiy tizim
-Fayl|Nomlangan ma’lumotlar birligi
-Papka|Fayllarni tartiblash uchun katalog
-Elektron jadval|Kataklar yordamida ma’lumot va hisob-kitoblarni boshqarish vositasi
-Zaxira nusxa|Ma’lumot yo‘qolganda tiklash uchun alohida saqlangan nusxa
-Shifrlash|Ma’lumotni maxsus kalitsiz tushunarsiz shaklga o‘tkazish
-Sikl|Dasturda amallarni takrorlash tuzilmasi
-Shart operatori|Holatga qarab turli amallarni tanlash tuzilmasi`,
-physics:`Tezlik|Yo‘lning vaqtga nisbati
-Tezlanish|Tezlik o‘zgarishining vaqtga nisbati
-Zichlik|Massaning hajmga nisbati
-Bosim|Sirtga tik ta’sir qiluvchi kuchning yuzaga nisbati
-Quvvat|Bajarilgan ishning vaqtga nisbati
-Nyuton|Kuchning SI birligi
-Joul|Ish va energiyaning SI birligi
-Vatt|Quvvatning SI birligi
-Paskal|Bosimning SI birligi
-Amper|Elektr toki kuchining SI birligi
-Volt|Elektr kuchlanishining SI birligi
-Om|Elektr qarshiligining SI birligi
-Chastota|Bir sekunddagi tebranishlar soni
-Impuls|Massaning tezlikka ko‘paytmasi
-Linza|Yorug‘lik nurlarini sindiruvchi optik jism`,
-chemistry:`Atom|Kimyoviy elementning xossalarini saqlaydigan eng kichik zarracha
-Molekula|Kimyoviy bog‘langan atomlardan tashkil topgan zarracha
-Proton|Atom yadrosidagi musbat zaryadli zarracha
-Neytron|Atom yadrosidagi elektr zaryadsiz zarracha
-Elektron|Manfiy zaryadli elementar zarracha
-Izotop|Protonlar soni bir xil, neytronlar soni har xil bo‘lgan atom turi
-Katalizator|Reaksiyani tezlashtiradigan va yakunda qayta tiklanadigan modda
-Oksid|Kislorod va boshqa bir elementdan tuzilgan birikma
-Ion|Elektr zaryadiga ega atom yoki atomlar guruhi
-Kovalent bog‘|Umumiy elektron jufti orqali hosil bo‘ladigan bog‘
-Ion bog‘|Qarama-qarshi zaryadli ionlar tortishuvidan hosil bo‘ladigan bog‘
-Mol|Modda miqdorining SI birligi
-Sublimatsiya|Qattiq moddaning bevosita gaz holatiga o‘tishi
-Elektroliz|Elektr toki yordamida kimyoviy o‘zgarish hosil qilish
-Distillash|Qaynash haroratlari farqi yordamida suyuqliklarni ajratish`,
-biology:`Hujayra|Tirik organizmning asosiy tuzilish va faoliyat birligi
-Yadro|Eukariot hujayrada genetik axborotning asosiy qismi joylashgan organoid
-Mitoxondriya|Hujayrada ATPning katta qismi hosil bo‘ladigan organoid
-Ribosoma|Oqsil sintezi amalga oshadigan tuzilma
-Xloroplast|O‘simlik hujayrasida fotosintez amalga oshadigan organoid
-DNK|Irsiy axborotni saqlovchi nuklein kislota
-Gen|Irsiy axborotning funksional qismi
-Mitoz|Odatda genetik jihatdan bir xil ikkita hujayra hosil qiladigan bo‘linish
-Meyoz|Xromosomalar sonini ikki barobar kamaytiradigan bo‘linish
-Eritrotsit|Kislorodni tashishda asosiy rol o‘ynovchi qon hujayrasi
-Leykotsit|Immun himoyada ishtirok etuvchi qon hujayrasi
-Neyron|Nerv signallarini uzatuvchi hujayra
-Ferment|Biokimyoviy reaksiyalarni tezlashtiruvchi biologik katalizator
-Populyatsiya|Bir hududda yashovchi bir turga mansub organizmlar guruhi
-Biosfera|Yerning tirik organizmlar tarqalgan qobig‘i`
-}
-function schoolFactQuestions(subject:SchoolSubject,grade:number):Question[]{
-  const key=subject==='uzbek'?'uzbek'+(grade<=4?1:grade<=7?2:3):subject==='science'?'science'+(grade<=3?1:2):subject
-  const terms=(SCHOOL_FACTS[key]??'').split('\n').filter(Boolean).map(x=>x.split('|'))
-  const questions:Question[]=[]
-  for(let i=0;i<terms.length;i++){
-    const [term,definition]=terms[i]
-    const distractors=[1,5,9].map(offset=>terms[(i+offset)%terms.length])
-    for(const reverse of [false,true]){
-      const options=[reverse?definition:term,...distractors.map(d=>d[reverse?1:0])]
-      const question=reverse?'«'+term+'» uchun to‘g‘ri izohni tanlang.':definition+' — nima?'
-      questions.push({id:'group-'+subject+'-'+grade+'-'+i+'-'+Number(reverse),topicId:'student-'+subject,level:grade<=4?'easy':'medium',question,options,answer:0,explanation:term+' — '+definition+'.'})
-    }
-  }
-  return questions
-}
-function schoolSubjectPool(subject:SchoolSubject,grade:number):Question[]{
-  if(subject==='math')return GROUP_MATH_BANK[grade]??[]
-  if(subject==='english'){
-    // School-grade practice uses the existing CEFR-oriented bank at a suggested level.
-    const code=[0,12,13,13,14,14,15,15,16,16,17,17][grade]
-    return GROUP_ENGLISH_BANK[code]??[]
-  }
-  return schoolFactQuestions(subject,grade)
-}
-function selectSchoolQuestions(config:SchoolSelection):Question[]{
-  if(!config.subjects.length)return []
-  const pools=shuffleGroup(config.subjects).map(subject=>({subject,items:shuffleGroup(schoolSubjectPool(subject,config.grade))}))
-  if(pools.some(p=>p.items.length<30))return []
-  const output:Question[]=[],seen=new Set<string>()
-  while(output.length<30){
-    let added=false
-    for(const p of pools){
-      if(output.length>=30)break
-      let q=p.items.shift()
-      while(q&&seen.has(q.question.trim().toLowerCase()))q=p.items.shift()
-      if(!q)continue
-      seen.add(q.question.trim().toLowerCase());output.push({...q,question:SCHOOL_SUBJECTS[p.subject]+' · '+q.question});added=true
-    }
-    if(!added)break
-  }
-  return shuffleGroup(output)
-}
-
 async function ensureGroupSettings(env: Env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_test_settings (
@@ -1694,7 +1465,7 @@ function groupInviteKeyboard() {
 }
 async function sendStandardGroupBatch(env: Env, chatId: string, rawDirections: string, date: string, manual=false) {
   const directions=parseGroupDirections(rawDirections).filter(d=>d==='technical')
-  const picked=selectGroupQuestions(directions,date)
+  const picked=selectGroupQuestions(directions,date,30)
   if(!picked.length)return false
   const id=crypto.randomUUID().replace(/-/g,'').slice(0,20)
   const now=Date.now()
@@ -1808,8 +1579,8 @@ function timedGroupLabel(grade:number){const att=attestationTrack(grade);if(att)
 function directorDirections(raw:string){return parseGroupDirections(raw).filter(d=>d==='director-exam'||d==='school')}
 async function queueMathRound(env:Env,chatId:string,rawDirections:string,date:string,grade:number,manual=false){
   const student=readSchoolSelection(rawDirections),att=readAttestationSelection(rawDirections)
-  const pool=att?createAttestationQuestions(att.id,30):student?selectSchoolQuestions(student):grade===22?selectGroupQuestions(['teacher-math'],date,30).map(x=>x.q):grade===21?selectGroupQuestions(['technical'],date,30).map(x=>x.q):grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?GROUP_ENGLISH_BANK[grade]:GROUP_MATH_BANK[grade]
-  if(!pool||!pool.length||(grade!==21&&pool.length!==30))return false
+  const pool=att?createAttestationQuestions(att.id,30):student?selectSchoolQuestions(student):grade===22?selectGroupQuestions(['teacher-math'],date,30).map(x=>x.q):grade===21?selectGroupQuestions(['technical'],date,30).map(x=>x.q):grade===20?takePreschoolQuestions(30):grade===0?selectGroupQuestions(directorDirections(rawDirections),date,30).map(x=>x.q):getEnglishLevel(grade)?randomSample(GROUP_ENGLISH_BANK[grade]??[],30):sampleMathQuestions(grade)
+  if(!pool||pool.length!==30)return false
   await ensureGroupMath(env)
   if(!await ensureNativePollUpdates(env)){await telegramRequest(env,'sendMessage',{chat_id:chatId,text:'Quiz Poll tizimi sozlanmoqda. Bir ozdan so‘ng /guruh_sinov orqali qayta urinib ko‘ring.'});return false}
   const id=crypto.randomUUID().replace(/-/g,'').slice(0,20),now=Date.now()
@@ -2217,8 +1988,8 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   if(!att&&!student&&groupContestFamilies(parseGroupDirections(row.direction)).length!==1)return 'Bir vaqtning o‘zida bitta test turini tanlang: /start.'
   if(parseGroupDirections(row.direction).includes('matematika')&&!parseGroupGrade(row.direction))return 'Matematika uchun avval sinfni tanlang.'
   const grade=parseGroupGrade(row.direction),selected=parseGroupDirections(row.direction),key=String(chatId)
-  if(selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30))return 'English Academy uchun to‘liq 30 ta savolli darajani tanlang.'
-  if(selected.includes('matematika')&&grade&&GROUP_MATH_BANK[grade]?.length!==30)return 'Bu sinf uchun to‘liq 30 ta savol topilmadi.'
+  if(selected.includes('english')&&(!grade||(GROUP_ENGLISH_BANK[grade]?.length??0)<30))return 'English Academy uchun to‘liq 30 ta savolli darajani tanlang.'
+  if(selected.includes('matematika')&&grade&&(GROUP_MATH_BANK[grade]?.length??0)<30)return 'Bu sinf uchun to‘liq 30 ta savol topilmadi.'
   if(selected.includes('preschool')&&takePreschoolQuestions(30).length!==30)return 'MTT direktorlar uchun 30 ta yaroqli savol topilmadi.'
   if(directorDirections(row.direction).length&&selectGroupQuestions(directorDirections(row.direction),getTashkentParts().date,30).length!==30)return 'Direktorlar uchun to‘liq 30 ta yaroqli savol topilmadi.'
   if(selected.includes('teacher-math')&&selectGroupQuestions(['teacher-math'],getTashkentParts().date,30).length!==30)return 'O‘qituvchilar uchun 30 ta yaroqli savol topilmadi.'
@@ -2352,8 +2123,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(selection==='save'||selection==='save-start'){
       const error=att?(createAttestationQuestions(att.id,30).length!==30?'Attestatsiya savollari yetarli emas.':null):student?(!student.subjects.length?'Kamida bitta fanni tanlang.':selectSchoolQuestions(student).length!==30?'30 ta yaroqli savol topilmadi.':null):
         !selected.length?'Yo‘nalishni tanlang.':groupContestFamilies(selected).length!==1?'Bitta yo‘nalishni tanlang.':
-        selected.includes('english')&&(!grade||GROUP_ENGLISH_BANK[grade]?.length!==30)?'English Academy darajasini tanlang.':
-        selected.includes('matematika')&&(!grade||GROUP_MATH_BANK[grade]?.length!==30)?'Sinfni tanlang.':
+        selected.includes('english')&&(!grade||(GROUP_ENGLISH_BANK[grade]?.length??0)<30)?'English Academy darajasini tanlang.':
+        selected.includes('matematika')&&(!grade||(GROUP_MATH_BANK[grade]?.length??0)<30)?'Sinfni tanlang.':
         selected.includes('teacher-math')&&selectGroupQuestions(['teacher-math'],getTashkentParts().date,30).length!==30?'Attestatsiya savollari yetarli emas.':
         selected.some(id=>!validGroupPool(id).length)?'Tanlangan yo‘nalish savollari mavjud emas.':null
       if(error){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:error,show_alert:true});return true}

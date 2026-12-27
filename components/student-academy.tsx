@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { GROUP_MATH_BANK } from "@/lib/group-math-bank";
+import { GROUP_MATH_BANK, sampleMathQuestions } from "@/lib/group-math-bank";
 import { ENGLISH_LEVELS } from "@/lib/group-english-bank";
 import EnglishLevelPractice from "@/components/english-level-practice";
+import SchoolBankPractice from '@/components/school-bank-practice';
 import StudentExtraPractice from "@/components/student-extra-practice";
 import {
   FOUNDATION_LESSONS,
@@ -30,6 +31,7 @@ type TrackId =
   | "olympiad";
 
 type Screen =
+  | "school-bank"
   | "academy"
   | "science"
   | "olympiad"
@@ -497,6 +499,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
     setScreen("academy");
   }
 
+  if (screen === "school-bank") return <><style>{styles}</style><main className="sa-root"><SchoolBankPractice onBack={backToAcademy}/></main></>;
   if (screen === "math") {
     return <><style>{styles}</style><main className="sa-root"><div className="sa-lesson-screen"><GradeMathPractice onBack={backToAcademy}/></div></main></>;
   }
@@ -522,6 +525,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
                 Mantiq, matematika, PISA, ingliz tili, Prezident maktabi va olimpiada tayyorgarligini yagona ta’lim ekotizimida bosqichma-bosqich egalla.
               </p>
               <div className="sa-hero-actions">
+                <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("school-bank")}>📚 Sinflar va fan testlari</button>
                 <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}>🇬🇧 English Academy →</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 O‘qishni davom ettirish</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}>📐 Matematika testlari</button>
@@ -803,9 +807,9 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
   const correct = questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
   const question = questions[index];
   function chooseGrade(n: number) {
-    const mixed = (GROUP_MATH_BANK[n] ?? []).map(q => { const options = q.options.map((text,i)=>({text,correct:i===q.answer})); for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];} return {...q,options:options.map(o=>o.text),answer:options.findIndex(o=>o.correct)}; });
+    const mixed = sampleMathQuestions(n).map(q => { const options = q.options.map((text,i)=>({text,correct:i===q.answer})); for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];} return {...q,options:options.map(o=>o.text),answer:options.findIndex(o=>o.correct)}; });
     for(let i=mixed.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]];}
-    setQuestions(mixed); setGrade(n); setIndex(0); setAnswers({}); setFinished(false);
+    setQuestions(mixed.slice(0,30)); setGrade(n); setIndex(0); setAnswers({}); setFinished(false);
   }
   function finish() {
     if (grade === null || !total) return;
@@ -828,9 +832,9 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
         <p className="sa-subtitle">Sinfingizni tanlang. Telegram musobaqasidagi savollar bilan mustaqil, vaqt cheklovisiz mashq qiling.</p>
       </section>
       <div className="sa-grid sa-grid-4">
-        {Array.from({length: 11}, (_, i) => i + 1).map(n => <button key={n} type="button" className="sa-card sa-level" style={{color:"inherit",textAlign:"left"}} onClick={() => chooseGrade(n)} disabled={GROUP_MATH_BANK[n]?.length !== 30}>
+        {Array.from({length: 11}, (_, i) => i + 1).map(n => <button key={n} type="button" className="sa-card sa-level" style={{color:"inherit",textAlign:"left"}} onClick={() => chooseGrade(n)} disabled={(GROUP_MATH_BANK[n]?.length??0) < 30}>
           <div className="sa-level-name">{n}-sinf</div>
-          <div className="sa-level-meta">30 savol · 6 mantiqiy</div>
+          <div className="sa-level-meta">300+ bank · 30 savol (6 mantiqiy)</div>
           <div className="sa-track-footer"><span>{best[n] === undefined ? "Boshlash" : "Eng yaxshi: " + best[n] + "/30"}</span><span>→</span></div>
         </button>)}
       </div>
