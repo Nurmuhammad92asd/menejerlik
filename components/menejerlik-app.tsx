@@ -11,6 +11,7 @@ import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
 import AttestationScreen from '@/components/attestation-screen'
 import MttCourseMaterials from '@/components/mtt-course-materials'
+import MttNursePractice from '@/components/mtt-nurse-practice'
 import { SchoolRankingScreen } from '@/components/school-ranking-screen'
 import { OlympiadScreen } from '@/components/olympiad-screen'
 import { HomeScreen } from '@/components/home-screen'
@@ -73,6 +74,7 @@ type PreschoolRole =
   | 'director'
   | 'deputy'
   | 'pedagogue'
+  | 'nurse'
 
 type RoleId =
   | SchoolRole
@@ -91,6 +93,7 @@ type Screen =
   | 'education'
   | 'roles'
   | 'subjects'
+  | 'mtt-nurse'
   | 'modules'
   | 'topics'
   | 'levels'
@@ -546,7 +549,9 @@ export function MenejerlikApp() {
         setScreen('modules')
       }
     } else {
-      if (role === 'pedagogue') {
+      if (role === 'nurse') {
+        setScreen('mtt-nurse')
+      } else if (role === 'pedagogue') {
         setScreen('subjects')
       } else {
         setScreen('modules')
@@ -1075,6 +1080,11 @@ export function MenejerlikApp() {
         scrollToTop()
         return
 
+      case 'mtt-nurse':
+        setScreen(navigation.role === 'nurse' ? 'roles' : 'home')
+        scrollToTop()
+        return
+
       case 'subjects':
         setScreen('roles')
         scrollToTop()
@@ -1236,7 +1246,7 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={()=>{setScreen('school-ranking');scrollToTop()}} />)}
+        {screen === 'home' && (<MenejerlikHub onNurse={()=>{setNavigation({...INITIAL_NAVIGATION,educationType:'preschool'});setScreen('mtt-nurse');scrollToTop()}} onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={()=>{setScreen('school-ranking');scrollToTop()}} />)}
         {screen === 'school-ranking' && <SchoolRankingScreen onBack={goBack} />}
         {screen === 'olympiad' && <OlympiadScreen onBack={goBack} />}
         {screen === 'legacy-home' && (
@@ -1356,6 +1366,7 @@ export function MenejerlikApp() {
             SUBJECTS / FANLAR
         ================================================= */}
 
+        {screen === 'mtt-nurse' && <MttNursePractice onBack={goBack} />}
         {screen === 'subjects' && (
           <AttestationScreen area={navigation.educationType === 'preschool' ? 'preschool' : 'school'} onBack={goBack} />
         )}
@@ -1609,6 +1620,13 @@ function RoleScreen({
           title: 'Pedagoglar',
           description: 'Tarbiyachi va mutaxassis pedagoglar uchun attestatsiya tayyorgarligi.',
           badge: 'PEDAGOG',
+        },
+        {
+          id: 'nurse' as RoleId,
+          icon: '🩺',
+          title: 'MTT hamshiralari',
+          description: 'Bolalar psixologiyasi va psixodiagnostikasi — 400 ta savol.',
+          badge: 'HAMSHIRA',
         },
       ]
 
