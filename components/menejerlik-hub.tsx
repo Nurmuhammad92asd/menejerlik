@@ -57,6 +57,7 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
  const history=useHistory()
  const [sector,setSector]=useState<Sector|null>(null),[ready,setReady]=useState(false),[tab,setTab]=useState<Tab>('tests')
  const [gate,setGate]=useState<'checking'|'ok'|'phone'|'error'>('checking')
+ const [registration,setRegistration]=useState<{status:'checking'|'registered'|'unregistered'|'unavailable';school?:string}>({status:'checking'})
  const [daily,setDaily]=useState<Record<string,{correct:boolean}>>({})
  const [module,setModule]=useState<MaterialModule|null>(null),[topic,setTopic]=useState<MaterialTopic|null>(null),[preview,setPreview]=useState<MaterialFile|null>(null)
  const [review,setReview]=useState<'wrong'|'all'>('wrong')
@@ -80,6 +81,18 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
   try{const r=await fetch('/api/access',{headers:{'X-Telegram-Init-Data':data}});const j=await r.json();setGate(!r.ok?'error':j.access?.phoneVerified?'ok':'phone')}catch{setGate('error')}
  }
  useEffect(()=>{const s=read<Sector|null>('sector',null);if(s&&s in sectors){setSector(s);setDaily(read('daily:'+s,{}))}setReady(true);void checkAccess()},[])
+ useEffect(()=>{
+  if(!ready||sector||gate!=='ok')return
+  const data=getInitData()
+  if(!data){setRegistration({status:'unregistered'});return}
+  let active=true
+  setRegistration({status:'checking'})
+  fetch('/api/school-ranking?scope=school&level=region',{cache:'no-store',headers:{'X-Telegram-Init-Data':data}}).then(async r=>{
+   const j=await r.json();if(!r.ok||!j.authenticated)throw Error('Profilni tekshirib bo‘lmadi')
+   if(active)setRegistration(j.member&&typeof j.member.school==='string'?{status:'registered',school:j.member.school}:{status:'unregistered'})
+  }).catch(()=>{if(active)setRegistration({status:'unavailable'})})
+  return()=>{active=false}
+ },[ready,sector,gate])
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[])
  useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start.startsWith('challenge=')){choose('school');setTab('live');void startLive(start.slice(10))}},[ready])
  function begin(s:Session){
@@ -153,7 +166,7 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
  if(!sector&&!session&&!result)return <section className="hub-directory space-y-7 pb-8">
   <div className="brand-hero directory-lead p-5 sm:p-7"><div className="flex items-center gap-4"><div className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10"><GraduationCap size={30}/></div><div><p className="text-sm hero-muted">Assalomu alaykum{getTelegramUser()?.first_name?', '+getTelegramUser()?.first_name:''}!</p><h1 className="mt-1 text-2xl sm:text-3xl font-bold">Menejerlik akademiyasi</h1></div></div><p className="mt-4 max-w-xl text-sm leading-relaxed hero-muted">Ta’lim yo‘nalishingizni tanlang yoki alohida ilovani oching.</p></div>
   <button type="button" onClick={onSchoolRanking} className="w-full rounded-2xl border border-emerald-600/30 bg-emerald-700 p-5 text-left text-white shadow-md transition hover:bg-emerald-800 sm:p-6">
-    <div className="flex items-center gap-4"><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15"><UserRound size={28}/></span><div className="min-w-0 flex-1"><h2 className="text-xl font-bold">Ro‘yxatdan o‘tish</h2><p className="mt-1 text-sm text-emerald-50">Viloyat, tuman va maktab yoki MTTni tanlang.</p><p className="mt-2 text-xs font-semibold text-emerald-100">Muassasam · Ta’lim reytingi · Kunlik sinov</p></div><ChevronRight size={24} className="shrink-0"/></div>
+    <div className="flex items-center gap-4"><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15"><UserRound size={28}/></span><div className="min-w-0 flex-1"><h2 className="text-xl font-bold">{registration.status==='unregistered'?'Ro‘yxatdan o‘tish':'Muassasam va reyting'}</h2><p className="mt-1 text-sm text-emerald-50">{registration.status==='registered'?registration.school:registration.status==='unregistered'?'Viloyat, tuman va maktab yoki MTTni tanlang.':registration.status==='checking'?'Profil tekshirilmoqda…':'Profilni ochish va tekshirish'}</p><p className="mt-2 text-xs font-semibold text-emerald-100">Ta’lim reytingi · Kunlik sinov</p></div><ChevronRight size={24} className="shrink-0"/></div>
   </button>
   <button type="button" onClick={onOlympiad} className="relative w-full overflow-hidden rounded-2xl border border-amber-200/40 bg-gradient-to-br from-[#112940] via-[#123b46] to-[#11695b] p-5 text-left text-white shadow-lg sm:p-6">
     <div className="flex items-start gap-4"><span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-amber-200/35 bg-amber-300/10 text-amber-200"><Trophy size={32}/></span><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-amber-200">Bepul haftalik bilim bellashuvi</p><h2 className="mt-1 text-xl font-bold sm:text-2xl">Respublika onlayn olimpiadasi</h2><p className="mt-2 text-sm leading-relaxed text-emerald-50/85">Maktabdan respublika finaligacha · Sertifikat va diplomlar</p></div></div>
