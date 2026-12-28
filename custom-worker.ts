@@ -5122,6 +5122,8 @@ export default {
     if(url.pathname==="/api/school-ranking"){
       try{
         const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
+        if(getInitData(request)&&!auth)return json({error:"Telegram seansi eskirgan. Botni yopib, qayta oching."},401);
+        if(auth&&!auth.access.phoneVerified)return json({error:"Avval botda telefon raqamingizni tasdiqlang."},401);
         const owner=auth?.access.phoneVerified?await pisaOwner(String(auth.user.id),env.TELEGRAM_BOT_TOKEN):null;
         return await schoolRankingApi(request,env.DB,owner,{catalog:schoolsCatalog,makePaper:(role,grade,subject)=>{
           if(role==='student')return schoolSubjects(grade).includes(subject as SchoolSubject)?selectSchoolQuestions({grade,subjects:[subject as SchoolSubject]}):[];
