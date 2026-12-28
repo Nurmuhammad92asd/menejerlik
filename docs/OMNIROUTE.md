@@ -37,3 +37,7 @@ Mijozlar AI hisobini yoki API kalitini kiritmaydi. Barcha interaktiv so‘rovlar
 ## Sinov
 
 Node 24: `node --test tests/omniroute.test.mjs`. Gateway real sinovi uchun yuqoridagi sozlamalar va test hisob kerak. Next build va Cloudflare build tekshiruvlari mavjud. Ishlab turgan gateway bilan test uchun haqiqiy maxfiy kalit talab qilinadi.
+
+## Cloudflare Workers AI (Workers Free)
+
+Owner verified Workers Free; `AI` binding and `AI_WORKERS_FREE_CONFIRMED=true` enable keyless chat. Keep flag off if plan changes. Chat has hard caps of 3 requests/user/day and 20 requests/platform/day, 800 completion tokens each. Free quota is account-wide; when exhausted AI may fail. No automatic paid fallback. Test practice uses the existing bank unless the separately configured OmniRoute free route is available. Daily automatic AI generation remains disabled without OmniRoute system configuration.
