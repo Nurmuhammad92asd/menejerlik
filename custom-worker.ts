@@ -87,13 +87,6 @@ interface Env extends OmniRouteEnv {
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
 
-  /*
-   * Agar guruh private bo‘lsa:
-   * QUIZ_GROUP_CHAT_ID = -100xxxxxxxxxx
-   *
-   * Agar bo‘sh bo‘lsa @talim_ilmfan ishlatiladi.
-   */
-  QUIZ_GROUP_CHAT_ID?: string;
 }
 
 interface TelegramUser {
@@ -232,10 +225,10 @@ const MINI_APP_URL =
   WORKER_URL;
 
 const GROUP_USERNAME =
-  "@talim_ilmfan";
+  "@Bilim_IA";
 
 const GROUP_URL =
-  "https://t.me/talim_ilmfan";
+  "https://t.me/Bilim_IA";
 
 const WEBHOOK_PATH =
   "/telegram/webhook";
@@ -1018,13 +1011,8 @@ async function registerUser(env: Env, telegramUser: TelegramUser, phone: string)
    GROUP MEMBERSHIP
 ========================================================= */
 
-function getGroupChatId(
-  env: Env
-): string {
-  return (
-    env.QUIZ_GROUP_CHAT_ID ||
-    GROUP_USERNAME
-  );
+function getGroupChatId(_env: Env): string {
+  return GROUP_USERNAME;
 }
 
 
