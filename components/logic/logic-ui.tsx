@@ -1,7 +1,7 @@
 // components/logic/logic-ui.tsx
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   Lang,
   FallacyGame,
@@ -37,6 +37,7 @@ export function FallacyHunter({
   lang,
   onComplete,
   onBack,
+  onNext,
   index,
   total,
 }: {
@@ -44,17 +45,20 @@ export function FallacyHunter({
   lang: Lang
   onComplete: (correct: boolean, xp: number) => void
   onBack: () => void
+  onNext: () => void
   index: number
   total: number
 }) {
   const [selected, setSelected] = useState<number | null>(null)
   const [checked, setChecked] = useState(false)
+  const submitted = useRef(false)
 
   const options = tl(lang, game.options)
   const fallName = t(lang, `fallacy.${game.fallacyType}` as any)
 
   const handleCheck = () => {
-    if (selected === null) return
+    if (selected === null || submitted.current) return
+    submitted.current = true
     setChecked(true)
     const correct = selected === game.correct
     onComplete(correct, correct ? game.xp : 0)
@@ -94,16 +98,18 @@ export function FallacyHunter({
 
             return (
               <button
+                type="button"
                 key={i}
                 onClick={() => !checked && setSelected(i)}
                 disabled={checked}
+                aria-pressed={isSelected}
                 className={`w-full rounded-xl border p-4 text-left text-[12px] font-semibold transition ${
                   isCorrect
                     ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
                     : isWrong
                       ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
                       : isSelected
-                        ? 'border-primary bg-accent dark:bg-accent'
+                        ? 'border-primary bg-accent text-accent-foreground ring-2 ring-primary/40'
                         : 'hover:bg-muted/40'
                 }`}
               >
@@ -119,9 +125,10 @@ export function FallacyHunter({
                             : 'bg-muted text-muted-foreground'
                     }`}
                   >
-                    {isCorrect ? '✓' : isWrong ? '×' : String.fromCharCode(65 + i)}
+                    {isCorrect ? '✓' : isWrong ? '×' : isSelected ? '●' : String.fromCharCode(65 + i)}
                   </span>
-                  {opt}
+                  <span className="flex-1">{opt}</span>
+                  {isSelected && !checked && <span className="font-bold text-primary">✓</span>}
                 </div>
               </button>
             )
@@ -139,8 +146,10 @@ export function FallacyHunter({
           </div>
         )}
 
+        {!checked && selected === null && <p className="mt-3 text-xs text-muted-foreground">{lang === 'uz' ? 'Javobni tanlang, so‘ng tekshiring.' : 'Select an answer, then check.'}</p>}
         {!checked ? (
           <button
+            type="button"
             onClick={handleCheck}
             disabled={selected === null}
             className="mt-5 w-full rounded-2xl bg-gradient-to-r from-red-600 to-orange-600 py-4 text-sm font-bold text-white shadow-lg disabled:opacity-40"
@@ -149,7 +158,8 @@ export function FallacyHunter({
           </button>
         ) : (
           <button
-            onClick={onBack}
+            type="button"
+            onClick={onNext}
             className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white shadow-lg"
           >
             {t(lang, 'next')} →
@@ -169,6 +179,7 @@ export function RealOrFake({
   lang,
   onComplete,
   onBack,
+  onNext,
   index,
   total,
 }: {
@@ -176,6 +187,7 @@ export function RealOrFake({
   lang: Lang
   onComplete: (correct: boolean, xp: number) => void
   onBack: () => void
+  onNext: () => void
   index: number
   total: number
 }) {
@@ -183,33 +195,46 @@ export function RealOrFake({
   const [checked, setChecked] = useState(false)
   const [timeLeft, setTimeLeft] = useState(30)
   const [timedOut, setTimedOut] = useState(false)
+  const submitted = useRef(false)
+  const deadline = useRef(Date.now() + 30_000)
+  const complete = useRef(onComplete)
+  useEffect(() => { complete.current = onComplete }, [onComplete])
 
   useEffect(() => {
     if (checked) return
-    const timer = setInterval(() => {
-      setTimeLeft(t => {
-        if (t <= 1) {
-          clearInterval(timer)
-          setTimedOut(true)
-          setChecked(true)
-          onComplete(false, 0)
-          return 0
-        }
-        return t - 1
-      })
-    }, 1000)
+    const tick = () => {
+      if (submitted.current) return
+      const remaining = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))
+      setTimeLeft(remaining)
+      if (remaining === 0) {
+        submitted.current = true
+        setTimedOut(true)
+        setChecked(true)
+        complete.current(false, 0)
+      }
+    }
+    const timer = setInterval(tick, 250)
     return () => clearInterval(timer)
-  }, [checked, onComplete])
+  }, [checked])
 
   const handleAnswer = (val: boolean) => {
-    if (checked) return
+    if (submitted.current) return
+    if (Date.now() >= deadline.current) {
+      submitted.current = true
+      setTimeLeft(0)
+      setTimedOut(true)
+      setChecked(true)
+      onComplete(false, 0)
+      return
+    }
+    submitted.current = true
     setAnswer(val)
     setChecked(true)
     const correct = val === game.isReal
     onComplete(correct, correct ? game.xp : 0)
   }
 
-  const progress = ((30 - timeLeft) / 30) * 100
+  const progress = (timeLeft / 30) * 100
   const correct = answer === game.isReal
 
   return (
@@ -254,8 +279,10 @@ export function RealOrFake({
 
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button
+            type="button"
             onClick={() => handleAnswer(true)}
             disabled={checked}
+            aria-pressed={answer === true}
             className={`rounded-2xl border-2 p-5 text-center transition ${
               checked && game.isReal
                 ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
@@ -268,8 +295,10 @@ export function RealOrFake({
             <p className="mt-2 text-sm font-bold">{t(lang, 'real')}</p>
           </button>
           <button
+            type="button"
             onClick={() => handleAnswer(false)}
             disabled={checked}
+            aria-pressed={answer === false}
             className={`rounded-2xl border-2 p-5 text-center transition ${
               checked && !game.isReal
                 ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
@@ -305,7 +334,8 @@ export function RealOrFake({
 
         {checked && (
           <button
-            onClick={onBack}
+            type="button"
+            onClick={onNext}
             className="mt-5 w-full rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 py-4 text-sm font-bold text-white shadow-lg"
           >
             {t(lang, 'next')} →
@@ -325,22 +355,27 @@ export function LogicLock({
   lang,
   onComplete,
   onBack,
+  onNext,
 }: {
   game: LogicLockGame
   lang: Lang
   onComplete: (correctCount: number, total: number, xp: number) => void
   onBack: () => void
+  onNext: () => void
 }) {
   const [currentIdx, setCurrentIdx] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   const [checked, setChecked] = useState(false)
   const [correctCount, setCorrectCount] = useState(0)
+  const submitted = useRef(false)
+  const advanced = useRef(false)
 
   const lock = game.locks[currentIdx]
   const isLast = currentIdx === game.locks.length - 1
 
   const handleCheck = () => {
-    if (selected === null) return
+    if (selected === null || submitted.current) return
+    submitted.current = true
     setChecked(true)
     if (selected === lock.correct) {
       setCorrectCount(c => c + 1)
@@ -348,14 +383,18 @@ export function LogicLock({
   }
 
   const handleNext = () => {
+    if (!checked || advanced.current) return
+    advanced.current = true
     if (isLast) {
-      const totalCorrect = correctCount + (selected === lock.correct && !checked ? 1 : 0)
       const xp = Math.round(game.xp * (correctCount / game.locks.length))
       onComplete(correctCount, game.locks.length, xp)
+      onNext()
     } else {
-      setCurrentIdx(i => i + 1)
+      setCurrentIdx(currentIdx + 1)
       setSelected(null)
       setChecked(false)
+      submitted.current = false
+      advanced.current = false
     }
   }
 
@@ -407,20 +446,22 @@ export function LogicLock({
 
             return (
               <button
+                type="button"
                 key={i}
                 onClick={() => !checked && setSelected(i)}
                 disabled={checked}
+                aria-pressed={isSelected}
                 className={`w-full rounded-xl border p-4 text-left text-[12px] font-semibold transition ${
                   isCorrect
                     ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
                     : isWrong
                       ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
                       : isSelected
-                        ? 'border-primary bg-accent dark:bg-accent'
+                        ? 'border-primary bg-accent text-accent-foreground ring-2 ring-primary/40'
                         : 'hover:bg-muted/40'
                 }`}
               >
-                {opt}
+                <span className="flex items-center gap-3"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted font-bold">{isCorrect ? '✓' : isWrong ? '×' : isSelected ? '●' : String.fromCharCode(65 + i)}</span><span className="flex-1">{opt}</span>{isSelected && !checked && <span className="font-bold text-primary">✓</span>}</span>
               </button>
             )
           })}
@@ -434,6 +475,7 @@ export function LogicLock({
 
         {!checked ? (
           <button
+            type="button"
             onClick={handleCheck}
             disabled={selected === null}
             className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white disabled:opacity-40"
@@ -442,6 +484,7 @@ export function LogicLock({
           </button>
         ) : (
           <button
+            type="button"
             onClick={handleNext}
             className="mt-5 w-full rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 py-4 text-sm font-bold text-white"
           >
@@ -462,14 +505,17 @@ export function ArgumentChain({
   lang,
   onComplete,
   onBack,
+  onNext,
 }: {
   game: ArgumentChainGame
   lang: Lang
   onComplete: (correct: boolean, xp: number) => void
   onBack: () => void
+  onNext: () => void
 }) {
   const [userOrder, setUserOrder] = useState<string[]>([])
   const [checked, setChecked] = useState(false)
+  const submitted = useRef(false)
 
   // Shuffle items initially
   const [shuffled] = useState(() => {
@@ -483,8 +529,7 @@ export function ArgumentChain({
 
   const handleTap = (id: string) => {
     if (checked) return
-    if (userOrder.includes(id)) return
-    setUserOrder(o => [...o, id])
+    setUserOrder(o => o.includes(id) ? o : [...o, id])
   }
 
   const handleUndo = () => {
@@ -493,7 +538,8 @@ export function ArgumentChain({
   }
 
   const handleCheck = () => {
-    if (userOrder.length !== game.items.length) return
+    if (userOrder.length !== game.items.length || submitted.current) return
+    submitted.current = true
     setChecked(true)
     const correct = userOrder.every((id, i) => id === game.correctOrder[i])
     onComplete(correct, correct ? game.xp : 0)
@@ -573,6 +619,7 @@ export function ArgumentChain({
               const used = userOrder.includes(item.id)
               return (
                 <button
+                  type="button"
                   key={item.id}
                   onClick={() => handleTap(item.id)}
                   disabled={used}
@@ -594,6 +641,7 @@ export function ArgumentChain({
       {!checked && (
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={handleUndo}
             disabled={userOrder.length === 0}
             className="flex-1 rounded-2xl border py-3 text-sm font-bold disabled:opacity-40"
@@ -601,6 +649,7 @@ export function ArgumentChain({
             ↶ {t(lang, 'back')}
           </button>
           <button
+            type="button"
             onClick={handleCheck}
             disabled={userOrder.length !== game.items.length}
             className="flex-[2] rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-3 text-sm font-bold text-white disabled:opacity-40"
@@ -612,7 +661,8 @@ export function ArgumentChain({
 
       {checked && (
         <button
-          onClick={onBack}
+          type="button"
+          onClick={onNext}
           className="w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white"
         >
           {t(lang, 'next')} →
