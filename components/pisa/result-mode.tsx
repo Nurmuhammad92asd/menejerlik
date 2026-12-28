@@ -8,9 +8,10 @@ import { SkillBar } from './ui'
 import type { TestResult } from './test-mode'
 
 export default function ResultMode({
-  result, onRetry, onDashboard,
+  result, onRetry, onDashboard, rankState,
 }: {
   result: TestResult
+  rankState?:string
   onRetry: () => void
   onDashboard: () => void
 }) {
@@ -39,6 +40,7 @@ export default function ResultMode({
         </div>
       </div>
 
+      {rankState&&<p role="status" className="rounded-xl border bg-card p-3 text-sm">{rankState}</p>}
       {/* STATS */}
       <div className="grid grid-cols-3 gap-2">
         <ResultBox icon="✓" value={`${correct}`} label="To'g'ri" />
