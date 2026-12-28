@@ -37,6 +37,12 @@ export async function ensureSchoolRanking(db:D1Database){
  ])
 }
 const current=(db:D1Database,owner:string)=>db.prepare('SELECT role,region,district,school,active,changed_at FROM education_rank_members WHERE owner=?').bind(owner).first<Membership>()
+async function publicMember(db:D1Database,owner:string,from:string,to:string){
+ const m=await current(db,owner)
+ if(!m?.active)return null
+ const own=await db.prepare('SELECT COUNT(*) AS days FROM education_rank_days WHERE owner=? AND day BETWEEN ? AND ? AND role=? AND region=? AND district=? AND school=?').bind(owner,from,to,m.role,m.region,m.district,m.school).first<{days:number}>()
+ return {role:m.role,region:m.region,district:m.district,school:m.school,days:own?.days??0,changeAfter:m.changed_at+7*DAY}
+}
 export async function recordEducationActivity(db:D1Database,owner:string,now=Date.now(),expected?:Member|{role:RankRole}){
  await ensureSchoolRanking(db)
  let sql='INSERT OR IGNORE INTO education_rank_days(owner,day,role,region,district,school) SELECT owner,?,role,region,district,school FROM education_rank_members WHERE owner=? AND active=1'
@@ -61,9 +67,7 @@ export async function schoolRankingApi(request:Request,db:D1Database,owner:strin
   const group=level==='region'?'region':level==='district'?'region,district':'region,district,school'
   const names=level==='region'?"region,'' AS district,'' AS school":level==='district'?"region,district,'' AS school":'region,district,school'
   const rows=await db.prepare('SELECT '+names+',COUNT(DISTINCT owner) AS active,COUNT(*) AS days FROM education_rank_days WHERE '+where+' GROUP BY '+group+' HAVING COUNT(DISTINCT owner)>=? ORDER BY active DESC,days DESC,region,district,school LIMIT 100').bind(...args,min).all<{region:string;district:string;school:string;active:number;days:number}>()
-  const m=owner?await current(db,owner):null
-  const own=owner&&m?.active?await db.prepare('SELECT COUNT(*) AS days FROM education_rank_days WHERE owner=? AND day BETWEEN ? AND ? AND role=? AND region=? AND district=? AND school=?').bind(owner,from,to,m.role,m.region,m.district,m.school).first<{days:number}>():null
-  return response({from,to,minimum:min,rows:(rows.results||[]).map((row,i)=>({...row,rank:i+1})),member:m?.active?{role:m.role,region:m.region,district:m.district,school:m.school,days:own?.days??0,changeAfter:m.changed_at+7*DAY}:null})
+  return response({from,to,minimum:min,rows:(rows.results||[]).map((row,i)=>({...row,rank:i+1})),authenticated:!!owner,member:owner?await publicMember(db,owner,from,to):null})
  }
  if(request.method!=='POST')return error('Usul mavjud emas.',405)
  if(!owner)return error('Bot orqali kirib, telefon raqamingizni tasdiqlang.',401)
@@ -73,9 +77,10 @@ export async function schoolRankingApi(request:Request,db:D1Database,owner:strin
  if(b.action==='join'){
   if(b.consent!==true)return error('Rozilik kerak.')
   const p=validate(b,deps.catalog);if(!p)return error('Muassasa yoki yo‘nalish noto‘g‘ri.')
-  if(m?.active&&same(m,p))return response({ok:true})
-  const r=await db.prepare('INSERT INTO education_rank_members(owner,role,region,district,school,active,changed_at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(owner) DO UPDATE SET role=excluded.role,region=excluded.region,district=excluded.district,school=excluded.school,active=1,changed_at=excluded.changed_at WHERE education_rank_members.changed_at<=?').bind(owner,p.role,p.region,p.district,p.school,now,now-7*DAY).run()
-  return (r.meta.changes??0)>0?response({ok:true}):error('Muassasa yoki rolni 7 kunda bir marta almashtirish mumkin.',409)
+  if(m?.active&&same(m,p))return response({ok:true,member:await publicMember(db,owner,from,to)})
+  await db.prepare('INSERT INTO education_rank_members(owner,role,region,district,school,active,changed_at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(owner) DO UPDATE SET role=excluded.role,region=excluded.region,district=excluded.district,school=excluded.school,active=1,changed_at=excluded.changed_at WHERE education_rank_members.changed_at<=?').bind(owner,p.role,p.region,p.district,p.school,now,now-7*DAY).run()
+  const saved=await publicMember(db,owner,from,to)
+  return saved&&same(saved,p)?response({ok:true,member:saved}):error('Muassasa yoki rolni 7 kunda bir marta almashtirish mumkin.',409)
  }
  if(b.action==='leave'){
   await db.batch([db.prepare("UPDATE education_rank_members SET active=0,region='',district='',school='',changed_at=? WHERE owner=? AND active=1").bind(now,owner),db.prepare('DELETE FROM education_rank_days WHERE owner=?').bind(owner),db.prepare('DELETE FROM education_rank_sessions WHERE owner=?').bind(owner)])
