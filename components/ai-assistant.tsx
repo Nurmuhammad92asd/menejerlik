@@ -4,8 +4,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { getInitData } from '@/lib/telegram'
 
 type Question = {question:string;options:string[];answer:number;explanation:string}
-type Practice = {id?:string;day?:string;subject:string;questions:Question[]}
-type Status = {configured:boolean;admin?:boolean;userLimit:number;globalLimit:number;remaining:number;maxUserLimit?:number;maxGlobalLimit?:number;automated:boolean;dailyBatches:number;subjects:string[];practice:Practice[];report?:{recommendations:string[]}|null}
+type Practice = {id?:string;day?:string;subject:string;questions:Question[];source?:'bank'}
+type Status = {configured:boolean;bankAvailable?:boolean;aiTestAvailable?:boolean;admin?:boolean;userLimit:number;globalLimit:number;remaining:number;maxUserLimit?:number;maxGlobalLimit?:number;automated:boolean;dailyBatches:number;subjects:string[];practice:Practice[];report?:{recommendations:string[]}|null}
 const card='platform-card rounded-2xl border border-border bg-card text-card-foreground p-4'
 const btn='rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-40'
 const field='w-full rounded-xl border border-input bg-background p-3'
@@ -26,13 +26,13 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
     if(!response.ok)throw new Error(data.error||'AI xizmatiga ulanishda xato.')
     return data
   }
-  useEffect(()=>{let live=true;call().then(data=>{if(live){setStatus(data);setUserLimit(String(data.userLimit));setGlobalLimit(String(data.globalLimit))}}).catch(e=>{if(live)setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')});return()=>{live=false}},[])
+  useEffect(()=>{let live=true;call().then(data=>{if(live){setStatus(data);if(!data.configured)setMode('test');setUserLimit(String(data.userLimit));setGlobalLimit(String(data.globalLimit))}}).catch(e=>{if(live)setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')});return()=>{live=false}},[])
   function start(p:Practice){setPractice(p);setIndex(0);setAnswers({})}
   async function submit(e:FormEvent){
     e.preventDefault();if(busy)return
     setBusy(true);setAnswer('');setError('')
     try{
-      const data=await call({mode,question:question.trim(),subject,grade:selectedGrade,count,difficulty,topic:topic.trim()})
+      const data=await call({mode,question:question.trim(),subject,grade:selectedGrade,count,difficulty,topic:topic.trim(),source:mode==='test'&&(!status?.aiTestAvailable||status.remaining===0)?'bank':undefined})
       if(data.practice)start(data.practice)
       else setAnswer(data.answer)
     }catch(e){setError(e instanceof Error?e.message:'AI xizmatiga ulanishda xato.')}
@@ -47,17 +47,17 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
       {error&&<p role="alert" className="rounded-xl bg-red-100 text-red-800 p-3">{error}</p>}
       {practice ? <section className={card+' space-y-4'}>
         <h2 className="font-bold">{practice.subject}</h2>
-        <p className="text-sm text-slate-500">AI mashqi · rasmiy imtihon reytingiga qo‘shilmaydi.</p>
+        <p className="text-sm text-slate-500">{practice.source==='bank'?'Tayyor test bankidan tanlangan. AI tomonidan yaratilmagan.':'AI mashqi · rasmiy imtihon reytingiga qo‘shilmaydi.'}</p>
         {done?<><p className="text-2xl font-bold">Natija: {score}/{practice.questions.length}</p><p className="text-sm text-muted-foreground">To‘g‘ri: {score} · Xato: {practice.questions.length-score}</p>
           {practice.questions.some((q,i)=>answers[i]!==q.answer)&&<section className="space-y-2"><h3 className="font-semibold">Xatolar tahlili</h3>{practice.questions.map((q,i)=>answers[i]!==q.answer&&<details key={i} className="rounded-xl border border-border p-3"><summary className="font-medium cursor-pointer">{i+1}. {q.question}</summary><p className="mt-2 text-sm">Siz: {q.options[answers[i]]??'Javobsiz'}</p><p className="text-sm font-semibold">To‘g‘ri: {q.options[q.answer]}</p><p className="text-sm text-muted-foreground">{q.explanation}</p></details>)}</section>}<button className={btn+' w-full'} onClick={()=>setPractice(null)}>Mashqni yakunlash</button></>:q&&<>
           <p className="text-sm font-medium">{index+1} / {practice.questions.length}</p>
           <p className="font-semibold whitespace-pre-line">{q.question}</p>
           {q.options.map((option,i)=><button key={i} type="button" disabled={answers[index]!==undefined} onClick={()=>setAnswers(old=>({...old,[index]:i}))} className={'block w-full rounded-xl border px-3 py-3 text-left '+(answers[index]!==undefined&&i===q.answer?'border-emerald-500 bg-emerald-100 text-emerald-900':answers[index]===i?'border-red-400 bg-red-100 text-red-900':'border-slate-300 dark:border-slate-700')}>{String.fromCharCode(65+i)}. {option}</button>)}
           {answers[index]!==undefined&&<div className="rounded-xl bg-slate-100 dark:bg-slate-800 p-3 text-sm">{q.explanation}</div>}
-          <button className={btn+' w-full'} disabled={answers[index]===undefined} onClick={()=>setIndex(i=>i+1)}>{index+1===practice.questions.length?'Natijani ko‘rish':'Keyingi savol'}</button>
+          <button className={btn+' w-full'} disabled={answers[index]===undefined} onClick={()=>setIndex(Math.min(index+1,practice.questions.length))}>{index+1===practice.questions.length?'Natijani ko‘rish':'Keyingi savol'}</button>
         </>}
       </section>:<>
-        {status&&!status.configured&&<p className={card+' text-sm'}>OmniRoute hali ulanmagan. Administrator sozlagach AI ishga tushadi. Mavjud testlar ishlashda davom etadi.</p>}
+        {status&&!status.configured&&<p className={card+' text-sm'}>AI suhbat provayderi hali ulanmagan. Tayyor savollar bankidan bepul mashq qilishingiz mumkin; API kaliti talab qilinmaydi.</p>}
         <section className={card+' space-y-3'}>
           <h2 className="font-bold">Kunlik AI mashqlari</h2>
           <p className="text-sm text-slate-500">AI yaratgan mashqlar xatolardan xoli bo‘lishi kafolatlanmaydi. Rasmiy testlar va reytingdan alohida.</p>
@@ -68,16 +68,16 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
         <form className={card+' space-y-3'} onSubmit={submit}>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className={mode==='chat'?btn:field} onClick={()=>setMode('chat')}>AI yordamchi</button>
-            <button type="button" className={mode==='test'?btn:field} onClick={()=>setMode('test')}>Test yaratish</button>
+            <button type="button" className={mode==='test'?btn:field} onClick={()=>setMode('test')}>{status?.aiTestAvailable?'Test yaratish':'Test banki'}</button>
           </div>
           {status?.configured&&<p className="text-sm text-muted-foreground">Bugungi AI so‘rovlari: {status.remaining} / {status.userLimit} qoldi. Maxfiy ma’lumot yubormang.</p>}
           {mode==='chat'?<label className="block text-sm font-medium">Savolingiz<textarea value={question} onChange={e=>setQuestion(e.target.value)} rows={4} maxLength={2000} required className={field+' mt-1'}/></label>:<>
-            <label className="block text-sm font-medium">Fan yoki yo‘nalish<select value={subject} onChange={e=>setSubject(e.target.value)} className={field+' mt-1'}>{(status?.subjects??['Matematika']).map(s=><option key={s}>{s}</option>)}</select></label>
+            <label className="block text-sm font-medium">Fan yoki yo‘nalish<select value={subject} onChange={e=>setSubject(e.target.value)} className={field+' mt-1'}>{(status?.subjects??['Matematika']).map(s=><option key={s} value={s}>{s}</option>)}</select></label>
             {!general&&<label className="block text-sm font-medium">Sinf<select className={field+' mt-1'} value={selectedGrade} onChange={e=>setGrade(Number(e.target.value))}>{Array.from({length:maxGrade-minGrade+1},(_,i)=>minGrade+i).map(i=><option key={i} value={i}>{i}-sinf</option>)}</select></label>}
             <label className="block text-sm font-medium">Mavzu (ixtiyoriy)<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} maxLength={150} placeholder="Masalan, kasrlar"/></label>
             <div className="grid grid-cols-2 gap-2"><label className="text-sm font-medium">Savollar soni<select className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}>{[10,20,30].map(n=><option key={n} value={n}>{n} ta</option>)}</select></label><label className="text-sm font-medium">Daraja<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="oson">Oson</option><option value="o‘rta">O‘rta</option><option value="murakkab">Murakkab</option></select></label></div>
           </>}
-          <button className={btn+' w-full'} disabled={busy||!status?.configured||status.remaining===0}>{busy?'AI tayyorlamoqda…':mode==='chat'?'Savol berish':count+' ta test yaratish'}</button>
+          <button className={btn+' w-full'} disabled={busy||!status||(mode==='chat'&&(!status.configured||status.remaining===0))||(mode==='test'&&!status.bankAvailable&&!status.configured)}>{busy?'Tayyorlanmoqda…':mode==='chat'?'Savol berish':status?.aiTestAvailable&&status.remaining>0?count+' ta test yaratish':'Bankdan '+count+' tagacha savol olish'}</button>
         </form>
         {answer&&<article className={card+' whitespace-pre-wrap leading-relaxed'}>{answer}</article>}
         {status?.admin&&<form className={card+' space-y-3'} onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError('');try{await call({mode:'limits',userLimit:Number(userLimit),globalLimit:Number(globalLimit)});setStatus(await call())}catch(e){setError(e instanceof Error?e.message:'Saqlanmadi.')}finally{setBusy(false)}}}>
