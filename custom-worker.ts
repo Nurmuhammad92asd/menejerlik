@@ -1,3 +1,5 @@
+import { fonts as specialAwardFonts } from './lib/olympiad-pdf-fonts';
+import { certificateQr as specialAwardQr } from './lib/certificate-qr';
 import { pisaOwner, pisaRankedApi } from './lib/pisa-ranked';
 import { schoolRankingApi, recordEducationActivity } from './lib/school-ranking';
 import { schoolsCatalog, weekInfo } from './lib/olympiad-shared';
@@ -1078,6 +1080,10 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
 async function handleStart(env: Env, message: TelegramMessage) {
   if (!message.from || message.chat.type !== "private") return;
   await ensureAccessTables(env);
+  if(message.text?.trim().split(/\s+/)[1]==='certificate'){
+    await claimSpecialCertificates(env,message.chat.id);
+    return;
+  }
   if(message.text?.trim().split(/\s+/)[1]==='week10k'){
     try {
       await env.DB.prepare('CREATE TABLE IF NOT EXISTS growth_campaign_starts (telegram_id INTEGER PRIMARY KEY, first_seen INTEGER NOT NULL)').run();
@@ -1222,6 +1228,9 @@ async function handleText(
       .toLowerCase();
 
   switch (command) {
+    case "/sertifikat":
+      await claimSpecialCertificates(env,message.chat.id);
+      return;
     case "/olimpiada":
       if(!await requireAnnouncementPhone(env,message.chat.id))return;
       await sendMessage(env,message.chat.id,'🏆 <b>BILIM AI olimpiadasi</b>\n\nDushanba — maktab, seshanba — tuman, chorshanba — viloyat, payshanba — respublika finali.\n09:00–22:00. Bepul 30 ta test, kuchli uchlik keyingi bosqichga o‘tadi.\n\nDasturga kirib «Olimpiada» bo‘limini tanlang.',accessKeyboard());
@@ -1284,6 +1293,7 @@ async function handleText(
 /ref — botni ulashish
 /elon — kunlik e’lonlar obunasi
 /olimpiada — haftalik bilim bellashuvi
+/sertifikat — yuqori natija sertifikatlarini olish
 /test — platformani ochish
 /help — yordam
 
@@ -1733,10 +1743,11 @@ async function closeGroupQuizzes(env:Env,ready=false,onlyChatId?:string){
       const medals=['🥇','🥈','🥉']
       const lines=results.map((row,i)=>(medals[i]??(i+1)+'.')+' '+row.display_name+' — '+row.correct+'/'+questions.length+' to‘g‘ri')
       const key=questions.map(q=>q.position+'-'+String.fromCharCode(65+q.answer)).join(', ')
-      const text=['🏆 TEST YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),'✅ To‘g‘ri javoblar: '+key,results.length?'🏅 Guruh reytingi:\n'+lines.join('\n'):'Bu safar hech kim javob bermadi.',results.length?'Natijasi teng bo‘lsa, ko‘proq savolga javob bergan va tezroq yakunlagan ishtirokchi yuqori o‘rinda.':'','Yana bepul testlar uchun guruhimizga qo‘shiling!'].filter(Boolean).join('\n\n')
+      const text=['🎓 70% dan yuqori natijaga maxsus PDF sertifikat! https://t.me/topmenejerbot?start=certificate · /sertifikat','🏆 TEST YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),'✅ To‘g‘ri javoblar: '+key,results.length?'🏅 Guruh reytingi:\n'+lines.join('\n'):'Bu safar hech kim javob bermadi.',results.length?'Natijasi teng bo‘lsa, ko‘proq savolga javob bergan va tezroq yakunlagan ishtirokchi yuqori o‘rinda.':'','Yana bepul testlar uchun guruhimizga qo‘shiling!'].filter(Boolean).join('\n\n')
       if(await groupRoundStatus(env,'short',round.id,round.chat_id)!=='closing')continue
       const sent=await telegramRequest(env,'sendMessage',{chat_id:round.chat_id,text,reply_markup:groupInviteKeyboard()})
       if(!sent)continue // retry after lease; votes already locked
+      await queueGroupCertificates(env,round.id,null,round.quiz_date)
       await env.DB.prepare("UPDATE group_quiz_rounds SET status='closed' WHERE id=? AND status='closing'").bind(round.id).run()
       for(const q of questions)await telegramRequest(env,'editMessageReplyMarkup',{chat_id:round.chat_id,message_id:q.message_id,reply_markup:{inline_keyboard:[]}})
     }catch(error){console.error('Group quiz finalization failed',error)}
@@ -1864,6 +1875,151 @@ async function groupMathAnswer(env:Env,cb:TelegramCallbackQuery){
     .bind(String(cb.from.id),name,Number(choice),now,id,chat,position,cb.message.message_id,now).run()
   await answerCallback(env,cb.id,vote.meta.changes?'✅ Javob qabul qilindi!':'Vaqt tugagan yoki siz javob bergansiz.')
 }
+
+/* BILIM AI: verified subject-test achievement certificates. */
+type SpecialCertificate={id:string;source:string;user_id:string;name:string;subject:string;correct:number;total:number;issued_date:string;state:string;next_at:number}
+function specialCertificatePdf(c:SpecialCertificate):Uint8Array{
+type Font={b64:string;glyphs:Record<string,number[]>;bbox:number[];ascent:number;descent:number}
+const fontData=specialAwardFonts as Record<'bold'|'regular',Font>
+const dec=(s:string)=>{const b=atob(s),out=new Uint8Array(b.length);for(let i=0;i<b.length;i++)out[i]=b.charCodeAt(i);return out}
+const enc=new TextEncoder()
+const hex=(n:number)=>n.toString(16).padStart(4,'0').toUpperCase()
+const n=(x:number)=>Number(x.toFixed(3)).toString()
+const rgb=(s:string)=>[1,3,5].map(i=>n(parseInt(s.slice(i,i+2),16)/255)).join(' ')
+
+ const ink='#172e40',gold='#b18a42',deep='#103a3a',paper='#fffdf5'
+ const W=1600,H=1131,commands:string[]=[]
+ const sx=842/W,sy=595/H
+ const txt=(s:string,x:number,y:number,size:number,color:string,bold=false,max=1280,left=false)=>{
+  const f=fontData[bold?'bold':'regular'],data=Array.from(s.normalize('NFC'),ch=>f.glyphs[String(ch.codePointAt(0))]??f.glyphs['63'])
+  const width=data.reduce((v,g)=>v+g[1],0)*size/1000,scale=Math.min(1,max/Math.max(1,width)),xx=left?x:x-width*scale/2
+  commands.push('BT /'+(bold?'F1':'F2')+' '+n(size*sy)+' Tf '+rgb(color)+' rg '+n(scale*sx/sy)+' 0 0 1 '+n(xx*sx)+' '+n((H-y)*sy)+' Tm <'+data.map(g=>hex(g[0])).join('')+'> Tj ET')
+ }
+ const rect=(x:number,y:number,w:number,h:number,color:string)=>commands.push(rgb(color)+' rg '+[n(x*sx),n((H-y-h)*sy),n(w*sx),n(h*sy),'re f'].join(' '))
+ const frame=(x:number,y:number,w:number,h:number,color:string,lw:number)=>commands.push(rgb(color)+' RG '+n(lw*sx)+' w '+[n(x*sx),n((H-y-h)*sy),n(w*sx),n(h*sy),'re S'].join(' '))
+ rect(0,0,W,H,deep);frame(24,24,1552,1083,gold,5);rect(54,54,1492,1023,paper);frame(70,70,1460,991,gold,2);frame(82,82,1436,967,'#d9c497',1)
+ for(const [x,y] of [[96,96],[1460,96],[96,1007],[1460,1007]]){rect(x,y,44,9,gold);rect(x,y,9,44,gold)}
+ rect(105,105,1390,102,deep)
+ txt('BILIM AI',142,155,40,'#fffdf5',true,490,true)
+ txt('@topmenejerbot',145,185,22,'#e9cf91',false,490,true)
+ txt('ONLAYN BILIM MUSOBAQASI',1190,164,24,'#e9cf91',true,520)
+ txt('YUQORI NATIJA UCHUN',800,276,24,gold,true)
+ txt('MAXSUS SERTIFIKAT',800,365,76,ink,true,1320)
+ rect(525,391,550,3,gold)
+ txt('Mazkur sertifikat quyidagi ishtirokchiga taqdim etiladi',800,455,27,ink,false)
+ txt(c.name,800,548,64,ink,true,1270)
+ rect(245,574,1110,2,'#d9c497')
+ txt('Test sinovida 70 foizdan yuqori natija qayd etgani uchun',800,624,28,ink)
+ rect(155,662,1290,165,deep);frame(165,672,1270,145,gold,1)
+ txt(c.subject,800,717,35,'#fffdf5',true,1180)
+ txt('TO‘G‘RI JAVOBLAR',420,758,18,'#e9cf91',true,500)
+ txt(c.correct+' / '+c.total,420,801,37,'#fffdf5',true,500)
+ txt('NATIJA',1170,758,18,'#e9cf91',true,500)
+ txt((Math.floor(c.correct/c.total*1000)/10).toFixed(1)+'%',1170,801,40,'#fffdf5',true,500)
+ txt('BERILGAN SANA',160,876,19,gold,true,600,true)
+ txt(c.issued_date,160,913,28,ink,true,600,true)
+ txt('SERTIFIKAT KODI',160,951,19,gold,true,850,true)
+ txt(c.id,160,984,23,ink,false,1000,true)
+ txt('BILIM AI platformasining ichki rag‘batlantiruvchi sertifikati.',160,1025,17,'#56616a',false,1030,true)
+ const qr=specialAwardQr('https://t.me/topmenejerbot');const cell=3.5,x0=1282,y0=848,quiet=4
+ rect(x0,y0,(qr.length+quiet*2)*cell,(qr.length+quiet*2)*cell,'#ffffff')
+ commands.push(rgb(deep)+' rg')
+ for(let y=0;y<qr.length;y++)for(let x=0;x<qr.length;x++)if(qr[y][x])commands.push([n((x0+(x+quiet)*cell)*sx),n((H-y0-(y+quiet+1)*cell)*sy),n(cell*sx),n(cell*sy),'re'].join(' '))
+ commands.push('f')
+ txt('Botni ochish',1368,1040,16,ink,false,240)
+ const chunks:Uint8Array[]=[],offsets:number[]=[0];let length=0
+ const push=(s:string|Uint8Array)=>{const b=typeof s==='string'?enc.encode(s):s;chunks.push(b);length+=b.length}
+ const obj=(id:number,body:string)=>{offsets[id]=length;push(id+' 0 obj\n'+body+'\nendobj\n')}
+ const stream=(id:number,dict:string,b:Uint8Array)=>{offsets[id]=length;push(id+' 0 obj\n<< '+dict+' /Length '+b.length+' >>\nstream\n');push(b);push('\nendstream\nendobj\n')}
+ push('%PDF-1.4\n')
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>')
+ obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+ obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 6 0 R /F2 11 0 R >> >> /Contents 5 0 R >>')
+ obj(4,'<< >>')
+ stream(5,'',enc.encode(commands.join('\n')))
+ function font(key:'bold'|'regular',id:number,name:string){
+  const f=fontData[key],byGid=new Map<number,{cp:number;w:number}>()
+  for(const [cp,[gid,w]] of Object.entries(f.glyphs))if(!byGid.has(gid))byGid.set(gid,{cp:Number(cp),w})
+  const ordered=[...byGid.entries()].sort((a,b)=>a[0]-b[0])
+  const widths=ordered.map(([gid,{w}])=>gid+' ['+w+']').join(' ')
+  obj(id,'<< /Type /Font /Subtype /Type0 /BaseFont /'+name+' /Encoding /Identity-H /DescendantFonts ['+(id+1)+' 0 R] /ToUnicode '+(id+4)+' 0 R >>')
+  obj(id+1,'<< /Type /Font /Subtype /CIDFontType2 /BaseFont /'+name+' /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor '+(id+2)+' 0 R /CIDToGIDMap /Identity /DW 1000 /W ['+widths+'] >>')
+  obj(id+2,'<< /Type /FontDescriptor /FontName /'+name+' /Flags 32 /FontBBox ['+f.bbox.join(' ')+'] /ItalicAngle 0 /Ascent '+f.ascent+' /Descent '+f.descent+' /CapHeight 730 /StemV 80 /FontFile2 '+(id+3)+' 0 R >>')
+  const bytes=dec(f.b64);stream(id+3,'/Length1 '+bytes.length,bytes)
+  const cmap=['/CIDInit /ProcSet findresource begin','12 dict begin begincmap','/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def','/CMapName /Identity-UCS def /CMapType 2 def','1 begincodespacerange <0000> <FFFF> endcodespacerange']
+  for(let i=0;i<ordered.length;i+=100){const part=ordered.slice(i,i+100);cmap.push(part.length+' beginbfchar',...part.map(([g,{cp}])=>'<'+hex(g)+'> <'+hex(cp)+'>'),'endbfchar')}
+  cmap.push('endcmap CMapName currentdict /CMap defineresource pop end end');stream(id+4,'',enc.encode(cmap.join('\n')))
+ }
+ font('bold',6,'DejaVuSerif-Bold');font('regular',11,'DejaVuSans')
+ const xref=length;push('xref\n0 16\n0000000000 65535 f \n');for(let i=1;i<16;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
+ push('trailer\n<< /Size 16 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n')
+ const result=new Uint8Array(length);let pos=0;for(const b of chunks){result.set(b,pos);pos+=b.length}return result
+}
+
+async function ensureSpecialCertificates(env:Env){
+ await env.DB.prepare(`CREATE TABLE IF NOT EXISTS special_certificates(
+ id TEXT PRIMARY KEY,source TEXT NOT NULL,user_id TEXT NOT NULL,name TEXT NOT NULL,subject TEXT NOT NULL,
+ correct INTEGER NOT NULL,total INTEGER NOT NULL,issued_date TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending',
+ next_at INTEGER NOT NULL DEFAULT 0,UNIQUE(source,user_id,subject))`).run()
+ await env.DB.prepare('CREATE INDEX IF NOT EXISTS special_certificates_delivery ON special_certificates(state,next_at)').run()
+}
+// Denominator includes every delivered question for the subject, not only votes.
+// School mixes already prefix the question with the subject name, as written by selectSchoolQuestions.
+async function queueGroupCertificates(env:Env,roundId:string,grade:number|null,date:string){
+ await ensureSpecialCertificates(env)
+ const timed=grade!==null, items=timed?'group_math_items':'group_quiz_questions', rounds=timed?'group_math_rounds':'group_quiz_rounds'
+ const mixed=grade!==null&&grade>=31&&grade<=41
+ const label=grade===null?'Texnikum rahbarlari · Menejerlik':timedGroupLabel(grade)
+ const subject=mixed?"CASE WHEN instr(q.question,' · ')>0 THEN ? || substr(q.question,1,instr(q.question,' · ')-1) ELSE ? END":"?"
+ const values=mixed?[(grade!-30)+'-sinf · ',label]:[label]
+ await env.DB.prepare(`WITH questions AS (
+  SELECT q.position,q.answer,${subject} AS subject FROM ${items} q JOIN ${rounds} r ON r.id=q.round_id
+  WHERE q.round_id=? AND q.message_id IS NOT NULL AND r.status='closing'
+ ), totals AS (SELECT subject,COUNT(*) AS total FROM questions GROUP BY subject),
+ results AS (SELECT v.user_id,MAX(v.display_name) AS name,q.subject,SUM(CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END) AS correct
+ FROM group_quiz_votes v JOIN questions q ON q.position=v.position WHERE v.round_id=? GROUP BY v.user_id,q.subject)
+ INSERT OR IGNORE INTO special_certificates(id,source,user_id,name,subject,correct,total,issued_date)
+ SELECT lower(hex(randomblob(16))),?,r.user_id,r.name,r.subject,r.correct,t.total,? FROM results r JOIN totals t ON t.subject=r.subject
+ WHERE r.correct*100>t.total*70 AND t.total>0`).bind(...values,roundId,roundId,(timed?'timed:':'short:')+roundId,date.slice(0,10)).run()
+}
+async function runSpecialCertificates(env:Env,userId?:string){
+ await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env)
+ // A crashed/ambiguous delivery is never automatically repeated.
+ const now=Date.now()
+ await env.DB.prepare("UPDATE special_certificates SET state='unknown' WHERE state='sending' AND next_at<?").bind(now-120000).run()
+ const rows=(await env.DB.prepare(`SELECT c.* FROM special_certificates c WHERE
+ (c.state='pending' OR (? IS NOT NULL AND c.state IN ('blocked','unknown'))) AND c.next_at<=?
+ AND (? IS NULL OR c.user_id=?) AND (
+  (c.source LIKE 'timed:%' AND EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed'))
+  OR (c.source LIKE 'short:%' AND EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed'))
+ ) ORDER BY c.issued_date DESC,c.id LIMIT 5`).bind(userId??null,now,userId??null,userId??null).all<SpecialCertificate>()).results??[]
+ let delivered=0
+ for(const row of rows){
+  const claim=await env.DB.prepare("UPDATE special_certificates SET state='sending',next_at=? WHERE id=? AND state=?").bind(Date.now(),row.id,row.state).run()
+  if(!claim.meta.changes)continue
+  let state='unknown',next=0
+  try{
+   const bytes=specialCertificatePdf(row)
+   const data=new FormData()
+   data.append('chat_id',row.user_id)
+   data.append('document',new Blob([bytes.slice().buffer as ArrayBuffer],{type:'application/pdf'}),'Bilim-AI-sertifikat-'+row.id.slice(0,10)+'.pdf')
+   data.append('caption','🎓 Tabriklaymiz! '+row.subject+' — '+row.correct+'/'+row.total+' ('+(row.correct/row.total*100).toFixed(1)+'%). Maxsus sertifikatingiz! @topmenejerbot')
+   const res=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendDocument',{method:'POST',body:data,signal:AbortSignal.timeout(15000)})
+   const result=await res.json() as {ok?:boolean;error_code?:number;parameters?:{retry_after?:number}}
+   if(result.ok){state='sent';delivered++}
+   else if(result.error_code===429||res.status===429){state='pending';next=Date.now()+Math.max(60,result.parameters?.retry_after??60)*1000}
+   else if(res.status>=500){state='unknown'}
+   else{state='blocked'}
+  }catch(error){console.error('Special certificate delivery failed',row.id,error)}
+  await env.DB.prepare("UPDATE special_certificates SET state=?,next_at=? WHERE id=? AND state='sending'").bind(state,next,row.id).run()
+ }
+ return delivered
+}
+async function claimSpecialCertificates(env:Env,userId:number){
+ const count=await runSpecialCertificates(env,String(userId))
+ await sendMessage(env,userId,count?'✅ Sertifikatingiz yuborildi. Qolganlari bo‘lsa /sertifikat buyrug‘ini qayta bosing.':'Hozircha yuboriladigan yangi maxsus sertifikat yo‘q. Testda 70 foizdan yuqori natijaga erishing. Bot ochiq bo‘lsa sertifikat avtomatik yuboriladi.')
+}
+
 async function finishMathRound(env:Env,round:GroupMathRound){
   const rows=(await env.DB.prepare(`SELECT v.user_id,MAX(v.display_name) AS display_name,COUNT(*) AS answered,
     SUM(CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END) AS correct,
@@ -1874,10 +2030,13 @@ async function finishMathRound(env:Env,round:GroupMathRound){
   const count=await env.DB.prepare('SELECT COUNT(DISTINCT user_id) n FROM group_quiz_votes WHERE round_id=?').bind(round.id).first<{n:number}>()
   const questions=(await env.DB.prepare('SELECT position,answer FROM group_math_items WHERE round_id=? AND message_id IS NOT NULL ORDER BY position').bind(round.id).all<{position:number;answer:number}>()).results??[]
   const medals=['🥇','🥈','🥉'],lines=rows.map((r,i)=>(medals[i]??(i+1)+'.')+' '+r.display_name+' — '+r.correct+'/'+questions.length+' to‘g‘ri')
-  const text=['🏆 '+timedGroupLabel(round.grade).toUpperCase()+' MUSOBAQASI YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),rows.length?'🎖 Faxriy o‘rinlar:\n'+lines.join('\n'):'Bu safar ishtirokchi bo‘lmadi.',rows.length?'Barakalla! Intilish va mehnat albatta natija beradi. Barcha qatnashchilarga rahmat!':'Keyingi musobaqada ishtirok eting!', '✅ Javoblar: '+questions.map(q=>q.position+'-'+String.fromCharCode(65+q.answer)).join(', '), 'Teng natijada ko‘proq savolga javob bergan, keyin to‘g‘ri javoblarni tezroq bergan ishtirokchi ustun.', 'Umumiy yo‘nalish reytingi: /reyting','Yana bepul testlar uchun guruhimizga qo‘shiling!'].join('\n\n')
+  const text=['🎓 Har bir fandan 70% dan yuqori natijaga maxsus PDF sertifikat! Botni oching: https://t.me/topmenejerbot?start=certificate · /sertifikat','🏆 '+timedGroupLabel(round.grade).toUpperCase()+' MUSOBAQASI YAKUNLANDI','👥 Ishtirokchilar: '+(count?.n??0),rows.length?'🎖 Faxriy o‘rinlar:\n'+lines.join('\n'):'Bu safar ishtirokchi bo‘lmadi.',rows.length?'Barakalla! Intilish va mehnat albatta natija beradi. Barcha qatnashchilarga rahmat!':'Keyingi musobaqada ishtirok eting!', '✅ Javoblar: '+questions.map(q=>q.position+'-'+String.fromCharCode(65+q.answer)).join(', '), 'Teng natijada ko‘proq savolga javob bergan, keyin to‘g‘ri javoblarni tezroq bergan ishtirokchi ustun.', 'Umumiy yo‘nalish reytingi: /reyting','Yana bepul testlar uchun guruhimizga qo‘shiling!'].join('\n\n')
   if(await groupRoundStatus(env,'timed',round.id,round.chat_id)!=='closing')return
   const sent=await telegramRequest(env,'sendMessage',{chat_id:round.chat_id,text,reply_markup:groupInviteKeyboard()})
-  if(sent)await env.DB.prepare("UPDATE group_math_rounds SET status='closed',lease_at=0 WHERE id=? AND status='closing'").bind(round.id).run()
+  if(sent){
+   await queueGroupCertificates(env,round.id,round.grade,round.quiz_date)
+   await env.DB.prepare("UPDATE group_math_rounds SET status='closed',lease_at=0 WHERE id=? AND status='closing'").bind(round.id).run()
+ }
 }
 // Native quiz polls: Telegram owns the visible countdown and the non-anonymous voter list.
 const NATIVE_POLL_GRACE_MS=5000
@@ -5185,6 +5344,7 @@ export default {
     if (_controller.cron === "* * * * *") {
       const minute = new Date(_controller.scheduledTime).getUTCMinutes();
       ctx.waitUntil(runTimedGroupClock(env));
+      ctx.waitUntil(runSpecialCertificates(env).catch(error=>console.error('Special certificate dispatch failed',error)));
       ctx.waitUntil(runOlympiadAwards(env.DB,env.TELEGRAM_BOT_TOKEN).catch(error=>console.error('Olympiad award dispatch failed',error)));
       if(minute!==0)ctx.waitUntil(runDailyAnnouncements(env).catch(error=>console.error('Announcement dispatch failed',error)));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
