@@ -3,14 +3,17 @@
 import { useMemo, useState } from 'react'
 
 type AnswerRecord = {
-  questionId: string
+  questionId?: string
+  question?: Question
+  selected?: number
   selectedAnswer?: number
   isCorrect: boolean
 }
 
 type Question = {
   id: string
-  text: string
+  text?: string
+  question?: string
   options: string[]
   answer: number
   explanation?: string
@@ -21,6 +24,7 @@ type ResultScreenProps = {
     percentage?: number
     correct?: number
     wrong?: number
+    unanswered?: number
     total?: number
     score?: number
     durationSec?: number
@@ -56,10 +60,9 @@ export default function ResultScreen({
     ),
   )
 
-  const wrong = Math.max(
-    0,
-    total - correct,
-  )
+  const unanswered = Math.max(0,Math.min(total-correct, result?.unanswered ?? 0))
+  const wrong = Math.max(0,total-correct-unanswered)
+  const reviewCount = total-correct
 
   /*
    * Foizni qaytadan hisoblaymiz.
@@ -138,7 +141,7 @@ export default function ResultScreen({
           answer.isCorrect !== true,
       )
       .map((answer) => {
-        const question =
+        const question = answer.question ??
           questions.find(
             (item) =>
               item.id ===
@@ -320,7 +323,7 @@ export default function ResultScreen({
             </div>
 
             <div className="mt-2 text-sm text-muted-foreground">
-              {correct} ta to‘g‘ri · {wrong} ta noto‘g‘ri
+              {correct} ta to‘g‘ri · {wrong} ta noto‘g‘ri · {unanswered} ta javobsiz
             </div>
 
           </div>
@@ -371,7 +374,7 @@ export default function ResultScreen({
               XATOLAR
           =================================================== */}
 
-          {wrong > 0 && (
+          {reviewCount > 0 && (
             <div className="mt-6">
 
               <button
@@ -405,7 +408,7 @@ export default function ResultScreen({
                 <span>
                   {showErrors
                     ? '▲ Xatolarni yashirish'
-                    : `❌ Xatolarimni ko‘rish (${wrong})`}
+                    : `❌ Xatolarimni ko‘rish (${reviewCount})`}
                 </span>
 
                 <span>
@@ -451,7 +454,7 @@ export default function ResultScreen({
                         }
 
                         const selectedAnswer =
-                          item.answer.selectedAnswer
+                          item.answer.selected ?? item.answer.selectedAnswer
 
                         const correctAnswer =
                           question.answer
@@ -474,7 +477,7 @@ export default function ResultScreen({
                               <div className="min-w-0">
 
                                 <div className="text-sm font-bold leading-6 text-foreground">
-                                  {question.text}
+                                  {question.question ?? question.text}
                                 </div>
 
                               </div>
@@ -492,7 +495,7 @@ export default function ResultScreen({
                               <div className="mt-1 text-sm font-semibold text-foreground">
 
                                 {typeof selectedAnswer ===
-                                'number'
+                                'number' && selectedAnswer >= 0
                                   ? question.options[
                                       selectedAnswer
                                     ] ??
