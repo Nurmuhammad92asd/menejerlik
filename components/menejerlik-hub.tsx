@@ -53,7 +53,7 @@ function MaterialList({files,folder,onPreview}:{files:MaterialFile[];folder:stri
 function Breadcrumb({items}:{items:{name:string;onClick?:()=>void}[]}){return <nav aria-label="Sahifa yo‘li" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{items.map((item,i)=><span key={i} className="flex min-w-0 items-center gap-2">{i>0&&<ChevronRight size={14} className="shrink-0"/>}{item.onClick?<button type="button" onClick={item.onClick} className="platform-link text-left break-words">{item.name}</button>:<span aria-current="page" className="font-medium break-words">{item.name}</span>}</span>)}</nav>}
 
 
-export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa,onLogic,onPresident,onOlympiad}:{onAI:()=>void;onRanking:()=>void;onLegacy:()=>void;onSlides:()=>void;onStudent:()=>void;onPisa:()=>void;onLogic:()=>void;onPresident:()=>void;onOlympiad:()=>void}){
+export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa,onLogic,onPresident,onOlympiad,onSchoolRanking}:{onAI:()=>void;onRanking:()=>void;onLegacy:()=>void;onSlides:()=>void;onStudent:()=>void;onPisa:()=>void;onLogic:()=>void;onPresident:()=>void;onOlympiad:()=>void;onSchoolRanking:()=>void}){
  const history=useHistory()
  const [sector,setSector]=useState<Sector|null>(null),[ready,setReady]=useState(false),[tab,setTab]=useState<Tab>('tests')
  const [gate,setGate]=useState<'checking'|'ok'|'phone'|'error'>('checking')
@@ -156,6 +156,7 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
     <div className="flex items-start gap-4"><span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-amber-200/35 bg-amber-300/10 text-amber-200"><Trophy size={32}/></span><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-amber-200">Bepul haftalik bilim bellashuvi</p><h2 className="mt-1 text-xl font-bold sm:text-2xl">Respublika onlayn olimpiadasi</h2><p className="mt-2 text-sm leading-relaxed text-emerald-50/85">Maktabdan respublika finaligacha · Sertifikat va diplomlar</p></div></div>
     <span className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-200 px-4 py-2.5 text-sm font-bold text-slate-900">Olimpiadaga qatnashish <ChevronRight size={18}/></span>
   </button>
+  <button type="button" onClick={onSchoolRanking} className={clickable+' flex w-full items-center gap-4 text-left'}><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"><ChartNoAxesCombined size={28}/></span><span className="min-w-0 flex-1"><b className="block text-lg">Ta’lim reytingi</b><span className="mt-1 block text-sm text-muted-foreground">Maktablar, MTTlar, tumanlar va viloyatlar · haftalik bellashuv</span></span><ChevronRight size={20}/></button>
   <Section title="Rahbarlar uchun"><div className="directory-sectors space-y-3 md:space-y-0">{sectorCards.map(({id,Icon,description,tone})=><button type="button" className={clickable+' directory-sector flex w-full items-center gap-4 text-left'} onClick={()=>choose(id)} key={id}><span className={'grid size-14 shrink-0 place-items-center rounded-2xl '+tone}><Icon size={27}/></span><span className="min-w-0 flex-1"><b className="block text-base">{sectors[id]}</b><span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{description}</span></span><ChevronRight className="shrink-0 text-slate-400" size={20}/></button>)}</div></Section>
   <Section title="O‘quvchilar va pedagoglar uchun"><div className="directory-services grid grid-cols-2 gap-3">
    <ServiceTile Icon={GraduationCap} title="O‘quvchilar akademiyasi" description="1–11-sinf va fanlar" onClick={onStudent} tone="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"/>
@@ -244,3 +245,4 @@ export function MenejerlikHub({onAI,onRanking,onLegacy,onSlides,onStudent,onPisa
 
  </div>
 }
+
