@@ -1,6 +1,8 @@
 // OmniRoute server is fixed by the operator. Never accept an upstream URL from a client.
 export interface OmniRouteEnv {
   DB: D1Database
+  AI?: {run(model:string,input:Record<string,unknown>):Promise<unknown>}
+  AI_WORKERS_FREE_CONFIRMED?: string
   OMNIROUTE_BASE_URL?: string
   OMNIROUTE_MODEL?: string
   OMNIROUTE_SYSTEM_KEY?: string
@@ -24,13 +26,17 @@ export function dailyBatchCount(env:OmniRouteEnv){const n=Number(env.AI_DAILY_BA
 function boundedLimit(value:string|undefined,fallback:number,max:number){const n=Number(value??fallback);return Number.isInteger(n)&&n>=0&&n<=max?n:fallback}
 export function userDailyLimit(env:OmniRouteEnv){return boundedLimit(env.AI_USER_DAILY_LIMIT,10,100)}
 export function globalDailyLimit(env:OmniRouteEnv){return boundedLimit(env.AI_GLOBAL_DAILY_LIMIT,100,10000)}
-export function sharedReady(env:OmniRouteEnv){return configured(env)&&env.AI_FREE_ROUTE_READY==='true'&&Boolean(env.OMNIROUTE_USER_KEY)&&env.OMNIROUTE_USER_KEY!==env.OMNIROUTE_SYSTEM_KEY}
+function omniReady(env:OmniRouteEnv){return omniConfigured(env)&&env.AI_FREE_ROUTE_READY==='true'&&Boolean(env.OMNIROUTE_USER_KEY)&&env.OMNIROUTE_USER_KEY!==env.OMNIROUTE_SYSTEM_KEY}
+export function workerReady(env:OmniRouteEnv){return env.AI_WORKERS_FREE_CONFIRMED==='true'&&typeof env.AI?.run==='function'}
+export function sharedReady(env:OmniRouteEnv){return omniReady(env)||workerReady(env)}
+export function configured(env:OmniRouteEnv){return omniConfigured(env)||workerReady(env)}
+export function dailyConfigured(env:OmniRouteEnv){return omniConfigured(env)&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&env.AI_AUTOGENERATE==='true'}
 const dayKey = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)
 const fail = (message:string,status=400) => Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}})
 const success = (data:unknown) => Response.json(data,{headers:{'Cache-Control':'no-store'}})
-export function configured(env:OmniRouteEnv) { try{const u=new URL(env.OMNIROUTE_BASE_URL??'');return Boolean(env.OMNIROUTE_MODEL&&u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&/\/v1\/?$/.test(u.pathname))}catch{return false} }
+function omniConfigured(env:OmniRouteEnv) { try{const u=new URL(env.OMNIROUTE_BASE_URL??'');return Boolean(env.OMNIROUTE_MODEL&&u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&/\/v1\/?$/.test(u.pathname))}catch{return false} }
 export async function requestOmniRoute(env:OmniRouteEnv,key:string,system:string,prompt:string,maxTokens=1000):Promise<string> {
-  if(!configured(env)) throw new Error('OmniRoute hali sozlanmagan.')
+  if(!omniConfigured(env)) throw new Error('OmniRoute hali sozlanmagan.')
   const url = new URL(env.OMNIROUTE_BASE_URL!)
   if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash || !/\/v1\/?$/.test(url.pathname)) throw new Error('OmniRoute HTTPS /v1 manzilini sozlang.')
   url.pathname=url.pathname.replace(/\/$/,'')+'/chat/completions'
@@ -80,7 +86,7 @@ async function limit(env:OmniRouteEnv,userId:string,userLimit:number,globalLimit
   const result=await env.DB.prepare('INSERT INTO ai_daily_usage(day,user_id,count) SELECT ?,?,1 WHERE (SELECT COALESCE(SUM(count),0) FROM ai_daily_usage WHERE day=?)<? ON CONFLICT(day,user_id) DO UPDATE SET count=count+1 WHERE count<?').bind(day,userId,day,globalLimit,userLimit).run()
   return (result.meta.changes??0)>0
 }
-export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Promise<Response>{
+export async function aiApi(request:Request,env:OmniRouteEnv,userId:string,bankPractice?:(subject:string,grade:number,count:number,difficulty:string,topic:string)=>AIQuestion[]):Promise<Response>{
   const admin=userId===env.AI_ADMIN_TELEGRAM_ID
   try {
     if(request.method==='GET'){
@@ -91,14 +97,15 @@ export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Prom
         const row=await env.DB.prepare("SELECT report FROM ai_daily_practice WHERE state='published' ORDER BY day DESC LIMIT 1").first<{report:string}>()
         if(row?.report)report=JSON.parse(row.report)
       }
-      const caps=await limits(env)
+      const rawCaps=await limits(env)
+      const caps=!omniReady(env)&&workerReady(env)?{userLimit:Math.min(3,rawCaps.userLimit),globalLimit:Math.min(20,rawCaps.globalLimit)}:rawCaps
       const usage=await env.DB.prepare('SELECT count FROM ai_daily_usage WHERE day=? AND user_id=?').bind(dayKey(),userId).first<{count:number}>()
-      return success({configured:sharedReady(env),...caps,remaining:Math.max(0,caps.userLimit-(usage?.count??0)),...(admin?{maxUserLimit:userDailyLimit(env),maxGlobalLimit:globalDailyLimit(env)}:{}),automated:env.AI_AUTOGENERATE==='true'&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&configured(env),dailyBatches:dailyBatchCount(env),admin,subjects,practice:(rows.results??[]).map(row=>({id:row.day,day:row.day.slice(0,10),...JSON.parse(row.payload)})),report})
+      return success({configured:sharedReady(env),aiTestAvailable:omniReady(env),bankAvailable:Boolean(bankPractice),...caps,remaining:Math.max(0,caps.userLimit-(usage?.count??0)),...(admin?{maxUserLimit:userDailyLimit(env),maxGlobalLimit:globalDailyLimit(env)}:{}),automated:dailyConfigured(env),dailyBatches:dailyBatchCount(env),admin,subjects,practice:(rows.results??[]).map(row=>({id:row.day,day:row.day.slice(0,10),...JSON.parse(row.payload)})),report})
     }
     if(request.method!=='POST')return fail('Usul ruxsat etilmagan.',405)
     const input=await request.text()
     if(input.length>9000)return fail('So‘rov juda uzun.',413)
-    const body=JSON.parse(input) as {question?:unknown;mode?:unknown;subject?:unknown;grade?:unknown;difficulty?:unknown;count?:unknown;topic?:unknown;userLimit?:unknown;globalLimit?:unknown}
+    const body=JSON.parse(input) as {question?:unknown;mode?:unknown;subject?:unknown;grade?:unknown;difficulty?:unknown;count?:unknown;topic?:unknown;userLimit?:unknown;globalLimit?:unknown;source?:unknown}
     if(body.mode==='limits'){
       if(!admin)return fail('Faqat administrator uchun.',403)
       if(!Number.isInteger(body.userLimit)||Number(body.userLimit)<0||Number(body.userLimit)>userDailyLimit(env)||!Number.isInteger(body.globalLimit)||Number(body.globalLimit)<0||Number(body.globalLimit)>globalDailyLimit(env))return fail('Limit ruxsat etilgan chegaradan oshmasin.')
@@ -106,7 +113,7 @@ export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Prom
       await env.DB.prepare('INSERT INTO ai_limit_settings(id,user_limit,global_limit) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET user_limit=excluded.user_limit,global_limit=excluded.global_limit').bind(body.userLimit,body.globalLimit).run()
       return success({ok:true})
     }
-    if(!sharedReady(env))return fail('AI xizmati hali administrator tomonidan sozlanmagan.',503)
+    if(!sharedReady(env)&&!(body.mode==='test'&&bankPractice))return fail('AI suhbat xizmati hali administrator tomonidan ulanmagan.',503)
     const key=env.OMNIROUTE_USER_KEY!
     let label='',count=10,extra=''
     if(body.mode==='test'){
@@ -123,19 +130,34 @@ export async function aiApi(request:Request,env:OmniRouteEnv,userId:string):Prom
       extra=' Qiyinlik: '+difficulty+'. Mavzu (faqat fan doirasida): '+String(body.topic??'umumiy').slice(0,150)+'.'
       label=subjectLabel(body.subject,Number(body.grade))
     }else if(body.mode!=='chat'||!bounded(body.question,1,2000))return fail('Savol 1–2000 belgidan iborat bo‘lishi kerak.')
+    if(body.mode==='test'&&bankPractice&&(!omniReady(env)||body.source==='bank')){
+      const questions=bankPractice(String(body.subject),Number(body.grade),count,String(body.difficulty??'o‘rta'),String(body.topic??''))
+      if(!questions.length)return fail('Bu mavzu yoki darajaga mos tayyor savol topilmadi. Mavzuni qisqartiring yoki boshqa darajani tanlang.',404)
+      return success({practice:{subject:label,questions,source:'bank'}})
+    }
+    if(body.mode==='test'&&!omniReady(env))return fail('AI test generatsiyasi vaqtinça mavjud emas.',503)
+    if(!sharedReady(env))return fail('AI suhbat xizmati hali administrator tomonidan ulanmagan. Tayyor test bankidan foydalanishingiz mumkin.',503)
     await ensure(env)
     const caps=await limits(env)
-    if(!await limit(env,userId,caps.userLimit,caps.globalLimit))return fail('Bugungi shaxsiy yoki platforma AI limiti tugadi.',429)
+    const workerOnly=!omniReady(env)&&workerReady(env)
+    if(!await limit(env,userId,workerOnly?Math.min(3,caps.userLimit):caps.userLimit,workerOnly?Math.min(20,caps.globalLimit):caps.globalLimit))return fail('Bugungi shaxsiy yoki platforma AI limiti tugadi.',429)
     if(body.mode==='test'){
       const raw=parseAI(await requestOmniRoute(env,key,instructions,promptFor(label,count)+extra,Math.min(10000,350*count))) as {questions:unknown}
       return success({practice:{subject:label,questions:validatePractice(raw.questions,count)}})
     }
-    const answer=await requestOmniRoute(env,key,'Sen Menejerlik ta’lim yordamchisisan. O‘zbek lotin tilida amaliy javob ber. Aniq bilmagan ma’lumotni to‘qima, huquqiy masalalarda rasmiy manbani tekshirishni ayt. Shaxsiy yoki maxfiy ma’lumot so‘rama.',String(body.question))
+    const system='Sen BILIM AI ta’lim yordamchisisan. Özbek lotin tilida Ö ö, Ğ ğ, Ş ş, Ç ç harflari bilan qisqa, amaliy javob ber. Bilmagan ma’lumotni to‘qima, huquqiy masalalarda rasmiy manbani tekshirishni ayt. Shaxsiy yoki maxfiy ma’lumot so‘rama.'
+    if(workerOnly){
+      const data=await env.AI!.run('@cf/google/gemma-4-26b-a4b-it',{messages:[{role:'system',content:system},{role:'user',content:String(body.question)}],max_completion_tokens:800,stream:false,store:false}) as {response?:unknown;choices?:{message?:{content?:unknown}}[]}
+      const answer=data.choices?.[0]?.message?.content??data.response
+      if(typeof answer!=='string'||!answer.trim()||answer.length>6000)return fail('AI javobi vaqtincha mavjud emas.',502)
+      return success({answer:answer.trim()})
+    }
+    const answer=await requestOmniRoute(env,key,system,String(body.question))
     return success({answer})
   }catch{return fail('AI bilan bog‘lanish yoki javobni tekshirish muvaffaqiyatsiz. Qayta urinib ko‘ring.',502)}
 }
 export async function generateDailyPractice(env:OmniRouteEnv,date:Date){
-  if(env.AI_AUTOGENERATE!=='true'||!env.OMNIROUTE_SYSTEM_KEY||!configured(env))return
+  if(!dailyConfigured(env)||!env.OMNIROUTE_SYSTEM_KEY)return
   // Hourly slots from 04:00 Tashkent; operator caps the daily system budget.
   const slot=(date.getUTCHours()+5+24-4)%24,batches=dailyBatchCount(env)
   if(slot>=batches)return
