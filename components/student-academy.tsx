@@ -85,6 +85,7 @@ type Props = {
   onLogic?: () => void;
   onPresident?: () => void;
   onAI?: () => void;
+  onSchoolRanking?: () => void;
 };
 
 const STORAGE_KEY = "menejerlik-foundation-progress-v4";
@@ -331,7 +332,7 @@ const styles = `
    MAIN COMPONENT
 ========================================================= */
 
-export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, onAI }: Props) {
+export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, onAI, onSchoolRanking }: Props) {
   const [screen, setScreen] = useState<Screen>("academy");
   const [englishCode,setEnglishCode] = useState(12);
   function openEnglishPractice(code:number){setEnglishCode(code);setScreen("english-practice");}
@@ -529,6 +530,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
                 <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}>🇬🇧 English Academy →</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 O‘qishni davom ettirish</button>
                 <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}>📐 Matematika testlari</button>
+                {onSchoolRanking && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onSchoolRanking}>🏆 Ta’lim reytingi</button>}
                 {onAI && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onAI}>🤖 AI mashqlari</button>}
               </div>
             </section>
@@ -951,3 +953,4 @@ function Tab({ active, onClick, label }: { active: boolean; onClick: () => void;
 function Feature({ icon, title, text }: { icon: string; title: string; text: string }) {
   return <div className="sa-feature"><div className="sa-feature-icon">{icon}</div><div className="sa-feature-title">{title}</div><div className="sa-feature-text">{text}</div></div>;
 }
+
