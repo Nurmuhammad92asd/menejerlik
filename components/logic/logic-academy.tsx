@@ -4,6 +4,8 @@
 import { useEffect, useState } from 'react'
 import type { GameType, Lang } from './logic-types'
 import { t } from './logic-i18n'
+import IQPractice from './iq-practice'
+import { IQ_BANK } from './iq-bank'
 import {
   FALLACY_GAMES,
   REAL_FAKE_GAMES,
@@ -20,7 +22,7 @@ import {
 const STORAGE_KEY = 'menejerlik-logic-progress-v1'
 const LANG_KEY = 'menejerlik-logic-lang'
 
-type Mode = 'hub' | GameType
+type Mode = 'hub' | 'iq-practice' | GameType
 
 export default function LogicAcademy({ onBack }: { onBack: () => void }) {
   const [mode, setMode] = useState<Mode>('hub')
@@ -28,6 +30,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
   const [lang, setLang] = useState<Lang>('uz')
   const [totalXp, setTotalXp] = useState(0)
   const [completedGames, setCompletedGames] = useState<string[]>([])
+  const [loaded, setLoaded] = useState(false)
 
   // Load
   useEffect(() => {
@@ -41,16 +44,17 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
         if (typeof data.totalXp === 'number') setTotalXp(data.totalXp)
         if (Array.isArray(data.completedGames)) setCompletedGames(data.completedGames)
       }
-    } catch {}
+    } catch {} finally { setLoaded(true) }
   }, [])
 
   // Save
   useEffect(() => {
+    if (!loaded) return
     try {
       localStorage.setItem(LANG_KEY, lang)
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ totalXp, completedGames }))
     } catch {}
-  }, [lang, totalXp, completedGames])
+  }, [lang, totalXp, completedGames, loaded])
 
   const addXp = (xp: number, gameId: string) => {
     if (xp > 0) setTotalXp(v => v + xp)
@@ -65,6 +69,8 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
      HUB
   ═══════════════════════════════════════════ */
 
+  if (mode === 'iq-practice') return <IQPractice lang={lang} onBack={() => setMode('hub')} />
+
   if (mode === 'hub') {
     const totalGames =
       FALLACY_GAMES.length +
@@ -77,6 +83,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
         {/* Language */}
         <div className="flex items-center justify-between">
           <button
+            type="button"
             onClick={onBack}
             className="group flex items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
           >
@@ -85,6 +92,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
           </button>
 
           <button
+            type="button"
             onClick={switchLanguage}
             className="rounded-xl border bg-card px-3 py-2 text-[11px] font-bold transition hover:bg-muted"
           >
@@ -116,6 +124,11 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
+        <button type="button" onClick={() => setMode('iq-practice')} className="flex w-full items-center gap-4 rounded-2xl border border-primary/40 bg-card p-5 text-left shadow-sm">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-700 to-indigo-700 text-2xl text-white">🧠</div>
+          <div className="flex-1"><h2 className="text-base font-bold">{lang === 'uz' ? 'IQ va tafakkur' : 'IQ & reasoning'}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{IQ_BANK.length} {lang === 'uz' ? 'savol • 3 daraja • 20 savollik test' : 'questions • 3 levels • 20 per test'}</p></div>
+          <span className="text-xl font-bold text-primary">→</span>
+        </button>
         {/* Games */}
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
@@ -191,23 +204,18 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
     const game = FALLACY_GAMES[gameIdx]
     return (
       <FallacyHunter
+        key={game.id}
         game={game}
         lang={lang}
         index={gameIdx}
         total={FALLACY_GAMES.length}
         onComplete={(correct, xp) => {
           if (correct) addXp(xp, game.id)
-          setTimeout(() => {
-            if (gameIdx + 1 < FALLACY_GAMES.length) {
-              setGameIdx(i => i + 1)
-            } else {
-              setMode('hub')
-            }
-          }, 2200)
         }}
-        onBack={() => {
+        onBack={() => setMode('hub')}
+        onNext={() => {
           if (gameIdx + 1 < FALLACY_GAMES.length) {
-            setGameIdx(i => i + 1)
+            setGameIdx(gameIdx + 1)
           } else {
             setMode('hub')
           }
@@ -221,6 +229,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
     const game = REAL_FAKE_GAMES[gameIdx]
     return (
       <RealOrFake
+        key={game.id}
         game={game}
         lang={lang}
         index={gameIdx}
@@ -228,9 +237,10 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
         onComplete={(correct, xp) => {
           if (correct) addXp(xp, game.id)
         }}
-        onBack={() => {
+        onBack={() => setMode('hub')}
+        onNext={() => {
           if (gameIdx + 1 < REAL_FAKE_GAMES.length) {
-            setGameIdx(i => i + 1)
+            setGameIdx(gameIdx + 1)
           } else {
             setMode('hub')
           }
@@ -244,19 +254,20 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
     const game = LOGIC_LOCK_GAMES[gameIdx]
     return (
       <LogicLock
+        key={game.id}
         game={game}
         lang={lang}
         onComplete={(correctCount, total, xp) => {
           addXp(xp, game.id)
-          setTimeout(() => {
-            if (gameIdx + 1 < LOGIC_LOCK_GAMES.length) {
-              setGameIdx(i => i + 1)
-            } else {
-              setMode('hub')
-            }
-          }, 2200)
         }}
         onBack={() => setMode('hub')}
+        onNext={() => {
+          if (gameIdx + 1 < LOGIC_LOCK_GAMES.length) {
+            setGameIdx(gameIdx + 1)
+          } else {
+            setMode('hub')
+          }
+        }}
       />
     )
   }
@@ -266,14 +277,16 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
     const game = ARGUMENT_CHAIN_GAMES[gameIdx]
     return (
       <ArgumentChain
+        key={game.id}
         game={game}
         lang={lang}
         onComplete={(correct, xp) => {
           if (correct) addXp(xp, game.id)
         }}
-        onBack={() => {
+        onBack={() => setMode('hub')}
+        onNext={() => {
           if (gameIdx + 1 < ARGUMENT_CHAIN_GAMES.length) {
-            setGameIdx(i => i + 1)
+            setGameIdx(gameIdx + 1)
           } else {
             setMode('hub')
           }
@@ -317,6 +330,7 @@ function GameCard({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       className="group relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
     >
