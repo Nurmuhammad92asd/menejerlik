@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Clock, Lightbulb, X } from 'lucide-react'
 
 import type { Question } from '@/lib/quiz-data'
+import {preserveQuestion} from '@/lib/uzbek-alphabet'
 
 const QUESTION_TIME = 120
 
@@ -46,227 +47,46 @@ export function QuizScreen({
   const selectedRef =
     useRef<number | null>(null)
 
-  const stoppedRef =
-    useRef(false)
+  const stoppedRef=useRef(false)
+  const advancing=useRef(false)
+  const currentIndex=useRef(0)
+  const deadline=useRef(Date.now()+QUESTION_TIME*1000)
+  const question=questions[index]
 
-  const timerRef =
-    useRef<ReturnType<typeof setInterval> | null>(null)
-
-  const question =
-    questions[index]
-
-  /*
-   * Savol mavjud bo'lmasa,
-   * xavfsiz chiqamiz.
-   */
-  if (!question) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <div className="text-center">
-          <p className="text-lg font-semibold">
-            Savollar topilmadi.
-          </p>
-
-          {onExit && (
-            <button
-              type="button"
-              onClick={onExit}
-              className="mt-4 rounded-xl px-5 py-3"
-            >
-              Orqaga
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  /*
-   * Javobni ikkala ref va state'da saqlaymiz.
-   */
-  const chooseAnswer = (
-    optionIndex: number,
-  ) => {
-    if (
-      stoppedRef.current ||
-      selected !== null
-    ) {
-      return
-    }
-
-    selectedRef.current =
-      optionIndex
-
+  const chooseAnswer=(optionIndex:number)=>{
+    if(stoppedRef.current||advancing.current||selectedRef.current!==null||Date.now()>=deadline.current)return
+    selectedRef.current=optionIndex
     setSelected(optionIndex)
   }
-
-  /*
-   * Joriy savol uchun javob yozish.
-   */
-  const saveCurrentAnswer = (
-    selectedAnswer: number,
-  ) => {
-    const record: AnswerRecord = {
-      question,
-      selected:
-        selectedAnswer,
-    }
-
-    const existingIndex =
-      answersRef.current.findIndex(
-        (item) =>
-          item.question.id ===
-          question.id,
-      )
-
-    if (existingIndex >= 0) {
-      answersRef.current[
-        existingIndex
-      ] = record
-    } else {
-      answersRef.current.push(
-        record,
-      )
-    }
-  }
-
-  /*
-   * Savolni o'tkazib yuborish.
-   */
-  const saveUnanswered = () => {
-    const record: AnswerRecord = {
-      question,
-      selected: -1,
-    }
-
-    const existingIndex =
-      answersRef.current.findIndex(
-        (item) =>
-          item.question.id ===
-          question.id,
-      )
-
-    if (existingIndex >= 0) {
-      answersRef.current[
-        existingIndex
-      ] = record
-    } else {
-      answersRef.current.push(
-        record,
-      )
-    }
-  }
-
-  /*
-   * Keyingi savol.
-   */
-  const nextQuestion = () => {
-    if (stoppedRef.current) {
+  const nextQuestion=()=>{
+    if(stoppedRef.current||advancing.current||!question||currentIndex.current!==index)return
+    advancing.current=true
+    answersRef.current.push({question,selected:selectedRef.current??-1})
+    if(index>=questions.length-1){
+      stoppedRef.current=true
+      onFinish([...answersRef.current])
       return
     }
-
-    const currentSelected =
-      selectedRef.current
-
-    if (
-      currentSelected !== null
-    ) {
-      saveCurrentAnswer(
-        currentSelected,
-      )
-    } else {
-      saveUnanswered()
-    }
-
-    /*
-     * Oxirgi savol.
-     */
-    if (
-      index >=
-      questions.length - 1
-    ) {
-      stoppedRef.current =
-        true
-
-      if (timerRef.current) {
-        clearInterval(
-          timerRef.current,
-        )
-      }
-
-      onFinish(
-        [...answersRef.current],
-      )
-
-      return
-    }
-
-    /*
-     * Keyingi savolga o'tamiz.
-     */
-    setIndex(
-      (current) => current + 1,
-    )
-
-    selectedRef.current = null
-
-    setSelected(null)
-
-    setTimeLeft(
-      QUESTION_TIME,
-    )
+    currentIndex.current=index+1
+    selectedRef.current=null
+    deadline.current=Date.now()+QUESTION_TIME*1000
+    setSelected(null);setTimeLeft(QUESTION_TIME);setIndex(index+1)
   }
 
-  /*
-   * Timer.
-   */
-  useEffect(() => {
-    if (stoppedRef.current) {
-      return
+  useEffect(()=>{
+    if(!question||stoppedRef.current)return
+    advancing.current=false
+    const tick=()=>{
+      if(stoppedRef.current||advancing.current||currentIndex.current!==index)return
+      const remaining=Math.max(0,Math.ceil((deadline.current-Date.now())/1000))
+      setTimeLeft(remaining)
+      if(!remaining)nextQuestion()
     }
+    const timer=setInterval(tick,250)
+    return ()=>clearInterval(timer)
+  },[index])
 
-    if (timerRef.current) {
-      clearInterval(
-        timerRef.current,
-      )
-    }
-
-    timerRef.current =
-      setInterval(() => {
-        setTimeLeft(
-          (current) => {
-            if (current <= 1) {
-              /*
-               * Vaqt tugadi.
-               */
-              if (
-                timerRef.current
-              ) {
-                clearInterval(
-                  timerRef.current,
-                )
-              }
-
-              setTimeout(() => {
-                nextQuestion()
-              }, 0)
-
-              return 0
-            }
-
-            return current - 1
-          },
-        )
-      }, 1000)
-
-    return () => {
-      if (timerRef.current) {
-        clearInterval(
-          timerRef.current,
-        )
-      }
-    }
-  }, [index])
+  if(!question)return <div className="flex min-h-[60vh] items-center justify-center p-6"><div className="text-center"><p className="text-lg font-semibold">Savollar topilmadi.</p>{onExit&&<button type="button" onClick={onExit} className="mt-4 rounded-xl px-5 py-3">Orqaga</button>}</div></div>
 
   /*
    * Timer foizi.
@@ -368,8 +188,8 @@ export function QuizScreen({
             />
           </div>
 
-          <h1 className="text-lg font-semibold leading-relaxed whitespace-pre-line sm:text-xl">
-            {question.text}
+          <h1 data-alphabet-preserve={preserveQuestion(question)?true:undefined} className="text-lg font-semibold leading-relaxed whitespace-pre-line sm:text-xl">
+            {question.question ?? (question as Question & {text?:string}).text}
           </h1>
         </div>
       </div>
@@ -413,6 +233,8 @@ export function QuizScreen({
               <button
                 key={`${question.id}-${i}`}
                 type="button"
+                aria-pressed={isSelected}
+                data-alphabet-preserve={preserveQuestion(question)?true:undefined}
                 disabled={isAnswered}
                 onClick={() =>
                   chooseAnswer(i)
@@ -474,7 +296,7 @@ export function QuizScreen({
         {onExit && (
           <button
             type="button"
-            onClick={onExit}
+            onClick={()=>{stoppedRef.current=true;onExit()}}
             className="rounded-2xl border px-5 py-3 font-medium"
           >
             Chiqish
