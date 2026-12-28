@@ -1,10 +1,12 @@
+import { pisaOwner, pisaRankedApi } from './lib/pisa-ranked';
 import { telegramAlphabet, preserveQuestion } from './lib/uzbek-alphabet';
 import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-api';
 import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
 import { SCHOOL_SUBJECTS, schoolSubjects, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
-import { aiApi, generateDailyPractice, configured as aiConfigured, sharedReady as aiSharedReady, type OmniRouteEnv } from './lib/omniroute';
+import { aiApi, generateDailyPractice, configured as aiConfigured, sharedReady as aiSharedReady, dailyConfigured as aiDailyConfigured, type OmniRouteEnv } from './lib/omniroute';
+import { bankPractice } from './lib/ai-bank-fallback';
 import { DurableObject } from 'cloudflare:workers';
 import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions, attestationBank } from './lib/attestation-practice';
 import { GROUP_MATH_BANK, sampleMathQuestions } from './lib/group-math-bank';
@@ -4714,7 +4716,7 @@ async function healthResponse(
     growth: growth === null ? null : {...growth,weeklyGoal:GROWTH_GOAL},
     announcements: await announcementHealth(env),
     databaseReachable,
-    ai: {providerConfigured:aiConfigured(env),sharedRouteConfigured:aiSharedReady(env),dailyGenerationConfigured:aiConfigured(env)&&Boolean(env.OMNIROUTE_SYSTEM_KEY)&&env.AI_AUTOGENERATE==='true'},
+    ai: {providerConfigured:aiConfigured(env),sharedRouteConfigured:aiSharedReady(env),dailyGenerationConfigured:aiDailyConfigured(env),workersBindingAvailable:typeof env.AI?.run==='function',workersFreeConfirmed:env.AI_WORKERS_FREE_CONFIRMED==='true'},
 
     service:
       "menejerlik-worker",
@@ -5122,11 +5124,18 @@ export default {
         return await olympiadApi(request,env.DB,String(auth.user.id),()=>directionPool('director-exam'),env.TELEGRAM_BOT_TOKEN);
       }catch(error){console.error("Olympiad request failed",error);return json({error:"Olimpiada vaqtincha mavjud emas"},503)}
     }
+    if(url.pathname==="/api/pisa/leaderboard"){
+      try {
+        const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
+        const owner=auth?.access.phoneVerified?await pisaOwner(String(auth.user.id),env.TELEGRAM_BOT_TOKEN):null;
+        return await pisaRankedApi(request,env.DB,owner);
+      }catch(error){console.error("PISA ranking request failed",error);return json({error:"PISA reytingi vaqtincha mavjud emas."},503)}
+    }
     if(url.pathname==="/api/ai"){
       try {
         const authenticated=await authenticateMiniAppUser(request,env)
         if(!authenticated?.access.phoneVerified)return json({error:"AI uchun Telegram orqali telefon raqamingizni tasdiqlang."},401)
-        return await aiApi(request,env,String(authenticated.user.id))
+        return await aiApi(request,env,String(authenticated.user.id),bankPractice)
       } catch { return json({error:"AI xizmati vaqtincha mavjud emas."},503) }
     }
     if(request.method==="POST" && url.pathname==="/api/practice-result") {
