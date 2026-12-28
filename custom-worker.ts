@@ -1,4 +1,6 @@
 import { pisaOwner, pisaRankedApi } from './lib/pisa-ranked';
+import { schoolRankingApi, recordEducationActivity } from './lib/school-ranking';
+import { schoolsCatalog, weekInfo } from './lib/olympiad-shared';
 import { telegramAlphabet, preserveQuestion } from './lib/uzbek-alphabet';
 import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-api';
 import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
@@ -5117,18 +5119,43 @@ export default {
     if(url.pathname==="/api/olympiad/verify"&&request.method==="GET"){
       try{return await olympiadVerify(request,env.DB)}catch{return json({error:"Tekshiruv vaqtincha mavjud emas"},503)}
     }
+    if(url.pathname==="/api/school-ranking"){
+      try{
+        const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
+        const owner=auth?.access.phoneVerified?await pisaOwner(String(auth.user.id),env.TELEGRAM_BOT_TOKEN):null;
+        return await schoolRankingApi(request,env.DB,owner,{catalog:schoolsCatalog,makePaper:(role,grade,subject)=>{
+          if(role==='student')return schoolSubjects(grade).includes(subject as SchoolSubject)?selectSchoolQuestions({grade,subjects:[subject as SchoolSubject]}):[];
+          if(role==='teacher'||role==='mtt-teacher')return ATTESTATION_TRACKS.some(t=>t.id===subject&&t.area===(role==='teacher'?'school':'preschool'))?createAttestationQuestions(subject,30):[];
+          return randomSample(validGroupPool(role==='director'?'director-exam':'preschool'),60);
+        }});
+      }catch(error){console.error("Education ranking request failed",error);return json({error:"Ta’lim reytingi vaqtincha mavjud emas."},503)}
+    }
     if(url.pathname==="/api/olympiad"){
       try{
         const auth=await authenticateMiniAppUser(request,env);
         if(!auth?.access.phoneVerified)return json({error:"Avval botda telefon raqamingizni tasdiqlang."},401);
-        return await olympiadApi(request,env.DB,String(auth.user.id),()=>directionPool('director-exam'),env.TELEGRAM_BOT_TOKEN);
+        const info=request.method==='POST'?await request.clone().json().catch(()=>null) as {action?:string;answers?:number[]}|null:null;
+        const result=await olympiadApi(request,env.DB,String(auth.user.id),()=>directionPool('director-exam'),env.TELEGRAM_BOT_TOKEN);
+        if(result.ok&&info?.action==='submit'&&Array.isArray(info.answers)&&info.answers.filter(a=>a>=0).length>=10){
+          try {
+            const entry=await env.DB.prepare('SELECT track,region,district,school FROM olympiad_entries WHERE user_id=? AND week=?').bind(String(auth.user.id),weekInfo().week).first<{track:string;region:string;district:string;school:string}>();
+            const role=entry?.track.split(':')[0];
+            if(entry&&(role==='student'||role==='teacher'||role==='director'))await recordEducationActivity(env.DB,await pisaOwner(String(auth.user.id),env.TELEGRAM_BOT_TOKEN),Date.now(),{role,region:entry.region,district:entry.district,school:entry.school});
+          }catch(error){console.error('Education activity recording failed',error)}
+        }
+        return result;
       }catch(error){console.error("Olympiad request failed",error);return json({error:"Olimpiada vaqtincha mavjud emas"},503)}
     }
     if(url.pathname==="/api/pisa/leaderboard"){
       try {
         const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
         const owner=auth?.access.phoneVerified?await pisaOwner(String(auth.user.id),env.TELEGRAM_BOT_TOKEN):null;
-        return await pisaRankedApi(request,env.DB,owner);
+        const info=owner&&request.method==='POST'?await request.clone().json().catch(()=>null) as {action?:string}|null:null;
+        const result=await pisaRankedApi(request,env.DB,owner);
+        if(owner&&result.ok&&info?.action==='finish'){
+          try{const score=await result.clone().json() as {total?:number};if((score.total??0)>=10)await recordEducationActivity(env.DB,owner,Date.now(),{role:'student'});}catch(error){console.error('Education activity recording failed',error)}
+        }
+        return result;
       }catch(error){console.error("PISA ranking request failed",error);return json({error:"PISA reytingi vaqtincha mavjud emas."},503)}
     }
     if(url.pathname==="/api/ai"){
