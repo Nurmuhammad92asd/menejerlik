@@ -66,6 +66,7 @@ export default function LearnMode({
         </div>
       </div>
       <StepView
+        key={active.id+":"+stepIdx}
         step={step}
         onNext={() => {
           if (isLast) { onComplete(active.id, active.xp); setActive(null) }
@@ -116,14 +117,14 @@ function StepView({ step, onNext }: { step: LessonStep; onNext: () => void }) {
       <p className="mt-2 text-sm font-bold">{step.question}</p>
       <div className="mt-4 space-y-2">
         {step.options.map((opt, i) => (
-          <button key={i} onClick={() => !checked && setSelected(i)} disabled={checked}
+          <button key={i} type="button" aria-pressed={selected===i} onClick={() => !checked && setSelected(i)} disabled={checked}
             className={`w-full rounded-xl border p-3 text-left text-[12px] font-semibold ${
               checked && i === step.correct ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
               : checked && i === selected ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
               : selected === i ? 'border-primary bg-accent dark:bg-accent'
               : 'hover:bg-muted/40'
             }`}>
-            {opt}
+            {selected===i&&!checked?"✓ ":""}{opt}
           </button>
         ))}
       </div>
