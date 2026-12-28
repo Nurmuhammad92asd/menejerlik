@@ -1,5 +1,6 @@
 // components/pisa/data.ts
 import type { Question, Lesson, Domain } from './types'
+import {EXTRA_QUESTIONS} from './extra-questions'
 
 // ═══════════════════════════════════════════════════════
 // DOMAIN META
@@ -58,6 +59,7 @@ export const DIFFICULTY_META: Record<
 // ═══════════════════════════════════════════════════════
 
 export const QUESTIONS: Question[] = [
+  ...EXTRA_QUESTIONS,
   // ─────── MATEMATIKA (16 ta) ───────
   {
     id: "math-d1-01",
