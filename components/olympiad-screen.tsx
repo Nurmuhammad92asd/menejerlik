@@ -23,17 +23,18 @@ export function OlympiadScreen({onBack}:{onBack:()=>void}){
  const [data,setData]=useState<Data|null>(null),[form,setForm]=useState<Profile>(initial),[edit,setEdit]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[session,setSession]=useState<Session|null>(null),[answers,setAnswers]=useState<number[]>([]),[idx,setIdx]=useState(0),[now,setNow]=useState(Date.now()),[result,setResult]=useState<{score:number;total:number}|null>(null)
  const [leaderboard,setLeaderboard]=useState<{place:number;top:{school:string;district:string;region:string;score:number;place:number}[]}|null>(null)
  const sending=useRef(false)
+ const latestAnswers=useRef<number[]>([])
  async function refresh(){const d:Data=await call();setData(d);if(d.profile)setForm(d.profile);return d}
  useEffect(()=>{refresh().catch(e=>setError(e.message));},[])
  useEffect(()=>{if(!session)return;const t=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(t)},[session])
  async function submit(){
   if(!session||sending.current)return;sending.current=true;setBusy(true);setError('')
-  try{const r=await call({action:'submit',answers});setResult(r);try{localStorage.removeItem(sessionKey(session))}catch{}setSession(null);await refresh()}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false);sending.current=false}
+  try{const r=await call({action:'submit',answers:latestAnswers.current});setResult(r);try{localStorage.removeItem(sessionKey(session))}catch{}setSession(null);await refresh()}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false);sending.current=false}
  }
  useEffect(()=>{if(session&&session.deadline-now<=4000&&session.deadline>now&&!sending.current)void submit()},[now,session])
  const update=(p:Partial<Profile>)=>setForm(v=>({...v,...p}))
  async function save(){setBusy(true);setError('');try{await call({action:'profile',profile:form});setEdit(false);await refresh()}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false)}}
- async function start(){setBusy(true);setError('');try{const s:Session=await call({action:'start'});setAnswers(readAnswers(s));setIdx(0);setNow(Date.now());setSession(s);setResult(null)}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false)}}
+ async function start(){setBusy(true);setError('');try{const s:Session=await call({action:'start'});const restored=readAnswers(s);latestAnswers.current=restored;setAnswers(restored);setIdx(0);setNow(Date.now());setSession(s);setResult(null)}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false)}}
  async function certificate(code:string){setBusy(true);setError('');try{await call({action:'send_award',code});await refresh()}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false)}}
  async function showRanking(code:string){setBusy(true);setError('');try{setLeaderboard(await call({action:'leaderboard',code}))}catch(e){setError(e instanceof Error?e.message:'Xatolik')}finally{setBusy(false)}}
  const back=()=>{if(session&&!window.confirm('Test davom etmoqda. Vaqt to‘xtamaydi. Chiqasizmi?'))return;onBack()}
@@ -45,8 +46,8 @@ export function OlympiadScreen({onBack}:{onBack:()=>void}){
  {session?<section className="platform-card space-y-4 p-4">
  <div className="flex justify-between font-bold"><span>Savol {idx+1}/{session.questions.length}</span><span className="flex items-center gap-1"><Clock size={18}/>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</span></div>
  <p key={session.questions[idx].id} data-alphabet-preserve={preserveQuestion(session.questions[idx])?true:undefined} className="text-lg font-semibold">{session.questions[idx].question}</p>
- {session.questions[idx].options.map((o,i)=><button key={session.questions[idx].id+":"+i} data-alphabet-preserve={preserveQuestion(session.questions[idx])?true:undefined} disabled={busy||remaining===0} className={'w-full rounded-xl border p-3 text-left '+(answers[idx]===i?'border-emerald-600 bg-emerald-500/15 font-semibold':'bg-card')} onClick={()=>{const next=[...answers];next[idx]=i;setAnswers(next);try{localStorage.setItem(sessionKey(session),JSON.stringify(next))}catch{}}}>{String.fromCharCode(65+i)}. {o}</button>)}
- <div className="grid grid-cols-2 gap-2"><button className="platform-secondary" disabled={idx===0} onClick={()=>setIdx(i=>i-1)}>Oldingi</button><button className="platform-secondary" disabled={idx===session.questions.length-1} onClick={()=>setIdx(i=>i+1)}>Keyingi</button></div>
+ {session.questions[idx].options.map((o,i)=><button key={session.questions[idx].id+":"+i} data-alphabet-preserve={preserveQuestion(session.questions[idx])?true:undefined} type="button" aria-pressed={answers[idx]===i} disabled={busy||remaining===0} className={'w-full rounded-xl border p-3 text-left '+(answers[idx]===i?'border-emerald-600 bg-emerald-500/15 font-semibold':'bg-card')} onClick={()=>{if(sending.current||Date.now()>=session.deadline)return;const next=[...latestAnswers.current];next[idx]=i;latestAnswers.current=next;setAnswers(next);try{localStorage.setItem(sessionKey(session),JSON.stringify(next))}catch{}}}>{String.fromCharCode(65+i)}. {o}{answers[idx]===i&&<span className="float-right font-bold text-emerald-600">✓</span>}</button>)}
+ <div className="grid grid-cols-2 gap-2"><button className="platform-secondary" disabled={idx===0} onClick={()=>setIdx(Math.max(0,idx-1))}>Oldingi</button><button className="platform-secondary" disabled={idx===session.questions.length-1} onClick={()=>setIdx(Math.min(idx+1,session.questions.length-1))}>Keyingi</button></div>
  <div className="grid grid-cols-6 gap-1">{answers.map((v,i)=><button key={i} onClick={()=>setIdx(i)} className={'rounded-lg border p-2 text-sm '+(idx===i?'ring-2 ring-emerald-500 ':'')+(v>=0?'bg-emerald-500/20':'')}>{i+1}</button>)}</div>
  <button className="platform-action w-full" disabled={busy||remaining===0} onClick={()=>{if(window.confirm('Javoblarni yakunlaysizmi?'))void submit()}}>{busy?'Yuborilmoqda…':'Testni topshirish ('+answers.filter(x=>x>=0).length+'/30)'}</button>
  {remaining===0&&<button className="platform-secondary w-full" onClick={()=>{setSession(null);void refresh()}}>Vaqt tugadi · Natijalarga qaytish</button>}
