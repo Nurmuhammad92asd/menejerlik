@@ -1,7 +1,7 @@
 // components/pisa/test-mode.tsx
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Question, Domain, Difficulty, AnswerRecord } from './types'
 import { DOMAIN_META, DIFFICULTY_META } from './data'
 import { pickQuestion, nextDifficulty, xpForAnswer, TEST_LENGTH, INITIAL_DIFFICULTY, MAX_DIFFICULTY } from './engine'
@@ -12,6 +12,8 @@ export type TestResult = {
   sessionXp: number
   domain: Domain | null
   bestLevel: Difficulty
+  plannedTotal: number
+  review: { question: Question; selected: number }[]
 }
 
 export default function TestMode({
@@ -23,85 +25,78 @@ export default function TestMode({
   onFinish: (r: TestResult) => void
   onExit: () => void
 }) {
-  const [current, setCurrent] = useState<Question | null>(null)
+  const target = Math.min(TEST_LENGTH, pool.length)
+  const [difficulty, setDifficulty] = useState<Difficulty>(Math.min(MAX_DIFFICULTY, Math.max(INITIAL_DIFFICULTY, initialLevel)) as Difficulty)
+  const [current, setCurrent] = useState<Question | null>(() => pickQuestion(pool, difficulty, []))
   const [qNumber, setQNumber] = useState(1)
   const [selected, setSelected] = useState<number | null>(null)
-  const [answers, setAnswers] = useState<AnswerRecord[]>([])
-  const [difficulty, setDifficulty] = useState<Difficulty>(Math.min(MAX_DIFFICULTY, Math.max(INITIAL_DIFFICULTY, initialLevel)) as Difficulty)
   const [streak, setStreak] = useState(0)
   const [sessionXp, setSessionXp] = useState(0)
   const [showExplanation, setShowExplanation] = useState(false)
   const [lastResult, setLastResult] = useState<boolean | null>(null)
   const [showHint, setShowHint] = useState(false)
   const [timeLeft, setTimeLeft] = useState(15 * 60)
+  const deadline = useRef(Date.now() + 15 * 60_000)
+  const records = useRef<AnswerRecord[]>([])
+  const review = useRef<{question: Question; selected: number}[]>([])
+  const xp = useRef(0)
+  const best = useRef<Difficulty>(current?.difficulty ?? difficulty)
+  const locked = useRef(false)
+  const finished = useRef(false)
+  const finishRef = useRef(onFinish)
+  useEffect(() => {finishRef.current=onFinish}, [onFinish])
 
-  // Birinchi savol
-  useEffect(() => {
-    const first = pickQuestion(pool, difficulty, [])
-    if (!first) { onExit(); return }
-    setCurrent(first)
-  }, [])
-
-  // Timer
+  function finish() {
+    if (finished.current) return
+    finished.current=true
+    finishRef.current({answers:[...records.current], sessionXp:xp.current, domain, bestLevel:best.current, plannedTotal:target, review:[...review.current]})
+  }
   useEffect(() => {
     if (!current) return
-    const t = setInterval(() => {
-      setTimeLeft(v => {
-        if (v <= 1) { clearInterval(t); onFinish({ answers, sessionXp, domain, bestLevel: difficulty }); return 0 }
-        return v - 1
-      })
-    }, 1000)
-    return () => clearInterval(t)
-  }, [current])
-
-  const handleAnswer = useCallback(() => {
-    if (selected === null || !current) return
-    const isCorrect = selected === current.correct
-    const record: AnswerRecord = {
-      questionId: current.id, correct: isCorrect, difficulty,
-      domain: current.domain, selected, correctAnswer: current.correct,
+    const tick=()=>{
+      if(finished.current)return
+      const remaining=Math.max(0,Math.ceil((deadline.current-Date.now())/1000))
+      setTimeLeft(remaining)
+      if(!remaining)finish()
     }
-    const newAnswers = [...answers, record]
-    setAnswers(newAnswers)
+    const timer=setInterval(tick,250)
+    return ()=>clearInterval(timer)
+  }, [])
+
+  function handleAnswer() {
+    if (selected === null || !current || locked.current || finished.current) return
+    if (Date.now() >= deadline.current) {finish();return}
+    locked.current=true
+    const isCorrect=selected===current.correct
+    const record:AnswerRecord={questionId:current.id, correct:isCorrect, difficulty:current.difficulty, domain:current.domain, selected, correctAnswer:current.correct}
+    records.current.push(record)
+    review.current.push({question:current,selected})
     setLastResult(isCorrect)
     setShowExplanation(true)
-
-    const engine = nextDifficulty(difficulty, isCorrect, streak)
+    const engine=nextDifficulty(difficulty,isCorrect,streak)
     setStreak(engine.streak)
     setDifficulty(engine.difficulty)
-
-    let earned = 0
-    if (isCorrect) { earned = xpForAnswer(current, engine.difficulty); setSessionXp(v => v + earned) }
-
-    // Last question
-    if (qNumber >= TEST_LENGTH) {
-      setTimeout(() => onFinish({ answers: newAnswers, sessionXp: sessionXp + earned, domain, bestLevel: engine.difficulty }), 2500)
-      return
+    best.current=Math.max(best.current,current.difficulty,engine.difficulty) as Difficulty
+    if(isCorrect){
+      const earned=xpForAnswer(current,current.difficulty)
+      xp.current+=showHint?Math.max(1,Math.floor(earned/2)):earned
+      setSessionXp(xp.current)
     }
+  }
 
-    // Keyingi savol
-    setTimeout(() => {
-      const used = newAnswers.map(a => a.questionId)
-      const next = pickQuestion(pool, engine.difficulty, used)
+  function nextQuestion(){
+    if(!locked.current||finished.current)return
+    if(Date.now()>=deadline.current||records.current.length>=target){finish();return}
+    const next=pickQuestion(pool,difficulty,records.current.map(a=>a.questionId))
+    if(!next){finish();return}
+    locked.current=false
+    setCurrent(next);setQNumber(records.current.length+1);setSelected(null)
+    setLastResult(null);setShowExplanation(false);setShowHint(false)
+  }
 
-      // 🔥 MUHIM: savollar tugasa — natijaga o'tish
-      if (!next) {
-        onFinish({ answers: newAnswers, sessionXp: sessionXp + earned, domain, bestLevel: engine.difficulty })
-        return
-      }
+  if (!current) return <div className="p-6 text-center"><p>Bu yo‘nalishda savol topilmadi.</p><button type="button" onClick={()=>{finished.current=true;onExit()}} className="platform-secondary mt-3">Orqaga</button></div>
 
-      setCurrent(next)
-      setQNumber(n => n + 1)
-      setSelected(null)
-      setLastResult(null)
-      setShowExplanation(false)
-      setShowHint(false)
-    }, 1800)
-  }, [selected, current, difficulty, streak, answers, qNumber, sessionXp, pool, domain, onFinish])
-
-  if (!current) return <div className="p-6 text-center text-sm text-muted-foreground">Yuklanmoqda...</div>
-
-  const progress = Math.round((qNumber / TEST_LENGTH) * 100)
+  const progress = Math.round((qNumber / Math.max(1,target)) * 100)
   const meta = DOMAIN_META[current.domain]
   const formattedTime = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')}`
 
@@ -109,13 +104,13 @@ export default function TestMode({
     <section className="flex flex-col gap-5">
       {/* HEADER */}
       <div className="flex items-center justify-between">
-        <button onClick={onExit} className="group flex items-center gap-2 text-[11px] font-bold text-muted-foreground hover:text-primary">
+        <button onClick={()=>{finished.current=true;onExit()}} className="group flex items-center gap-2 text-[11px] font-bold text-muted-foreground hover:text-primary">
           <span className="transition-transform group-hover:-translate-x-1">←</span> Chiqish
         </button>
         <div className="flex items-center gap-2">
           <div className="rounded-xl border bg-card px-3 py-2">
             <span className="text-[11px] font-bold text-muted-foreground">SAVOL</span>
-            <span className="ml-1 text-[11px] font-bold">{qNumber}/{TEST_LENGTH}</span>
+            <span className="ml-1 text-[11px] font-bold">{qNumber}/{target}</span>
           </div>
           <div className={`rounded-xl px-3 py-2 ${timeLeft <= 60 ? 'bg-red-50 text-red-600 dark:bg-red-950/20' : 'bg-accent text-primary dark:bg-accent'}`}>
             ⏱ {formattedTime}
@@ -146,7 +141,7 @@ export default function TestMode({
           <Badge>{meta.icon} {meta.short}</Badge>
           <Badge>{current.category}</Badge>
           <Badge>🌍 {current.context}</Badge>
-          <Badge>L{difficulty}</Badge>
+          <Badge>L{current.difficulty}</Badge>
         </div>
 
         {current.stimulus && (
@@ -167,7 +162,7 @@ export default function TestMode({
             const isCorrect = showExplanation && index === current.correct
             const isWrong = showExplanation && active && !isCorrect
             return (
-              <button key={`${current.id}-${index}`} type="button" disabled={showExplanation} onClick={() => setSelected(index)}
+              <button key={`${current.id}-${index}`} type="button" aria-pressed={active} disabled={showExplanation} onClick={() => setSelected(index)}
                 className={`group flex items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
                   isCorrect ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
                   : isWrong ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
@@ -217,9 +212,9 @@ export default function TestMode({
           </div>
         )}
 
-        <button type="button" disabled={selected === null || showExplanation} onClick={handleAnswer}
+        <button type="button" disabled={selected === null && !showExplanation} onClick={showExplanation?nextQuestion:handleAnswer}
           className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 px-5 py-4 text-sm font-bold text-white shadow-lg transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
-          Javobni tekshirish →
+          {showExplanation?(qNumber>=target?'Natijani ko‘rish →':'Keyingi savol →'):'Javobni tekshirish →'}
         </button>
       </div>
 
