@@ -68,3 +68,23 @@ test('shared gateway uses only server secret, limits globally and per user, admi
   assert.equal((await aiApi(new Request('https://example.invalid/api/ai',{method:'POST',body:'{"mode":"chat","question":"x"}'}),{...env,AI_FREE_ROUTE_READY:'false'},'4')).status,503)
  }finally{globalThis.fetch=original;sqlite.close()}
 })
+
+test('Workers AI requires confirmed Free plan and has a hard daily cap',async()=>{
+ const sqlite=new DatabaseSync(':memory:')
+ const DB={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}}},async first(){return sqlite.prepare(sql).get(...args)??null},async all(){return {results:sqlite.prepare(sql).all(...args)}}}},async batch(statements){return Promise.all(statements.map(s=>s.run()))}}
+ let calls=0
+ const env={DB,AI:{async run(model,input){calls++;assert.equal(model,'@cf/google/gemma-4-26b-a4b-it');assert.equal(input.max_completion_tokens,800);assert.equal(input.store,false);return {choices:[{message:{content:'Test javobi'}}]}}}}
+ const req=(e,id)=>aiApi(new Request('https://example.invalid/api/ai',{method:'POST',body:JSON.stringify({mode:'chat',question:'Salom'})}),e,id)
+ try{
+  assert.equal(configured(env),false)
+  assert.equal((await req(env,'1')).status,503)
+  assert.equal(calls,0)
+  const confirmed={...env,AI_WORKERS_FREE_CONFIRMED:'true'}
+  assert.equal(configured(confirmed),true)
+  for(let i=0;i<3;i++){const r=await req(confirmed,'1');assert.equal(r.status,200);assert.equal((await r.json()).answer,'Test javobi')}
+  assert.equal((await req(confirmed,'1')).status,429)
+  for(let i=2;i<=18;i++)assert.equal((await req(confirmed,String(i))).status,200)
+  assert.equal((await req(confirmed,'19')).status,429)
+  assert.equal(calls,20)
+ }finally{sqlite.close()}
+})
