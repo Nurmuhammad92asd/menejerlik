@@ -1,8 +1,9 @@
 // components/pisa/pisa-academy.tsx
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Domain, Difficulty, Mode, SkillState } from './types'
+import {getInitData} from '@/lib/telegram'
 import { QUESTIONS } from './data'
 import { clampDifficulty, domainAccuracy } from './engine'
 import Dashboard from './dashboard'
@@ -12,7 +13,7 @@ import ResultMode from './result-mode'
 import Leaderboard from './leaderboard'  // ← YANGI
 
 const STORAGE_KEY = 'menejerlik-pisa-progress-v2'
-const USER_KEY = 'menejerlik-pisa-user-id'
+
 
 type Progress = {
   totalXp: number
@@ -28,33 +29,37 @@ const DEFAULT_PROGRESS: Progress = {
   completedLessons: [],
 }
 
-// Foydalanuvchi ID (bir marta yaratiladi)
-function getOrCreateUserId(): string {
-  try {
-    let id = localStorage.getItem(USER_KEY)
-    if (!id) {
-      id = crypto.randomUUID()
-      localStorage.setItem(USER_KEY, id)
-    }
-    return id
-  } catch {
-    return 'anonymous'
-  }
-}
-
 export default function PISAAcademy({ onBack }: { onBack: () => void }) {
   const [mode, setMode] = useState<Mode | 'leaderboard'>('dashboard')  // ← 'leaderboard' qo'shildi
   const [domain, setDomain] = useState<Domain | null>(null)
   const [progress, setProgress] = useState<Progress>(DEFAULT_PROGRESS)
   const [result, setResult] = useState<TestResult | null>(null)
   const [loaded,setLoaded]=useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
-
-  // Foydalanuvchi ID
-  useEffect(() => {
-    setUserId(getOrCreateUserId())
-  }, [])
-
+  const [ranked,setRanked]=useState<{id:string;initialLevel:Difficulty}|null>(null)
+  const [rankState,setRankState]=useState('')
+  const [starting,setStarting]=useState(false)
+  const startGuard=useRef(false)
+  const transition=useRef(0)
+  async function callRank(body:unknown){
+    const r=await fetch('/api/pisa/leaderboard',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':getInitData()},body:JSON.stringify(body)})
+    const data=await r.json()
+    if(!r.ok)throw Error(data.error||'Reyting vaqtincha mavjud emas.')
+    return data
+  }
+  async function begin(d:Domain|null){
+    if(startGuard.current)return
+    startGuard.current=true;setStarting(true);setRanked(null);setRankState('')
+    const nonce=++transition.current
+    try{
+      const session=await callRank({action:'start',domain:d,initialLevel:progress.bestLevel})
+      if(nonce===transition.current)setRanked(session)
+    }catch{
+      if(nonce===transition.current)setRankState('Mustaqil mashq: umumiy reytingga yozilmaydi.')
+    }finally{
+      if(nonce===transition.current){setDomain(d);setMode('test');setStarting(false)}
+      startGuard.current=false
+    }
+  }
   // Progress yuklash
   useEffect(() => {
     try {
@@ -93,37 +98,23 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
       skills: {...p.skills,...Object.fromEntries(Object.keys(p.skills).filter(d=>res.answers.some(a=>a.domain===d)).map(d=>[d,domainAccuracy(res.answers,d as Domain)]))},
     }))
 
-    // Reytingga yuborish (async, xatoni e'tiborsiz qoldiramiz)
-    if (userId) {
-      const domainScores: Record<string, number> = {}
-      for (const d of ['mathematics', 'reading', 'science', 'problem-solving'] as Domain[]) {
-        domainScores[d] = domainAccuracy(res.answers, d)
-      }
+    if(ranked&&res.answers.length){
+      const nonce=transition.current
+      setRankState('Natija serverda tekshirilmoqda…')
+      callRank({action:'finish',id:ranked.id,answers:res.answers.map(a=>({questionId:a.questionId,selected:a.selected,usedHint:!!a.usedHint}))})
+        .then(()=>{if(nonce===transition.current)setRankState('Natija umumiy reytingga saqlandi.')})
+        .catch(e=>{if(nonce===transition.current)setRankState(e.message||'Reytingga saqlanmadi.')})
+    }else setRankState('Mustaqil mashq: umumiy reytingga yozilmadi.')
 
-      fetch('/api/pisa/leaderboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          username: null,  // keyinroq Telegram username bilan to'ldirish mumkin
-          totalXp: newTotalXp,
-          bestLevel: newBestLevel,
-          domainScores,
-          correctAnswers: res.answers.filter(a => a.correct).length,
-          totalAnswers: res.plannedTotal,
-        }),
-      }).catch(() => {
-        // Server bo'lmasa — jim o'tkazib yuboramiz (offline ishlaydi)
-      })
-    }
   }
 
+  if(starting)return <div className="p-5 text-center text-sm font-semibold">Test tayyorlanmoqda…</div>
   if (mode === 'dashboard') {
     return (
       <Dashboard
         onBack={onBack}
         onLearn={d => { setDomain(d); setMode('learn') }}
-        onTest={d => { setDomain(d); setMode('test') }}
+        onTest={begin}
         onLeaderboard={() => setMode('leaderboard')}  // ← YANGI
         skills={progress.skills}
         totalXp={progress.totalXp}
@@ -135,7 +126,7 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
   if (mode === 'leaderboard') {
     return (
       <Leaderboard
-        currentUserId={userId}
+        currentUserId={null}
         onBack={() => setMode('dashboard')}
       />
     )
@@ -150,7 +141,7 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
           totalXp: p.totalXp + (p.completedLessons.includes(id)?0:xp),
           completedLessons: [...new Set([...p.completedLessons, id])],
         }))}
-        onStartTest={() => setMode('test')}
+        onStartTest={() => begin(domain)}
         onBack={() => setMode('dashboard')}
       />
     )
@@ -162,7 +153,8 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
       <TestMode
         pool={pool}
         domain={domain}
-        initialLevel={progress.bestLevel}
+        initialLevel={ranked?.initialLevel??progress.bestLevel}
+        rankedSeed={ranked?.id}
         onFinish={handleFinish}
         onExit={() => setMode('dashboard')}
       />
@@ -173,7 +165,8 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
     return (
       <ResultMode
         result={result}
-        onRetry={() => { setDomain(result.domain); setMode('test') }}
+        rankState={rankState}
+        onRetry={() => begin(result.domain)}
         onDashboard={() => setMode('dashboard')}
       />
     )
