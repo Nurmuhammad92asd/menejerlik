@@ -63,7 +63,7 @@ ${topics}
 }
 
 export async function askAI(question: string): Promise<string> {
-  if (process.env.AI_ALLOW_LEGACY_SHARED_KEY !== 'true') throw new Error('Shaxsiy AI kaliti bilan Mini App orqali foydalaning.')
+  if (process.env.AI_ALLOW_LEGACY_SHARED_KEY !== 'true') throw new Error('AI yordamchi hozircha ulanmagan. Administrator sozlagach Mini App orqali foydalaning.')
   const apiKey = process.env.GEMINI_API_KEY
 
   if (!apiKey) {
