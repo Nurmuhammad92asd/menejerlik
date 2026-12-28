@@ -2,6 +2,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import {getInitData} from '@/lib/telegram'
 import { BackButton } from './ui'
 
 type Entry = {
@@ -22,6 +23,7 @@ export default function Leaderboard({
   currentUserId: string | null
   onBack: () => void
 }) {
+  const [myId,setMyId]=useState(currentUserId)
   const [entries, setEntries] = useState<Entry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -30,12 +32,13 @@ export default function Leaderboard({
     let cancelled = false
     setLoading(true)
 
-    fetch('/api/pisa/leaderboard?limit=50')
+    fetch('/api/pisa/leaderboard?limit=50',{headers:{'X-Telegram-Init-Data':getInitData()}})
       .then(r => r.json())
       .then(data => {
         if (cancelled) return
         if (data.error) throw new Error(data.error)
         setEntries(data.leaderboard || [])
+        setMyId(data.myId??null)
         setError(null)
       })
       .catch(err => {
@@ -51,8 +54,8 @@ export default function Leaderboard({
     }
   }, [])
 
-  const myRank = currentUserId
-    ? entries.findIndex(e => e.userId === currentUserId) + 1
+  const myRank = myId
+    ? entries.findIndex(e => e.userId === myId) + 1
     : 0
 
   return (
@@ -69,7 +72,7 @@ export default function Leaderboard({
           </p>
           <h1 className="mt-1 text-3xl font-bold">Umumiy reyting</h1>
           <p className="mt-2 text-[11px] text-white/80">
-            Eng ko'p XP to'plagan o'quvchilar
+            Serverda hisoblangan yangi mashq natijalari. Oldingi tasdiqlanmagan ballar qo‘shilmaydi.
           </p>
 
           {myRank > 0 && (
@@ -96,7 +99,7 @@ export default function Leaderboard({
             ⚠️ {error}
           </p>
           <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-            D1 database sozlanmagan bo'lishi mumkin.
+            Keyinroq qayta urinib ko‘ring.
           </p>
         </div>
       )}
@@ -115,7 +118,7 @@ export default function Leaderboard({
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           {entries.map((entry, index) => {
             const rank = index + 1
-            const isMe = entry.userId === currentUserId
+            const isMe = entry.userId === myId
             const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : null
             const accuracy =
               entry.totalQuestions > 0
