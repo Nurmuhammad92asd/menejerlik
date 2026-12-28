@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Domain, Difficulty, AnswerRecord } from './types'
 import { DOMAIN_META, DIFFICULTY_META } from './data'
-import { pickQuestion, nextDifficulty, xpForAnswer, TEST_LENGTH, INITIAL_DIFFICULTY, MAX_DIFFICULTY } from './engine'
+import { pickQuestion, pickRankedQuestion, nextDifficulty, xpForAnswer, TEST_LENGTH, INITIAL_DIFFICULTY, MAX_DIFFICULTY } from './engine'
 import { Badge, LiveStatInline } from './ui'
 
 export type TestResult = {
@@ -17,17 +17,18 @@ export type TestResult = {
 }
 
 export default function TestMode({
-  pool, domain, initialLevel, onFinish, onExit,
+  pool, domain, initialLevel, onFinish, onExit, rankedSeed,
 }: {
   pool: Question[]
   domain: Domain | null
   initialLevel: Difficulty
+  rankedSeed?:string
   onFinish: (r: TestResult) => void
   onExit: () => void
 }) {
   const target = Math.min(TEST_LENGTH, pool.length)
   const [difficulty, setDifficulty] = useState<Difficulty>(Math.min(MAX_DIFFICULTY, Math.max(INITIAL_DIFFICULTY, initialLevel)) as Difficulty)
-  const [current, setCurrent] = useState<Question | null>(() => pickQuestion(pool, difficulty, []))
+  const [current, setCurrent] = useState<Question | null>(() => rankedSeed?pickRankedQuestion(pool,difficulty,[],rankedSeed):pickQuestion(pool, difficulty, []))
   const [qNumber, setQNumber] = useState(1)
   const [selected, setSelected] = useState<number | null>(null)
   const [streak, setStreak] = useState(0)
@@ -68,7 +69,7 @@ export default function TestMode({
     if (Date.now() >= deadline.current) {finish();return}
     locked.current=true
     const isCorrect=selected===current.correct
-    const record:AnswerRecord={questionId:current.id, correct:isCorrect, difficulty:current.difficulty, domain:current.domain, selected, correctAnswer:current.correct}
+    const record:AnswerRecord={questionId:current.id, correct:isCorrect, difficulty:current.difficulty, domain:current.domain, selected, correctAnswer:current.correct,usedHint:showHint}
     records.current.push(record)
     review.current.push({question:current,selected})
     setLastResult(isCorrect)
@@ -87,7 +88,8 @@ export default function TestMode({
   function nextQuestion(){
     if(!locked.current||finished.current)return
     if(Date.now()>=deadline.current||records.current.length>=target){finish();return}
-    const next=pickQuestion(pool,difficulty,records.current.map(a=>a.questionId))
+    const used=records.current.map(a=>a.questionId)
+    const next=rankedSeed?pickRankedQuestion(pool,difficulty,used,rankedSeed):pickQuestion(pool,difficulty,used)
     if(!next){finish();return}
     locked.current=false
     setCurrent(next);setQNumber(records.current.length+1);setSelected(null)
@@ -122,7 +124,7 @@ export default function TestMode({
       <div className="rounded-2xl border bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">PISA ADAPTIVE ENGINE</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">{rankedSeed?"PISA · REYTING":"PISA · MUSTAQIL MASHQ"}</p>
             <p className="mt-1 text-xs font-bold">Murakkablik: <span className={DIFFICULTY_META[difficulty].color}>{difficulty}/8</span></p>
           </div>
           <div className="text-right">
