@@ -1,7 +1,7 @@
 // components/president/president-quiz.tsx
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {preserveQuestion} from '@/lib/uzbek-alphabet'
 import type { Question, Topic } from './president-types'
 
@@ -21,12 +21,15 @@ export default function PresidentQuiz({
   const [checked, setChecked] = useState(false)
   const [correctCount, setCorrectCount] = useState(0)
 
+  const submitted=useRef(false)
+  const advanced=useRef(false)
   const current = questions[currentIndex]
   const isLast = currentIndex === questions.length - 1
   const progress = Math.round(((currentIndex + 1) / questions.length) * 100)
 
   const handleCheck = () => {
-    if (selected === null) return
+    if (selected === null || submitted.current || !current) return
+    submitted.current=true
     setChecked(true)
     if (selected === current.correct) {
       setCorrectCount(c => c + 1)
@@ -34,17 +37,20 @@ export default function PresidentQuiz({
   }
 
   const handleNext = () => {
+    if(!checked||advanced.current)return
+    advanced.current=true
     if (isLast) {
-      const totalCorrect =
-        correctCount + (selected === current.correct ? 1 : 0)
-      onFinish(totalCorrect, questions.length)
+      onFinish(correctCount, questions.length)
     } else {
-      setCurrentIndex(i => i + 1)
+      setCurrentIndex(currentIndex + 1)
+      submitted.current=false
+      advanced.current=false
       setSelected(null)
       setChecked(false)
     }
   }
 
+  if(!current)return <section className="rounded-xl border bg-card p-5"><p>Bu mavzu uchun savollar mavjud emas.</p><button type="button" onClick={onExit} className="platform-secondary mt-3">Orqaga</button></section>
   return (
     <section className="flex flex-col gap-5">
       <button
@@ -97,6 +103,8 @@ export default function PresidentQuiz({
               <button
                 key={index}
                 onClick={() => !checked && setSelected(index)}
+                type="button"
+                aria-pressed={isSelected}
                 disabled={checked}
                 className={`w-full rounded-xl border p-4 text-left text-[12px] font-semibold transition ${
                   isCorrect
@@ -122,7 +130,7 @@ export default function PresidentQuiz({
                   >
                     {isCorrect ? '✓' : isWrong ? '×' : String.fromCharCode(65 + index)}
                   </span>
-                  {option}
+                  <span className="flex-1">{option}</span>{isSelected&&!checked&&<span className="text-primary">✓</span>}
                 </div>
               </button>
             )
