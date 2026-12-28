@@ -64,3 +64,14 @@ export function domainAccuracy(answers: AnswerRecord[], domain: Domain): number 
 export function xpForAnswer(q: Question, difficulty: Difficulty): number {
   return q.xp + difficulty * 2
 }
+
+// A server-issued session seed makes the practice sequence reproducible on submit.
+export function pickRankedQuestion(pool:Question[],difficulty:Difficulty,used:string[],seed:string):Question|null {
+  const available=pool.filter(q=>!used.includes(q.id))
+  if(!available.length)return null
+  const distance=Math.min(...available.map(q=>Math.abs(q.difficulty-difficulty)))
+  const candidates=available.filter(q=>Math.abs(q.difficulty-difficulty)===distance).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
+  let hash=2166136261
+  for(const c of seed+':'+used.length)hash=Math.imul(hash^c.charCodeAt(0),16777619)
+  return candidates[(hash>>>0)%candidates.length]
+}
