@@ -11,6 +11,7 @@ import { AIAssistant } from '@/components/ai-assistant'
 import { MenejerlikHub } from '@/components/menejerlik-hub'
 import AttestationScreen from '@/components/attestation-screen'
 import MttCourseMaterials from '@/components/mtt-course-materials'
+import { SchoolRankingScreen } from '@/components/school-ranking-screen'
 import { OlympiadScreen } from '@/components/olympiad-screen'
 import { HomeScreen } from '@/components/home-screen'
 import { QuizScreen } from '@/components/quiz-screen'
@@ -79,6 +80,7 @@ type RoleId =
 
 type Screen =
   | 'home'
+  | 'school-ranking'
   | 'olympiad'
   | 'legacy-home'
   | 'student-academy'
@@ -1060,6 +1062,7 @@ export function MenejerlikApp() {
         scrollToTop()
         return
 
+      case 'school-ranking':
       case 'olympiad':
       case 'legacy-home':
       case 'ranking':
@@ -1233,7 +1236,8 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} />)}
+        {screen === 'home' && (<MenejerlikHub onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={()=>{setScreen('school-ranking');scrollToTop()}} />)}
+        {screen === 'school-ranking' && <SchoolRankingScreen onBack={goBack} />}
         {screen === 'olympiad' && <OlympiadScreen onBack={goBack} />}
         {screen === 'legacy-home' && (
           <HomeScreen
@@ -1263,6 +1267,7 @@ export function MenejerlikApp() {
             onPisa={openPisaAcademy}
             onLogic={openLogicAcademy}
             onPresident={openPresidentAcademy}
+            onSchoolRanking={()=>{setScreen('school-ranking');scrollToTop()}}
             onAI={openAI}
           />
         )}
@@ -2593,3 +2598,4 @@ function EmptyState({
     </div>
   )
 }
+
