@@ -53,3 +53,22 @@ test('MTT and director separate scopes; normalizes institution, Tashkent day and
  assert.equal((await get(db,'scope=mtt',null,now+7*day)).rows.length,0)
  assert.equal(rankingDay(Date.parse('2026-12-28T19:01:00Z')),'2026-12-29')
 })
+
+test('registration returns persisted profile and restores it on subsequent requests',async()=>{
+ const db=new DB()
+ const created=await join(db,'persisted','teacher')
+ assert.equal(created.status,200)
+ const saved=await created.json()
+ assert.deepEqual(saved.member,{role:'teacher',region:'Namangan',district:'A',school:'54-maktab',days:0,changeAfter:now+7*day})
+ const repeat=await join(db,'persisted','teacher')
+ assert.deepEqual((await repeat.json()).member,saved.member)
+ for(const query of ['scope=school','scope=teacher&level=district&region=Namangan','scope=mtt&level=region']){
+  const data=await get(db,query,'persisted');assert.equal(data.authenticated,true);assert.deepEqual(data.member,saved.member)
+ }
+ assert.equal((await get(db,'scope=school','other')).member,null)
+ assert.equal((await get(db,'scope=school')).authenticated,false)
+ assert.equal((await get(db,'scope=school')).member,null)
+ const mtt=await join(db,'mtt','mtt-teacher','007')
+ assert.equal((await mtt.json()).member.school,'7-son DMTT')
+ assert.equal((await get(db,'scope=mtt','mtt')).member.school,'7-son DMTT')
+})
