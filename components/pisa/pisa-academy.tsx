@@ -47,6 +47,7 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
   const [domain, setDomain] = useState<Domain | null>(null)
   const [progress, setProgress] = useState<Progress>(DEFAULT_PROGRESS)
   const [result, setResult] = useState<TestResult | null>(null)
+  const [loaded,setLoaded]=useState(false)
   const [userId, setUserId] = useState<string | null>(null)
 
   // Foydalanuvchi ID
@@ -66,15 +67,16 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
         skills: data.skills ? { ...DEFAULT_PROGRESS.skills, ...data.skills } : DEFAULT_PROGRESS.skills,
         completedLessons: Array.isArray(data.completedLessons) ? data.completedLessons : [],
       })
-    } catch {}
+    } catch {} finally {setLoaded(true)}
   }, [])
 
   // Progress saqlash
   useEffect(() => {
+    if(!loaded)return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress))
     } catch {}
-  }, [progress])
+  }, [progress,loaded])
 
   // Test tugaganda — reytingga yuborish
   const handleFinish = (res: TestResult) => {
@@ -88,6 +90,7 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
       ...p,
       totalXp: newTotalXp,
       bestLevel: newBestLevel,
+      skills: {...p.skills,...Object.fromEntries(Object.keys(p.skills).filter(d=>res.answers.some(a=>a.domain===d)).map(d=>[d,domainAccuracy(res.answers,d as Domain)]))},
     }))
 
     // Reytingga yuborish (async, xatoni e'tiborsiz qoldiramiz)
@@ -107,7 +110,7 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
           bestLevel: newBestLevel,
           domainScores,
           correctAnswers: res.answers.filter(a => a.correct).length,
-          totalAnswers: res.answers.length,
+          totalAnswers: res.plannedTotal,
         }),
       }).catch(() => {
         // Server bo'lmasa — jim o'tkazib yuboramiz (offline ishlaydi)
@@ -144,7 +147,7 @@ export default function PISAAcademy({ onBack }: { onBack: () => void }) {
         domain={domain}
         onComplete={(id, xp) => setProgress(p => ({
           ...p,
-          totalXp: p.totalXp + xp,
+          totalXp: p.totalXp + (p.completedLessons.includes(id)?0:xp),
           completedLessons: [...new Set([...p.completedLessons, id])],
         }))}
         onStartTest={() => setMode('test')}
