@@ -15,7 +15,7 @@ export default function ResultMode({
   onDashboard: () => void
 }) {
   const correct = result.answers.filter(a => a.correct).length
-  const total = result.answers.length
+  const total = result.plannedTotal
   const pct = total > 0 ? Math.round((correct / total) * 100) : 0
 
   const title = pct >= 85 ? 'Ajoyib natija!' : pct >= 70 ? 'Juda yaxshi!' : pct >= 50 ? 'Yaxshi boshlanish!' : 'Mashqni davom ettiring!'
@@ -52,12 +52,18 @@ export default function ResultMode({
         <h2 className="mt-1 text-lg font-bold">Savodxonlik profili</h2>
         <div className="mt-5 flex flex-col gap-5">
           {(Object.entries(DOMAIN_META) as [Domain, typeof DOMAIN_META[Domain]][]).map(([id, item]) => {
+            if(!result.answers.some(a=>a.domain===id))return <p key={id} className="text-sm text-muted-foreground">{item.icon} {item.short}: baholanmagan</p>
             const acc = domainAccuracy(result.answers, id)
             return <SkillBar key={id} icon={item.icon} title={item.short} value={acc} gradient={item.gradient} />
           })}
         </div>
       </div>
 
+      <div className="rounded-2xl border bg-card p-4">
+        <h2 className="font-bold">Javoblar tahlili</h2>
+        <p className="mt-1 text-xs text-muted-foreground">{total-result.answers.length} ta javobsiz</p>
+        {result.review.map(({question:q,selected},i)=><details key={q.id} className="border-t py-3" open={selected!==q.correct}><summary className="cursor-pointer text-sm font-semibold">{i+1}. {selected===q.correct?'✓':'×'} {q.question}</summary>{q.stimulus&&<p className="mt-2 text-sm">{q.stimulus}</p>}<p className="mt-2 text-sm text-muted-foreground">Sizning javobingiz: {q.options[selected]}</p><p className="text-sm font-semibold text-emerald-600">To‘g‘ri: {q.options[q.correct]}</p><p className="mt-1 text-sm">{q.explanation}</p></details>)}
+      </div>
       {/* RECOMMENDATION */}
       <div className="rounded-2xl border border-border bg-accent p-5 dark:border-border dark:bg-accent">
         <div className="flex gap-3">
