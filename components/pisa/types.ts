@@ -52,6 +52,7 @@ export type AnswerRecord = {
   domain: Domain
   selected: number
   correctAnswer: number
+  usedHint?: boolean
 }
 
 export type SkillState = Record<Domain, number>
