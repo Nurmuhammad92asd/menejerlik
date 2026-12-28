@@ -487,6 +487,7 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
   const [screen, setScreen] = useState<Screen | 'lesson'>('hub')
   const [activeSection, setActiveSection] = useState<Section | null>(null)
   const [activeTopic, setActiveTopic] = useState<Topic | null>(null)
+  const [loaded,setLoaded]=useState(false)
   const [progress, setProgress] = useState<Progress>(DEFAULT_PROGRESS)
   const [result, setResult] = useState<{
     correct: number
@@ -507,15 +508,16 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
         totalByTopic: data.totalByTopic || {},
         totalXp: Number(data.totalXp) || 0,
       })
-    } catch {}
+    } catch {} finally {setLoaded(true)}
   }, [])
 
   // Save progress
   useEffect(() => {
+    if(!loaded)return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress))
     } catch {}
-  }, [progress])
+  }, [progress,loaded])
 
   const topicQuestions = useMemo(() => {
     if (!activeTopic) return []
@@ -619,7 +621,7 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
         topic={activeTopic}
         questions={topicQuestions}
         onFinish={finishQuiz}
-        onExit={() => setScreen('lesson')}
+        onExit={() => setScreen(LESSON_CONTENTS[activeTopic.id]?'lesson':'section')}
       />
     )
   }
