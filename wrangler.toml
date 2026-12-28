@@ -23,3 +23,9 @@ class_name = "GroupQuizClock"
 [[migrations]]
 tag = "group-quiz-clock-v1"
 new_sqlite_classes = ["GroupQuizClock"]
+
+[ai]
+binding = "AI"
+
+[vars]
+AI_WORKERS_FREE_CONFIRMED = "true"
