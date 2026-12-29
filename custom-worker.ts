@@ -1278,6 +1278,11 @@ async function handleText(
       );
       return;
 
+    case "/reja": {
+      const verified=(await getAccessStatus(env,message.chat.id)).phoneVerified;
+      await sendMessage(env,message.chat.id,'<b>🎯 Shaxsiy tayyorgarlik rejasi</b>\n\n1. Dasturda o‘zingizga mos yo‘nalishni tanlang.\n2. Tezkor sinov ishlab, bilim darajangizni aniqlang.\n3. «Natijalar» orqali mavzular bo‘yicha natijangizni ko‘ring.\n4. Tavsiya etilgan mashq va xatolarni qayta ishlang.\n\nRahbarlar, MTT va texnikum bo‘limlarida reja haqiqiy mashq natijalaringizdan shakllanadi.',verified?accessKeyboard():phoneKeyboard());
+      return;
+    }
     case "/imkoniyatlar":
     case "/bilim": {
       const verified=(await getAccessStatus(env,message.chat.id)).phoneVerified;
@@ -1303,6 +1308,7 @@ async function handleText(
 /sertifikat — yuqori natija sertifikatlarini olish
 /test — platformani ochish
 /imkoniyatlar — barcha xizmatlar
+/reja — shaxsiy tayyorgarlik rejasi
 /help — yordam
 
 Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh testlari uchun botni administrator qiling.
@@ -4854,7 +4860,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))
