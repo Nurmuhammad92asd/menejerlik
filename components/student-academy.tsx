@@ -142,11 +142,7 @@ function saveProgress(progress: FoundationProgress) {
 }
 
 function todayKey() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-    2,
-    "0",
-  )}-${String(now.getDate()).padStart(2, "0")}`;
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tashkent",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
 
 function updateStreak(progress: FoundationProgress): FoundationProgress {
@@ -168,6 +164,12 @@ function updateStreak(progress: FoundationProgress): FoundationProgress {
     streak: diff === 1 ? progress.streak + 1 : 1,
     lastStudyDate: today,
   };
+}
+
+function visibleStreak(progress:FoundationProgress){
+  if(!progress.lastStudyDate)return 0;
+  const difference=(Date.parse(todayKey()+"T00:00:00Z")-Date.parse(progress.lastStudyDate+"T00:00:00Z"))/86400000;
+  return difference>=0&&difference<=1?progress.streak:0;
 }
 
 function safePercentage(value: number) {
@@ -339,6 +341,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
   const [lessonFilter,setLessonFilter]=useState<"all"|"available"|"completed">("all");
   const [lessonQuery,setLessonQuery]=useState("");
   const [progress, setProgress] = useState<FoundationProgress>(DEFAULT_PROGRESS);
+  const [progressReady,setProgressReady]=useState(false);
   const [selectedLessonId, setSelectedLessonId] = useState("foundation-01");
   const [testAnswers, setTestAnswers] = useState<Record<number, string>>({});
   const [testIndex, setTestIndex] = useState(0);
@@ -348,11 +351,12 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
 
   useEffect(() => {
     setProgress(loadProgress());
+    setProgressReady(true);
   }, []);
 
   useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+    if(progressReady)saveProgress(progress);
+  }, [progress,progressReady]);
 
   const currentLesson = getFoundationLesson(selectedLessonId);
   const currentMeta = (currentLesson as any)?.meta ?? {};
@@ -538,7 +542,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
             <section className="sa-grid sa-grid-4">
               <Stat icon="🎓" value={tracks.length} label="Akademiya yo‘nalishi" />
               <Stat icon="⭐" value={progress.xp} label="Jami XP" />
-              <Stat icon="🔥" value={progress.streak} label="Kunlik seriya" />
+              <Stat icon="🔥" value={visibleStreak(progress)} label="Ingliz tili seriyasi" />
               <Stat icon="📈" value={`${foundationProgress}%`} label="Ingliz tili natijasi" />
             </section>
 
@@ -550,7 +554,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
                     <div className="sa-track-icon">{item.icon}</div>
                     <div className="sa-track-title">{item.title}</div>
                     <div className="sa-track-desc">{item.description}</div>
-                    <div className="sa-progress"><div style={{ width: item.id === "english" ? `${foundationProgress}%` : "0%" }} /></div>
+                    {item.id === "english" && <div className="sa-progress" role="progressbar" aria-label="Ingliz tili Foundation darslari" aria-valuemin={0} aria-valuemax={100} aria-valuenow={foundationProgress}><div style={{width:`${foundationProgress}%`}}/></div>}
                     <div className="sa-track-footer"><span>{item.meta}</span><span>Boshlash →</span></div>
                   </button>
                 ))}
@@ -635,7 +639,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
             <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 15 }}>
               <span className="sa-badge">📚 {completedCount}/{courseTotal} dars</span>
               <span className="sa-badge">⭐ {progress.xp} XP</span>
-              <span className="sa-badge">🔥 {progress.streak} kun</span>
+              <span className="sa-badge">🔥 {visibleStreak(progress)} kun</span>
             </div>
           </section>
           <section className="sa-section">
@@ -793,6 +797,8 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [finished, setFinished] = useState(false);
   const [best, setBest] = useState<Record<number, number>>({});
+  const [retry,setRetry]=useState(false);
+  const [wrongOnly,setWrongOnly]=useState(true);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(MATH_BEST_KEY) ?? "{}");
@@ -808,14 +814,18 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
   const answered = questions.reduce((n, _, i) => n + (answers[i] !== undefined ? 1 : 0), 0);
   const correct = questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
   const question = questions[index];
+  const mistakes=questions.filter((q,i)=>answers[i]!==q.answer);
+  const topicResults=[{label:"Matematika",logic:false},{label:"Mantiq",logic:true}].map(t=>{const subset=questions.map((q,i)=>({q,i})).filter(({q})=>q.topicId.endsWith("-logic")===t.logic);return {...t,total:subset.length,correct:subset.filter(({q,i})=>answers[i]===q.answer).length};});
+  function retryMistakes(){if(!mistakes.length)return;setQuestions(mistakes.map(q=>{const options=q.options.map((text,i)=>({text,correct:i===q.answer}));for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];}return {...q,options:options.map(o=>o.text),answer:options.findIndex(o=>o.correct)};}));setIndex(0);setAnswers({});setRetry(true);setFinished(false);setWrongOnly(true);}
   function chooseGrade(n: number) {
     const mixed = sampleMathQuestions(n).map(q => { const options = q.options.map((text,i)=>({text,correct:i===q.answer})); for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];} return {...q,options:options.map(o=>o.text),answer:options.findIndex(o=>o.correct)}; });
     for(let i=mixed.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]];}
-    setQuestions(mixed.slice(0,30)); setGrade(n); setIndex(0); setAnswers({}); setFinished(false);
+    setQuestions(mixed.slice(0,30)); setGrade(n); setIndex(0); setAnswers({}); setFinished(false);setRetry(false);setWrongOnly(true);
   }
   function finish() {
     if (grade === null || !total) return;
     if (answered < total && !window.confirm("Javobsiz savollar bor. Testni yakunlaysizmi?")) return;
+    if(retry){setFinished(true);return;}
     const updated = { ...best, [grade]: Math.max(best[grade] ?? 0, correct) };
     setBest(updated);
     try { localStorage.setItem(MATH_BEST_KEY, JSON.stringify(updated)); } catch {}
@@ -836,19 +846,24 @@ function GradeMathPractice({ onBack }: { onBack: () => void }) {
       <div className="sa-grid sa-grid-4">
         {Array.from({length: 11}, (_, i) => i + 1).map(n => <button key={n} type="button" className="sa-card sa-level" style={{color:"inherit",textAlign:"left"}} onClick={() => chooseGrade(n)} disabled={(GROUP_MATH_BANK[n]?.length??0) < 30}>
           <div className="sa-level-name">{n}-sinf</div>
-          <div className="sa-level-meta">300+ bank · 30 savol (6 mantiqiy)</div>
+          <div className="sa-level-meta">{GROUP_MATH_BANK[n]?.length??0} savol banki · 30 savollik sinov</div>
           <div className="sa-track-footer"><span>{best[n] === undefined ? "Boshlash" : "Eng yaxshi: " + best[n] + "/30"}</span><span>→</span></div>
         </button>)}
       </div>
     </> : finished ? <>
       <section className="sa-card sa-result">
-        <div className="sa-result-icon">🏆</div><h1 className="sa-content-title">{grade}-sinf · Natijangiz</h1>
+        <div className="sa-result-icon">🏆</div><h1 className="sa-content-title">{grade}-sinf · {retry?"Takrorlash natijasi":"Natijangiz"}</h1>
         <div className="sa-result-score">{Math.round(correct / total * 100)}%</div>
         <div className="sa-result-grid"><div className="sa-result-stat"><strong>{correct}</strong><span>To‘g‘ri</span></div><div className="sa-result-stat"><strong>{answered - correct}</strong><span>Xato</span></div><div className="sa-result-stat"><strong>{total - answered}</strong><span>Javobsiz</span></div></div>
-        <div className="sa-test-nav"><button type="button" className="sa-action" onClick={() => chooseGrade(grade)}>Qayta ishlash</button><button type="button" className="sa-action secondary" onClick={back}>Boshqa sinf</button></div>
+        <div className="sa-grid sa-grid-2" style={{textAlign:"left",marginBottom:16}}>{topicResults.filter(t=>t.total).map(t=><div className="sa-card" key={t.label}><strong>{t.label}</strong><div className="sa-small">{t.correct}/{t.total} to‘g‘ri</div><div className="sa-progress" role="progressbar" aria-label={t.label} aria-valuemin={0} aria-valuemax={t.total} aria-valuenow={t.correct}><div style={{width:100*t.correct/t.total+"%"}}/></div></div>)}</div>
+        {mistakes.length>0&&<button type="button" className="sa-action" onClick={retryMistakes}>Xatolarni qayta ishlash ({mistakes.length})</button>}
+        {retry&&<p className="sa-small">Takrorlash mashqi eng yaxshi sinov natijasiga ta’sir qilmaydi.</p>}
+        <div className="sa-test-nav"><button type="button" className="sa-action secondary" onClick={() => chooseGrade(grade)}>Yangi 30 savol</button><button type="button" className="sa-action secondary" onClick={back}>Boshqa sinf</button></div>
       </section>
       <section className="sa-section"><h2 className="sa-section-title">Javoblar tahlili</h2>
-        {questions.map((q,i) => <details className="sa-card" style={{marginTop:8}} key={q.id}>
+        <div className="sa-test-nav"><button type="button" className="sa-action secondary" aria-pressed={wrongOnly} onClick={()=>setWrongOnly(true)}>Xato va javobsiz ({mistakes.length})</button><button type="button" className="sa-action secondary" aria-pressed={!wrongOnly} onClick={()=>setWrongOnly(false)}>Barchasi ({total})</button></div>
+        {wrongOnly&&!mistakes.length&&<p className="sa-small">Barcha javoblar to‘g‘ri!</p>}
+        {questions.map((q,i) => ({q,i})).filter(({q,i})=>!wrongOnly||answers[i]!==q.answer).map(({q,i}) => <details className="sa-card" style={{marginTop:8}} key={q.id}>
           <summary style={{cursor:"pointer",color:answers[i] === q.answer ? "var(--success-text)" : "var(--warning-text)"}}>{i + 1}. {answers[i] === q.answer ? "To‘g‘ri" : answers[i] === undefined ? "Javobsiz" : "Xato"} — {q.question}</summary>
           <p className="sa-small">Sizning javobingiz: {answers[i] === undefined ? "Belgilanmagan" : q.options[answers[i]]}</p>
           <p style={{color:"var(--success-text)"}}>To‘g‘ri javob: {q.options[q.answer]}</p><p className="sa-small">{q.explanation}</p>
