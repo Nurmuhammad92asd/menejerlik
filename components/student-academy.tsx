@@ -328,6 +328,36 @@ const styles = `
 .sa-tab{min-height:44px;font-size:13px}
 .sa-lesson:not(.locked){background:var(--card)}.sa-lesson.locked{opacity:.65}.sa-root button.sa-level:disabled{cursor:not-allowed}
 @media(max-width:520px){.sa-resume{flex-direction:column;align-items:stretch}.sa-resume .platform-action{width:100%}}
+
+/* Match the Bilim AI shell, including standalone practice screens. */
+.sa-root,.sa-lesson-screen{min-width:0}
+.sa-root .sa-card,.sa-root .sa-stat,.sa-root .sa-content-card,.sa-root .sa-result-stat,.sa-root .sa-feature{border-radius:18px}
+.sa-root .sa-topbar{margin-bottom:16px}.sa-root .sa-brand{font-size:13px;letter-spacing:0;text-transform:none;line-height:1.3}
+.sa-root .sa-hero,.sa-root .sa-lesson-hero{border-radius:24px;background:var(--brand-hero)}
+.sa-root .sa-title{font-size:clamp(30px,4.5vw,42px);letter-spacing:-.045em;line-height:1.12}
+.sa-root .sa-hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sa-root .sa-hero-actions>.sa-action{width:100%!important;min-height:48px;padding:12px 14px;overflow-wrap:anywhere}
+.sa-root .sa-action{border-radius:13px;min-height:46px;line-height:1.4}
+.sa-root .sa-action.secondary{background:var(--card);color:var(--foreground);border:1px solid var(--input)}
+.sa-root .sa-hero .sa-action.secondary,.sa-root .sa-lesson-hero .sa-action.secondary{background:rgba(255,255,255,.10);color:#fff;border-color:rgba(255,255,255,.24)}
+.sa-root .sa-hero .sa-action:not(.secondary){color:#143b42;background:#effff9}
+.sa-root .sa-back{border-radius:12px;min-height:42px;color:var(--foreground)}
+.sa-root .sa-card,.sa-root .sa-stat,.sa-root .sa-feature,.sa-root .sa-content-card{min-width:0}
+.sa-root .sa-track{min-height:146px;display:flex;flex-direction:column;gap:5px;transition:border-color .15s,box-shadow .15s}
+.sa-root .sa-track:hover{box-shadow:0 6px 18px rgba(18,61,56,.08)}
+.sa-root .sa-track-icon{font-size:28px;margin-bottom:4px;width:45px;height:45px;display:grid;place-items:center;background:var(--accent);border-radius:13px}
+.sa-root .sa-track-footer{margin-top:auto;padding-top:8px}
+.sa-root .sa-track-desc{font-size:13px;line-height:1.5}
+.sa-root .sa-option{border-radius:15px;min-height:55px;align-items:center;padding:13px;line-height:1.55;font-size:15px}
+.sa-root .sa-option.selected{box-shadow:inset 0 0 0 1px var(--primary)}
+.sa-root .sa-option.selected .sa-option-letter{background:#08766b;color:white}
+.sa-root .sa-option-letter{width:33px;height:33px}
+.sa-root .sa-result-score{color:var(--primary);font-variant-numeric:tabular-nums}
+.sa-root .sa-writing{color:var(--foreground)}
+.sa-root .sa-test-nav>button{min-width:0;overflow-wrap:anywhere}
+.sa-root .sa-stat-value,.sa-root .sa-result-stat strong{font-variant-numeric:tabular-nums;color:var(--primary)}
+@media(max-width:650px){.sa-root .sa-hero{border-radius:21px;padding:20px}.sa-root .sa-title{font-size:29px}.sa-root .sa-grid-2{gap:10px}.sa-root .sa-hero-actions>.sa-action{font-size:12px;padding:10px 8px}.sa-root .sa-section-head{align-items:flex-start;flex-wrap:wrap}.sa-root .sa-stat{padding:13px}.sa-root .sa-option{font-size:14px}.sa-root .sa-content-card{padding:15px}}
+@media(max-width:360px){.sa-root .sa-hero-actions{grid-template-columns:1fr}.sa-root .sa-test-nav>button{font-size:12px;padding-inline:8px}}
 `;
 
 /* =========================================================
@@ -524,7 +554,6 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
             </div>
 
             <section className="sa-hero">
-              <div className="sa-kicker">O‘QUVCHILAR AKADEMIYASI</div>
               <h1 className="sa-title">Bilim va ko‘nikmalar</h1>
               <p className="sa-subtitle">
                 Mantiq, matematika, PISA, ingliz tili, Prezident maktabi va olimpiada tayyorgarligini yagona ta’lim ekotizimida bosqichma-bosqich egalla.

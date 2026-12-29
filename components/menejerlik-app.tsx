@@ -1230,14 +1230,14 @@ export function MenejerlikApp() {
     <main className="app-shell">
       <header className="app-header">
         <div className="app-header-inner">
-          <button type="button" onClick={goHome} className="flex min-w-0 items-center gap-3 text-left" aria-label="Menejerlik bosh sahifasi">
+          <button type="button" onClick={goHome} className="flex min-w-0 items-center gap-3 text-left" aria-label="Bilim AI bosh sahifasi">
             <span className="brand-mark"><GraduationCap size={24} strokeWidth={1.8}/></span>
             <span className="min-w-0">
-              <span className="block text-base font-bold tracking-tight leading-tight">Menejerlik</span>
-              <span className="block text-xs text-muted-foreground">by Nurmuhammad</span>
+              <span className="app-brand-title block font-bold tracking-tight leading-tight">Bilim AI</span>
+              <span className="app-brand-subtitle block text-xs text-muted-foreground">Ta’lim platformasi</span>
             </span>
           </button>
-          {isTelegram && <span className="flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>}
+          {isTelegram && <span className="app-connection flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>}
         </div>
       </header>
       <div className="app-content">
