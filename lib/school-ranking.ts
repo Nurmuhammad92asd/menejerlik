@@ -1,4 +1,4 @@
-export const RANK_ROLES=['student','teacher','director','mtt-teacher','mtt-director'] as const
+export const RANK_ROLES=['student','teacher','director','mtt-teacher','mtt-director','technical'] as const
 export type RankRole=typeof RANK_ROLES[number]
 export type Member={role:RankRole;region:string;district:string;school:string}
 type Question={id:string;question:string;options:string[];answer:number;explanation?:string}
@@ -24,7 +24,8 @@ function validate(raw:Record<string,unknown>,catalog:Catalog):Member|null{
  const {role,region,district,school}=raw
  if(!roleValid(role)||typeof region!=='string'||typeof district!=='string'||!Object.hasOwn(catalog,region)||!Object.hasOwn(catalog[region],district))return null
  const mtt=role.startsWith('mtt-')
- const name=mtt?normalizeMtt(school):typeof school==='string'&&catalog[region][district].includes(school)?school:null
+ const technical=role==='technical'&&typeof school==='string'?school.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('uz'):null
+ const name=mtt?normalizeMtt(school):role==='technical'?(technical&&/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'‘’ʻʼ-]{2,89}$/u.test(technical)?technical:null):typeof school==='string'&&catalog[region][district].includes(school)?school:null
  return name?{role,region,district,school:name}:null
 }
 export async function ensureSchoolRanking(db:D1Database){
@@ -36,9 +37,9 @@ export async function ensureSchoolRanking(db:D1Database){
  db.prepare('CREATE INDEX IF NOT EXISTS education_rank_sessions_owner ON education_rank_sessions(owner,started_at)')
  ])
 }
-const current=(db:D1Database,owner:string)=>db.prepare('SELECT role,region,district,school,active,changed_at FROM education_rank_members WHERE owner=?').bind(owner).first<Membership>()
+export const getEducationMember=(db:D1Database,owner:string)=>db.prepare('SELECT role,region,district,school,active,changed_at FROM education_rank_members WHERE owner=?').bind(owner).first<Membership>()
 async function publicMember(db:D1Database,owner:string,from:string,to:string){
- const m=await current(db,owner)
+ const m=await getEducationMember(db,owner)
  if(!m?.active)return null
  const own=await db.prepare('SELECT COUNT(*) AS days FROM education_rank_days WHERE owner=? AND day BETWEEN ? AND ? AND role=? AND region=? AND district=? AND school=?').bind(owner,from,to,m.role,m.region,m.district,m.school).first<{days:number}>()
  return {role:m.role,region:m.region,district:m.district,school:m.school,days:own?.days??0,changeAfter:m.changed_at+7*DAY}
@@ -73,7 +74,7 @@ export async function schoolRankingApi(request:Request,db:D1Database,owner:strin
  if(!owner)return error('Bot orqali kirib, telefon raqamingizni tasdiqlang.',401)
  let b:Record<string,unknown>
  try{const parsed=await request.json();if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return error('So‘rov noto‘g‘ri.');b=parsed as Record<string,unknown>}catch{return error('So‘rov noto‘g‘ri.')}
- const m=await current(db,owner)
+ const m=await getEducationMember(db,owner)
  if(b.action==='join'){
   if(b.consent!==true)return error('Rozilik kerak.')
   const p=validate(b,deps.catalog);if(!p)return error('Muassasa yoki yo‘nalish noto‘g‘ri.')
