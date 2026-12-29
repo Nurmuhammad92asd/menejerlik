@@ -2,10 +2,12 @@
 import {useState,useRef} from 'react'
 import {getInitData} from '@/lib/telegram'
 import {useHistory} from '@/hooks/use-history'
+import MttUploadedPractice from '@/components/mtt-uploaded-practice'
 import {ATTESTATION_TRACKS,ATTESTATION_SOURCES,createAttestationQuestions,attestationTrack} from '@/lib/attestation-practice'
 
 export default function AttestationScreen({area,onBack}:{area:'school'|'preschool';onBack:()=>void}){
  const [id,setId]=useState(''),[questions,setQuestions]=useState<ReturnType<typeof createAttestationQuestions>>([]),[answers,setAnswers]=useState<Record<number,number>>({}),[index,setIndex]=useState(0),[done,setDone]=useState(false)
+ const [uploaded,setUploaded]=useState(false)
  const track=attestationTrack(id),current=questions[index]
  const [saving,setSaving]=useState(false),[notice,setNotice]=useState('');const attemptId=useRef(''),started=useRef(0),locked=useRef(false);const history=useHistory()
  const start=(size:30|50)=>{const list=createAttestationQuestions(id,size);setQuestions(list);setAnswers({});setIndex(0);setDone(false);setNotice('');attemptId.current=crypto.randomUUID();started.current=Date.now();locked.current=false}
@@ -15,11 +17,13 @@ export default function AttestationScreen({area,onBack}:{area:'school'|'preschoo
  const parts=[['specialty','Mutaxassislik'],['standard','Kasb standarti'],['skill','Pedagogik mahorat']]
  const partTitle=(part:string)=>parts.find(p=>p[0]===part)?.[1]??part
  const cls='rounded-2xl border border-border bg-card p-4'
+ if(uploaded)return <MttUploadedPractice onBack={()=>setUploaded(false)}/>
  return <section className="flex flex-col gap-4">
   <button type="button" className="self-start rounded-xl border px-4 py-2 text-sm font-semibold" onClick={goBack}>← Orqaga</button>
   <header className="rounded-3xl bg-gradient-to-br from-blue-700 to-indigo-900 p-5 text-white"><p className="text-xs font-medium text-blue-100">{area==='school'?'Maktab o‘qituvchilari':'MTT pedagoglari'}</p><h1 className="mt-1 text-2xl font-bold">{track?.title??'Toifa attestatsiyasi'}</h1><p className="mt-2 text-xs leading-relaxed text-blue-100">Mutaxassislik, kasb standarti va pedagogik mahorat bo‘yicha mustaqil tayyorgarlik.</p></header>
   {!track&&<div className="grid gap-2 sm:grid-cols-2">{ATTESTATION_TRACKS.filter(t=>t.area===area).map(t=><button type="button" key={t.id} onClick={()=>setId(t.id)} className={cls+' text-left hover:border-primary'}><span className="font-semibold">{t.title}</span><p className="mt-1 text-xs text-muted-foreground">300+ savollik bank · 30 yoki 50 savol</p></button>)}</div>}
   {track&&!questions.length&&<>
+   {id==='mtt-tarbiyachi'&&<button type="button" className={cls+' text-left hover:border-primary'} onClick={()=>setUploaded(true)}><strong className="block">Yangi: 400 savollik test bazasi</strong><span className="mt-1 block text-xs text-muted-foreground">14 to‘plam · mustaqil mashq · javob kaliti kutilmoqda</span></button>}
    <div className={cls}><h2 className="font-semibold">Mashq turini tanlang</h2><p className="mt-2 text-sm text-muted-foreground">Savollar attestatsiya qamroviga yo‘naltirilgan original mashqlar. Rasmiy imtihon savollari yoki toifa olish kafolati emas.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{([30,50] as const).map(size=><button key={size} type="button" onClick={()=>start(size)} className="rounded-xl border border-primary/30 bg-accent p-4 text-left"><strong className="block">{size} savol</strong><span className="text-xs text-muted-foreground">{size===30?'21 + 3 + 6':'35 + 5 + 10'} · mashq sinovi</span></button>)}</div></div>
    {['musiqa','jismoniy-tarbiya','mtt-musiqa','mtt-jismoniy'].includes(id)&&<p className="text-xs text-muted-foreground">Bu nazariy mashq. Amaliy yoki ijodiy baholashni almashtirmaydi.</p>}
   </>}
