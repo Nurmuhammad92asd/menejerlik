@@ -1,4 +1,5 @@
 import { expandBank } from './bank-expansion'
+import { MTT_UPLOADED_BANK, MTT_UPLOADED_KEY } from './mtt-uploaded-bank'
 import type { Question } from './quiz-data'
 import { GROUP_MATH_BANK } from './group-math-bank'
 import { MATH_ATTESTATION_LEVELS } from './data/math-attestation'
@@ -430,6 +431,15 @@ export function attestationBank(id:string):AttQuestion[]{
  const existing=attestationCache.get(id);if(existing)return existing
  const parts:[Part,Question[],number][]=[['specialty',specialty(id),210],['standard',caseBank(t.area,'standard'),30],['skill',caseBank(t.area,'skill'),60]]
  const bank=parts.flatMap(([part,items,target])=>expandBank(items,id+'-'+part,target).map(x=>({...x,id:id+'-'+part+'-'+x.id,part})))
+ if(id==='mtt-tarbiyachi'){
+  const norm=(s:string)=>s.toLowerCase().replace(/[’‘ʻʼ']/g,"'").replace(/\s+/g,' ').trim()
+  const seen=new Set(bank.map(item=>norm(item.question)))
+  MTT_UPLOADED_BANK.forEach(([stem,...options],i)=>{
+   const answer='ABCD'.indexOf(MTT_UPLOADED_KEY[i]??'-')
+   if(answer<0||options.length!==4||new Set(options).size!==4||seen.has(norm(stem)))return
+   seen.add(norm(stem));bank.push(q('mtt-tarbiyachi-uploaded-'+(i+1),stem,options,answer,'Mashq uchun AI yordamida tuzilgan javob kaliti: '+options[answer]+'. Rasmiy javob kaliti emas.'))
+  })
+ }
  attestationCache.set(id,bank);return bank
 }
 export function createAttestationQuestions(id:string,size:30|50=30):AttQuestion[]{
@@ -438,7 +448,10 @@ export function createAttestationQuestions(id:string,size:30|50=30):AttQuestion[
  const [a,b,c]=size===50?[35,5,10]:[21,3,6]
  if(spec.length<a||standard.length<b||skill.length<c)return []
  // keep stages explicit; shuffle the variant options for every attempt
- return [...spec.slice(0,a),...standard.slice(0,b),...skill.slice(0,c)].map(item=>{
+ const uploaded=spec.filter(q=>q.id.startsWith('mtt-tarbiyachi-uploaded-')),original=spec.filter(q=>!q.id.startsWith('mtt-tarbiyachi-uploaded-'))
+ const take=id==='mtt-tarbiyachi'&&uploaded.length&&original.length?Math.min(uploaded.length,Math.floor(a/2)):0
+ const specialtySelection=take?shuffle([...uploaded.slice(0,take),...original.slice(0,a-take)]):spec.slice(0,a)
+ return [...specialtySelection,...standard.slice(0,b),...skill.slice(0,c)].map(item=>{
   const options=shuffle(item.options.map((text,index)=>({text,index})))
   return {...item,options:options.map(o=>o.text),answer:options.findIndex(o=>o.index===item.answer)}
  })

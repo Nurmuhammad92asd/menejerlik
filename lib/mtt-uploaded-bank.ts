@@ -402,3 +402,8 @@ export const MTT_UPLOADED_BANK: readonly (readonly [string,string,string,string,
   ["Talablarga ko‘ra 6-7 yoshli bola og‘zaki ko‘rsatmalarni qanday bajaradi?","Ko‘rsatmalarni ijodkorlik bilan bajaradi, o‘z harakatlarini tushuntiradi va izohlaydi","Faqat kattalar yordamida bitta harakatni bajaradi","Og‘zaki ko‘rsatmalarni bajarmaydi","Faqat ikkita bog‘liq harakatdan iborat ko‘rsatmani bajaradi"],
   ["Talablarga ko‘ra 6-7 yoshli bola nutqning turli qismlarida birlik va ko‘plik shakllaridan qanday foydalanadi?","Faqat \"bir\" va \"ko‘p\" so‘zlarining ma’nosini tushunadi","Faqat ot so‘z turkumida qo‘llaydi","Birlik va ko‘plikni farqlamaydi","To‘g‘ri foydalanadi (\"Qizcha bog‘chaga keldi. Bolalar stollarga o‘tirdilar\")"]
 ]
+
+// AI-prepared working answer key; "-" means no sufficiently reliable answer yet.
+// Legal dates and third edition were cross-checked with Lex.uz and the 2026 Ilk qadam edition.
+export const MTT_UPLOADED_KEY = "CDBCBCDBCDBDCCDAABBDABD-BD-ADB-ACCCCADAAACCCADAB-ADD-DDDDAACABCBDBBAB-CCBD-ACDBBA--CCBCDACDBCBACABDDBDDCDDBAABC-BADBCBCAADD-AD-CCBADBCCDCBDDDA-A-DCCA-BADDCDBCCCACBDDCD-CBDABDBCDDDADDBCABADDACDDA-DCD--CACDACD-A-DCDB-A-D---DBD-BC-AB-DDABCBCBDBADCDABCADBDBCDDABDABD--CC--BC-----BB-------DC---DBABDAACADCCA--BDDAC-BA---------------BC--------ADC--CAA--DBDAACADACB-C--CC-CCCD-------A--A-BAADADD-DCD-----AAD"
+export const MTT_UPLOADED_GRADED_COUNT = [...MTT_UPLOADED_KEY].filter(a=>a!=='-').length

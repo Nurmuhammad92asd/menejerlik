@@ -714,9 +714,9 @@ async function setAnnouncementSubscription(env:Env,chatId:number,kind:'private'|
     VALUES(?,?,?,?) ON CONFLICT(chat_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at`).bind(String(chatId),kind,enabled?1:0,Date.now()).run();
 }
 function announcementKeyboard(kind:'private'|'group'){
-  const primary=kind==='private'?[{text:'🚀 Botni ochish',web_app:{url:MINI_APP_URL}}]:[{text:'▶️ Jonli testni tanlash',callback_data:'gmenu'}];
+  const primary=kind==='private'?[{text:'🚀 Botni ochish',web_app:{url:MINI_APP_URL}}]:[];
   const stop=kind==='private'?[{text:'🔕 E’lonlarni o‘chirish',callback_data:'announce:off'}]:[{text:'📖 Botni ochish',url:GROWTH_URL}];
-  return {inline_keyboard:kind==='group'?[primary,stop]:[primary,...growthButtons(),stop]};
+  return {inline_keyboard:kind==='group'?[stop]:[primary,...growthButtons(),stop]};
 }
 function announcementText(date:string,kind:'private'|'group'){
   return dailyAnnouncement(date)+(kind==='group'?'\n\nE’lonlarni o‘chirish: admin /elon_ochir.':'\n\nE’lonlar ixtiyoriy: istalgan vaqtda o‘chirishingiz mumkin.');
@@ -1579,7 +1579,7 @@ async function ensureGroupSettings(env: Env) {
 function isGroup(chat: TelegramChat) { return chat.type === 'group' || chat.type === 'supergroup' }
 function isAdmin(status?: string) { return status === 'administrator' || status === 'creator' }
 function welcomeGroupKeyboard() {
-  return {inline_keyboard:[[{text:'▶️ Testni boshlash',callback_data:'gmenu'}]]}
+  return removeKeyboard()
 }
 function groupStartKeyboard(){return removeKeyboard()}
 // Joining or promoting the bot is silent; the administrator opens /start when needed.
@@ -1592,7 +1592,7 @@ function groupMenuView(token:string,raw:string,screen:string,settings=false){
   const selected=parseGroupDirections(raw),grade=parseGroupGrade(raw),student=readSchoolSelection(raw),att=readAttestationSelection(raw)
   const button=(text:string,action:string)=>({text,callback_data:'gtest:'+token+':'+action})
   const back=(action='root')=>[button('⬅️ Orqaga',action)]
-  const confirm=()=>[[button('▶️ Testni boshlash','save-start')],[button('💾 Saqlash (har kuni 09:00)','save')]]
+  const confirm=()=>[[button('💾 Testni saqlash','save')]]
   const make=(text:string,rows:{text:string;callback_data:string}[][])=>({text,keyboard:{inline_keyboard:rows}})
   if(screen==='school')return make('🏫 <b>Maktab</b>\nKimlar uchun test?',[
     [button('🎒 O‘quvchilar','grades')],[button('👩‍🏫 O‘qituvchilar','teacher')],[button('🎓 Direktorlar','director')],[button('🇬🇧 English Academy','academy')],back()])
@@ -1614,8 +1614,8 @@ function groupMenuView(token:string,raw:string,screen:string,settings=false){
       ...(['director-exam','school'] as GroupDirection[]).map(s=>[button((selected.includes(s)?'✅ ':'')+GROUP_DIRECTIONS[s],'director-toggle-'+s)]),...(selected.some(s=>s==='director-exam'||s==='school')?confirm():[]),back('school')])
   }
   if(screen==='academy')return make('🇬🇧 <b>English Academy</b>\nBosqichni tanlang:',[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>button(l.title,'eng-'+l.code))),back('school')])
-  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi.',[...confirm(),back(att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
-  return make('📚 <b>Test kimlar uchun?</b>\nYo‘nalishni tanlang:',[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings?[[button('▶️ Saqlangan testni boshlash','saved')],[button('⏸ Saqlangan testni o‘chirish','stop')]]:[])])
+  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi. Saqlang, so‘ng administrator menyusidagi /guruh_sinov buyrug‘i bilan boshlang.',[...confirm(),back(att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
+  return make('📚 <b>Test kimlar uchun?</b>\nYo‘nalishni tanlang:',[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings?[[button('⏸ Saqlangan testni o‘chirish','stop')]]:[])])
 }
 async function groupMenu(env:Env,chatId:number,settings=false){
   await ensureGroupSettings(env)
@@ -2535,7 +2535,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
       await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(att?'• Attestatsiya · '+att.title:student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nTestni administrator boshlaydi. Avtomatik 09:00 test uchun /avto_yoq.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}]]}})
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(att?'• Attestatsiya · '+att.title:student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nAdministrator /guruh_sinov buyrug‘i bilan boshlaydi. Avtomatik 09:00 test uchun /avto_yoq.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[]}})
       if(selection==='save-start'){
         const result=await startSavedGroupQuiz(env,chatId)
         if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
@@ -4927,18 +4927,22 @@ async function readWebhookHealth(env: Env) {
 
 // Register group-scoped commands without changing private-chat commands.
 async function ensureGroupBotCommands(env:Env){
-  const required=[
+  const memberCommands=[{command:'guruh_yordam',description:'Test qoidalari (administrator orqali)'}]
+  const adminCommands=[
     {command:'start',description:'Test yo‘nalishi, sinf va fanlarni tanlash'},
+    {command:'guruh_sinov',description:'Saqlangan testni boshlash'},
     {command:'reyting',description:'Yo‘nalishlar bo‘yicha guruh reytingi'},
-    {command:'guruh_yordam',description:'Test qoidalari'}
+    {command:'stop',description:'Joriy testni to‘xtatish'},
+    {command:'guruh_test',description:'Test sozlamalari'},
+    {command:'elon_yoq',description:'Kunlik e’lonlarni yoqish'},
+    {command:'elon_ochir',description:'Kunlik e’lonlarni o‘chirish'},
+    {command:'avto_yoq',description:'Avtomatik testni yoqish'},
+    {command:'avto_ochir',description:'Avtomatik testni o‘chirish'},
+    {command:'jim',description:'Jim rejim'}
   ]
-  const adminCommands=[{command:'stop',description:'Joriy testni to‘xtatish'},{command:'guruh_test',description:'Kunlik test sozlamalari'},{command:'elon_yoq',description:'Kunlik e’lonlarni yoqish'},{command:'elon_ochir',description:'Kunlik e’lonlarni o‘chirish'}]
-  const managed=new Set([...required.map(c=>c.command),...adminCommands.map(c=>c.command),'guruh_stop','guruh_sinov'])
   for(const type of ['all_group_chats','all_chat_administrators']){
     const scope={type}
-    const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
-    if(!existing)return false
-    const commands=[...required,...(type==='all_chat_administrators'?adminCommands:[]),...existing.filter(c=>!managed.has(c.command))]
+    const commands=type==='all_chat_administrators'?[...adminCommands,...memberCommands]:memberCommands
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
@@ -4966,7 +4970,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v11-alphabet:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v12-admin-menu:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
