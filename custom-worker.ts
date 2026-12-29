@@ -1063,12 +1063,12 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
   try{const stats=await botStatistics(env);countLine='\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+' ta\n📊 Batafsil: /stats';}catch{}
   if (!status.phoneVerified) {
     await sendMessage(env, chatId,
-      "<b>🎓 MENEJERLIK BY NURMUHAMMAD</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
+      "<b>🎓 BILIM AI — MENEJERLIK</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\n📚 Testlar, attestatsiya, olimpiada va AI yordamchi. Barcha bo‘limlar: /imkoniyatlar.\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
       phoneKeyboard());
     return;
   }
   await sendMessage(env, chatId,
-    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.\n\n🏆 Yangilik: botni guruhga qo‘shib bepul musobaqa o‘tkazing! Botni admin qiling, guruhda /start bosing. Batafsil: /guruh."+countLine,
+    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.\n📚 Platforma bo‘limlari: /imkoniyatlar.\n\n🏆 Yangilik: botni guruhga qo‘shib bepul musobaqa o‘tkazing! Botni admin qiling, guruhda /start bosing. Batafsil: /guruh."+countLine,
     accessKeyboard());
 }
 
@@ -1278,6 +1278,12 @@ async function handleText(
       );
       return;
 
+    case "/imkoniyatlar":
+    case "/bilim": {
+      const verified=(await getAccessStatus(env,message.chat.id)).phoneVerified;
+      await sendMessage(env,message.chat.id,`<b>🎓 Bilim AI — imkoniyatlar</b>\n\n📚 1–11-sinflar: fan testlari, PISA, mantiq va IQ, Prezident maktabiga tayyorgarlik.\n👩‍🏫 Pedagoglar: attestatsiya, malaka va kasbiy mashqlar.\n🏫 Rahbarlar: maktab, MTT va texnikum menejerligi.\n🩺 MTT hamshiralari: kasbiy testlar.\n🏆 Olimpiadalar, natijalar, reyting va mezonga mos sertifikatlar.\n🤖 AI yordamchi va taqdimot tayyorlash.\n\nGuruhda test musobaqasi: /guruh\nSertifikatlar: /sertifikat\n${verified?"Dasturga kirib o‘zingizga mos bo‘limni tanlang.":"Boshlash uchun Telegram raqamingizni tasdiqlang."}`,verified?accessKeyboard():phoneKeyboard());
+      return;
+    }
     case "/help":
       await sendMessage(
         env,
@@ -1296,6 +1302,7 @@ async function handleText(
 /olimpiada — haftalik bilim bellashuvi
 /sertifikat — yuqori natija sertifikatlarini olish
 /test — platformani ochish
+/imkoniyatlar — barcha xizmatlar
 /help — yordam
 
 Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh testlari uchun botni administrator qiling.
@@ -4847,7 +4854,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))

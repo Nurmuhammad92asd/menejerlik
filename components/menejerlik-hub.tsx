@@ -43,7 +43,7 @@ const action='platform-action'
 const secondary='platform-secondary'
 function Section({title,children}:{title:string;children:ReactNode}){return <section className="space-y-3"><h2 className="text-lg font-bold">{title}</h2>{children}</section>}
 function EmptyNotice({title,description}:{title:string;description?:string}){return <div className="platform-card p-6 text-center"><BookOpen className="mx-auto mb-3 text-primary" size={26}/><p className="font-semibold">{title}</p>{description&&<p className="mt-1 text-sm text-muted-foreground">{description}</p>}</div>}
-const searchable=(s:string)=>s.toLocaleLowerCase('uz').replace(/[ʻ’‘'`]/g,'').trim()
+const searchable=(s:string)=>s.toLocaleLowerCase('uz').replace(/[ʻ’‘'`ʼ]/g,'').replace(/ş/g,'sh').replace(/ç/g,'ch').replace(/ğ/g,'g').replace(/ö/g,'o').trim()
 function SearchField({value,onChange,placeholder}:{value:string;onChange:(s:string)=>void;placeholder:string}){return <div className="platform-card flex items-center gap-3 px-3 py-2"><input aria-label={placeholder} placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm"/>{value&&<button type="button" aria-label="Qidiruvni tozalash" onClick={()=>onChange('')} className="shrink-0 rounded-lg bg-muted px-3 py-2 text-sm">Tozalash</button>}</div>}
 function ContentRow({number,title,meta,onClick,disabled=false}:{number?:string;title:string;meta:string;onClick:()=>void;disabled?:boolean}){return <button type="button" disabled={disabled} className={clickable+' flex w-full items-center gap-3 text-left'} onClick={onClick}><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-primary font-bold text-sm">{number??<BookOpen size={20}/>}</span><span className="min-w-0 flex-1"><span className="block font-semibold leading-snug break-words">{title}</span><span className="mt-1 block text-sm text-muted-foreground">{meta}</span></span><ChevronRight className="shrink-0 text-muted-foreground" size={18}/></button>}
 function MaterialList({files,folder,onPreview}:{files:MaterialFile[];folder:string;onPreview:(file:MaterialFile)=>void}){
@@ -61,6 +61,7 @@ export function MenejerlikHub({onNurse,onAI,onRanking,onLegacy,onSlides,onStuden
  const [daily,setDaily]=useState<Record<string,{correct:boolean}>>({})
  const [module,setModule]=useState<MaterialModule|null>(null),[topic,setTopic]=useState<MaterialTopic|null>(null),[preview,setPreview]=useState<MaterialFile|null>(null)
  const [review,setReview]=useState<'wrong'|'all'>('wrong')
+ const [homeQuery,setHomeQuery]=useState('')
  const [query,setQuery]=useState(''),[session,setSession]=useState<Session|null>(null),[result,setResult]=useState<Result|null>(null)
  const [answers,setAnswers]=useState<Record<string,number>>({}),[idx,setIdx]=useState(0),[deadline,setDeadline]=useState(0),[now,setNow]=useState(Date.now()),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const started=useRef(0),finishing=useRef(false),didLaunch=useRef(false)
@@ -93,7 +94,8 @@ export function MenejerlikHub({onNurse,onAI,onRanking,onLegacy,onSlides,onStuden
   }).catch(()=>{if(active)setRegistration({status:'unavailable'})})
   return()=>{active=false}
  },[ready,sector,gate])
- useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[])
+ const timerActive=Boolean(session)
+ useEffect(()=>{setNow(Date.now());const t=setInterval(()=>setNow(Date.now()),timerActive?1000:60000);return()=>clearInterval(t)},[timerActive])
  useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start.startsWith('challenge=')){choose('school');setTab('live');void startLive(start.slice(10))}},[ready])
  function begin(s:Session){
   if(s.kind!=='live'){
@@ -163,8 +165,27 @@ export function MenejerlikHub({onNurse,onAI,onRanking,onLegacy,onSlides,onStuden
  const remaining=Math.max(0,Math.ceil((deadline-now)/1000))
  if(!ready)return <div className={panel}>Yuklanmoqda…</div>
 
+ const services=[
+  {title:'O‘quvchilar akademiyasi',meta:'1–11-sinf · Matematika, fanlar va testlar',keywords:'maktab oquvchi matematika algebra geometriya fizika kimyo biologiya tarix ingliz tili ona tili sinf',open:onStudent},
+  {title:'Pedagoglar va fanlar',meta:'Attestatsiya va kasbiy tayyorgarlik',keywords:'oqituvchi pedagog toifa attestatsiya malaka fan',open:onLegacy},
+  {title:'Maktab direktorlari',meta:'Boshqaruv, menejerlik va imtihonlar',keywords:'direktor rahbar menejment menejer maktab',open:()=>choose('school')},
+  {title:'Maktabgacha ta’lim',meta:'Mudiralar va tarbiyachilar uchun',keywords:'mtt bogcha maktabgacha tarbiyachi mudira',open:()=>choose('preschool')},
+  {title:'MTT hamshiralari',meta:'Hamshiralar uchun kasbiy testlar',keywords:'hamshira tibbiyot mtt bogcha',open:onNurse},
+  {title:'Texnikum',meta:'Professional ta’lim va boshqaruv',keywords:'texnikum tehnikum kasb professional rahbar',open:()=>choose('technical')},
+  {title:'PISA',meta:'Amaliy savodxonlik testlari',keywords:'pisa savodxonlik matematika',open:onPisa},
+  {title:'Mantiq va IQ',meta:'Tahliliy fikrlash mashqlari',keywords:'mantiq iq aql intellekt',open:onLogic},
+  {title:'Prezident maktabi',meta:'Kirish imtihoni mashqlari',keywords:'prezident maktab imtihon',open:onPresident},
+  {title:'Respublika onlayn olimpiadasi',meta:'Bellashuv, sertifikat va diplom',keywords:'olimpiada musobaqa tanlov sertifikat diplom',open:onOlympiad},
+  {title:'Reyting',meta:'Yo‘nalishlar bo‘yicha natijalar',keywords:'reyting natija ball statistika',open:onRanking},
+  {title:'Muassasam va ro‘yxatdan o‘tish',meta:'Hudud va muassasa reytingi',keywords:'profil royxat registratsiya viloyat tuman muassasa maktab',open:onSchoolRanking},
+  {title:'AI yordamchi',meta:'Savollar va tushuntirishlar',keywords:'ai suniy intellekt chat yordamchi tushuntirish',open:onAI},
+  {title:'Taqdimot yaratish',meta:'Slaydlar tayyorlash',keywords:'taqdimot prezentatsiya slayd powerpoint',open:onSlides},
+ ]
+ const searchTerms=searchable(homeQuery).split(/\s+/).filter(Boolean)
+ const searchResults=searchTerms.length?services.filter(service=>searchTerms.every(term=>searchable(service.title+' '+service.meta+' '+service.keywords).includes(term))):[]
  if(!sector&&!session&&!result)return <section className="hub-directory space-y-7 pb-8">
-  <div className="brand-hero directory-lead p-5 sm:p-7"><div className="flex items-center gap-4"><div className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10"><GraduationCap size={30}/></div><div><p className="text-sm hero-muted">Assalomu alaykum{getTelegramUser()?.first_name?', '+getTelegramUser()?.first_name:''}!</p><h1 className="mt-1 text-2xl sm:text-3xl font-bold">Menejerlik akademiyasi</h1></div></div><p className="mt-4 max-w-xl text-sm leading-relaxed hero-muted">Ta’lim yo‘nalishingizni tanlang yoki alohida ilovani oching.</p></div>
+  <div className="brand-hero directory-lead p-5 sm:p-7"><div className="flex items-center gap-4"><div className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10"><GraduationCap size={30}/></div><div><p className="text-sm hero-muted">Assalomu alaykum{getTelegramUser()?.first_name?', '+getTelegramUser()?.first_name:''}!</p><h1 className="mt-1 text-2xl sm:text-3xl font-bold">Bilim AI</h1></div></div><p className="mt-4 max-w-xl text-sm leading-relaxed hero-muted">O‘quvchilar, pedagoglar va rahbarlar uchun yagona ta’lim platformasi.</p></div>
+  <div className="space-y-3"><SearchField value={homeQuery} onChange={setHomeQuery} placeholder="Xizmat qidirish: matematika, toifa, hamshira..."/>{searchTerms.length>0&&<div className="space-y-2" aria-live="polite"><p className="text-sm font-medium text-muted-foreground">{searchResults.length} ta mos bo‘lim</p>{searchResults.length?searchResults.map(service=><ContentRow key={service.title} title={service.title} meta={service.meta} onClick={()=>{setHomeQuery('');service.open()}}/>):<EmptyNotice title="Mos bo‘lim topilmadi" description="Boshqa so‘z bilan qidiring: test, AI, PISA yoki reyting."/>}</div>}</div>
   <button type="button" onClick={onSchoolRanking} className="w-full rounded-2xl border border-emerald-600/30 bg-emerald-700 p-5 text-left text-white shadow-md transition hover:bg-emerald-800 sm:p-6">
     <div className="flex items-center gap-4"><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15"><UserRound size={28}/></span><div className="min-w-0 flex-1"><h2 className="text-xl font-bold">{registration.status==='unregistered'?'Ro‘yxatdan o‘tish':'Muassasam va reyting'}</h2><p className="mt-1 text-sm text-emerald-50">{registration.status==='registered'?registration.school:registration.status==='unregistered'?'Viloyat, tuman va maktab yoki MTTni tanlang.':registration.status==='checking'?'Profil tekshirilmoqda…':'Profilni ochish va tekshirish'}</p><p className="mt-2 text-xs font-semibold text-emerald-100">Ta’lim reytingi · Kunlik sinov</p></div><ChevronRight size={24} className="shrink-0"/></div>
   </button>

@@ -8,9 +8,9 @@ import { UzbekDisplay } from '@/components/uzbek-display'
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 
 export const metadata: Metadata = {
-  title: 'Menejerlik by Nurmuhammad — Testlar',
+  title: 'Bilim AI — Testlar, olimpiadalar va ta’lim',
   description:
-    "Menejment, liderlik, marketing, moliya va kadrlar boşqaruvi böyiça ta'limiy testlar. Telegram Mini App.",
+    "O‘quvchilar, pedagoglar va rahbarlar uchun testlar, attestatsiya, olimpiadalar, PISA, reyting va AI yordamchi.",
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
