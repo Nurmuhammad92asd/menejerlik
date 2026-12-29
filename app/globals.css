@@ -289,3 +289,31 @@
 @media(max-width:350px){.app-brand-title{font-size:18px}.app-brand-subtitle{font-size:10px}.hub-directory .directory-lead{padding:17px}.hub-directory .directory-lead h1{font-size:27px}.directory-quick-actions button{font-size:12px}.hub-directory .directory-tile>span:nth-child(2){font-size:14px}.directory-tile>span:last-child{font-size:11px}.directory-feature-icon{width:42px;height:42px}.directory-feature-copy h2{font-size:17px}}
 
 .hub-directory .learning-section > * { margin-block:0; }
+
+/* Responsive learning usability and accessible interaction refinements */
+.app-screen { overflow-wrap: break-word; }
+.app-screen :where(button,a,input,select,textarea) { touch-action: manipulation; }
+.inner-option { align-items:flex-start; }
+.inner-option > :not(.inner-option-letter) { min-width:0; overflow-wrap:anywhere; }
+.inner-option-letter { margin-top:1px; }
+.inner-question-number { min-height:44px; font-variant-numeric:tabular-nums; }
+.inner-question-number[aria-current="step"] { outline:2px solid var(--ring); outline-offset:2px; }
+.platform-card-button:focus-visible,.inner-option:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
+@media (hover:hover) and (pointer:fine) {
+ .directory-tile:hover,.directory-sector:hover { transform:translateY(-2px); }
+}
+@media(max-width:767px) {
+ .app-content { padding-bottom: max(48px,calc(env(safe-area-inset-bottom,0px) + 24px)); }
+ .app-screen:has(.hub-inner-navigation) { padding-bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
+ .app-screen :where(input,select,textarea) { font-size:16px; }
+ .inner-option { padding:14px; gap:10px; }
+ .inner-question-grid { gap:8px; }
+ .hub-nav button { white-space:normal; overflow-wrap:anywhere; }
+}
+@media(max-width:340px) {
+ .directory-quick-actions { grid-template-columns:1fr; }
+ .directory-services,.directory-tools { grid-template-columns:1fr; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .directory-tile,.directory-sector,.directory-profile,.directory-olympiad,.platform-card-button { transform:none !important; }
+}
