@@ -17,7 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 
-import { getTelegramUser } from '@/lib/telegram'
+import { getInitData } from '@/lib/telegram'
 
 type RankingUser = {
   rank: number
@@ -27,6 +27,8 @@ type RankingUser = {
   xp: number
   level: number
   tests: number
+  groupTests?: number
+  appTests?: number
   bestScore: number
   totalCorrect: number
   totalQuestions: number
@@ -42,6 +44,8 @@ type MyRanking = {
   xp: number
   level: number
   tests: number
+  groupTests?: number
+  appTests?: number
   bestScore: number
   totalCorrect: number
   totalQuestions: number
@@ -52,6 +56,11 @@ type RankingResponse = {
   success: boolean
   ranking: RankingUser[]
   totalUsers: number
+  groupUsers: number
+  appUsers: number
+  page: number
+  pageSize: number
+  totalPages: number
   me: MyRanking | null
   xpToNextRank: number
   updatedAt: number
@@ -86,8 +95,9 @@ export function RankingScreen({
   const [error, setError] =
     useState<string | null>(null)
 
-  const [period,setPeriod]=useState('day')
+  const [period,setPeriod]=useState('all')
   const [direction,setDirection]=useState('all')
+  const [page,setPage]=useState(1)
   const requestSeq=useRef(0)
   const loadRanking = useCallback(
     async (silent = false) => {
@@ -101,20 +111,14 @@ export function RankingScreen({
 
         setError(null)
 
-        const telegramUser =
-          getTelegramUser()
-
-        const telegramId =
-          telegramUser?.id
-
-        const params=new URLSearchParams({period,direction})
-        if(telegramId)params.set('telegramId',String(telegramId))
+        const params=new URLSearchParams({period,direction,page:String(page)})
         const url='/api/ranking?'+params.toString()
 
         const response =
           await fetch(url, {
             method: 'GET',
             cache: 'no-store',
+            headers: {'X-Telegram-Init-Data':getInitData()},
           })
 
         const result =
@@ -146,7 +150,7 @@ export function RankingScreen({
         if(seq===requestSeq.current){setLoading(false);setRefreshing(false)}
       }
     },
-    [period,direction],
+    [period,direction,page],
   )
 
   useEffect(() => {
@@ -157,7 +161,7 @@ export function RankingScreen({
     data?.ranking ?? []
 
   const topThree =
-    ranking.slice(0, 3)
+    page===1?ranking.slice(0, 3):[]
 
   return (
     <div className="flex flex-col gap-5 pb-6">
@@ -185,7 +189,7 @@ export function RankingScreen({
             </p>
 
             <h1 className="text-xl font-bold tracking-tight">
-              TOP menejerlar
+              BILIM AI umumiy reytingi
             </h1>
           </div>
 
@@ -218,14 +222,14 @@ export function RankingScreen({
 
       <div className="space-y-3 rounded-2xl border bg-card p-3">
         <label className="block text-sm font-semibold">Yo‘nalish
-          <select className="mt-1 block w-full rounded-xl border bg-background p-2.5" value={direction} onChange={e=>{setData(null);setDirection(e.target.value)}}>
-            <option value="all">Barcha yo‘nalishlar</option><option value="school">Maktab boshqaruvi</option><option value="director-exam">Direktor imtihoni</option><option value="preschool">Maktabgacha ta’lim</option><option value="technical">Texnikum</option><option value="matematika">Matematika</option>
+          <select className="mt-1 block w-full rounded-xl border bg-background p-2.5" value={direction} onChange={e=>{setData(null);setPage(1);setDirection(e.target.value)}}>
+            <option value="all">Barcha yo‘nalishlar</option><option value="student">O‘quvchilar</option><option value="teacher">O‘qituvchilar</option><option value="mtt-teacher">MTT pedagoglari</option><option value="english">English Academy</option><option value="school">Maktab boshqaruvi</option><option value="director-exam">Direktor imtihoni</option><option value="preschool">Maktabgacha ta’lim</option><option value="technical">Texnikum</option><option value="matematika">Matematika</option>
           </select>
         </label>
         <div className="grid grid-cols-4 gap-1" aria-label="Reyting davri">
-          {([['day','Kunlik'],['week','Haftalik'],['month','Oylik'],['year','Yillik']] as const).map(([id,label])=><button key={id} aria-pressed={period===id} onClick={()=>{if(id!==period){setData(null);setPeriod(id)}}} className={'rounded-lg py-2 text-xs font-semibold '+(period===id?'bg-emerald-700 text-white':'bg-muted text-muted-foreground')}>{label}</button>)}
+          {([['day','Kunlik'],['week','Haftalik'],['month','Oylik'],['year','Yillik']] as const).map(([id,label])=><button key={id} aria-pressed={period===id} onClick={()=>{if(id!==period){setData(null);setPage(1);setPeriod(id)}}} className={'rounded-lg py-2 text-xs font-semibold '+(period===id?'bg-emerald-700 text-white':'bg-muted text-muted-foreground')}>{label}</button>)}
         </div>
-        <button aria-pressed={period==='all'} onClick={()=>{if(period!=='all'){setData(null);setPeriod('all')}}} className={'w-full rounded-lg py-1.5 text-xs '+(period==='all'?'bg-emerald-700 text-white':'text-muted-foreground')}>Barcha vaqt</button>
+        <button aria-pressed={period==='all'} onClick={()=>{if(period!=='all'){setData(null);setPage(1);setPeriod('all')}}} className={'w-full rounded-lg py-1.5 text-xs '+(period==='all'?'bg-emerald-700 text-white':'text-muted-foreground')}>Barcha vaqt</button>
       </div>
 
       {error && (
@@ -306,13 +310,11 @@ export function RankingScreen({
                 </p>
 
                 <h2 className="mt-1 text-2xl font-bold">
-                  TOP-30
+                  Barcha ishtirokchilar
                 </h2>
 
                 <p className="mx-auto mt-2 max-w-[300px] text-sm leading-5 text-primary-foreground/75">
-                  Menejerlik platformasidagi
-                  haqiqiy natijalar asosida
-                  shakllanadigan global reyting.
+                  Ilovadagi va Telegram guruhlaridagi yakunlangan testlar bo‘yicha umumiy reyting.
                 </p>
 
                 <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary-foreground/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm">
@@ -320,10 +322,11 @@ export function RankingScreen({
                   <UserRound className="size-4" />
 
                   {data?.totalUsers ?? 0}{' '}
-                  ta menejer
+                  ta ishtirokchi
 
                 </div>
 
+                <div className="mt-4 grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-white/10 p-3"><b>{data?.groupUsers??0}</b><p>Guruh testlarida</p></div><div className="rounded-xl bg-white/10 p-3"><b>{data?.appUsers??0}</b><p>Ilova testlarida</p></div></div><p className="mt-2 text-xs opacity-80">Bir ishtirokchi ikkala manbada bo‘lsa ham jami reytingda bir marta sanaladi.</p>
               </div>
 
             </section>
@@ -410,7 +413,7 @@ export function RankingScreen({
                 </div>
 
                 <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
-                  {ranking.length}/30
+                  {(page-1)*30+1}–{(page-1)*30+ranking.length} / {data?.totalUsers??0}
                 </span>
 
               </div>
@@ -434,7 +437,7 @@ export function RankingScreen({
 
                 </div>
               )}
-
+              {(data?.totalPages??1)>1&&<div className="mt-3 flex items-center justify-between gap-2"><button className="rounded-xl border px-3 py-2 text-sm disabled:opacity-40" disabled={page===1||loading} onClick={()=>{setData(null);setPage(p=>p-1)}}>← Oldingi</button><span className="text-sm">{page} / {data?.totalPages}</span><button className="rounded-xl border px-3 py-2 text-sm disabled:opacity-40" disabled={page>=(data?.totalPages??1)||loading} onClick={()=>{setData(null);setPage(p=>p+1)}}>Keyingi →</button></div>}
             </section>
 
             {/* =================================================
@@ -740,9 +743,8 @@ function RankingRow({
 
           {' · '}
 
-          {user.tests} ta test
-
-        </p>
+          {user.tests} ta test · {user.totalCorrect}/{user.totalQuestions} to‘g‘ri
+        </p><p className="text-xs text-muted-foreground">Guruh: {user.groupTests??0} · Ilova: {user.appTests??0} · {user.average}%</p>
 
       </div>
 

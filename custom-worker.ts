@@ -1,3 +1,5 @@
+import { getPracticeTopics } from './lib/school-topic-bank';
+import { combinedRanking } from './lib/combined-ranking';
 import { fonts as specialAwardFonts } from './lib/olympiad-pdf-fonts';
 import { certificateQr as specialAwardQr } from './lib/certificate-qr';
 import { pisaOwner, pisaRankedApi } from './lib/pisa-ranked';
@@ -8,7 +10,7 @@ import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-a
 import { dailyAnnouncement, DAILY_ANNOUNCEMENTS, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
-import { SCHOOL_SUBJECTS, schoolSubjects, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
+import { SCHOOL_SUBJECTS, schoolSubjects, schoolSubjectPool, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
 import { aiApi, generateDailyPractice, configured as aiConfigured, sharedReady as aiSharedReady, dailyConfigured as aiDailyConfigured, type OmniRouteEnv } from './lib/omniroute';
 import { bankPractice } from './lib/ai-bank-fallback';
 import { DurableObject } from 'cloudflare:workers';
@@ -1049,18 +1051,25 @@ async function trackBotActivity(env:Env,user:TelegramUser|undefined) {
 async function botStatistics(env:Env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_activity (telegram_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)').run();
   const now=Date.now();
-  const stats=await env.DB.prepare('SELECT COUNT(*) AS tracked, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS day, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS week, COALESCE(SUM(CASE WHEN last_seen>=? THEN 1 ELSE 0 END),0) AS month FROM bot_activity').bind(now-86400000,now-7*86400000,now-30*86400000).first<{tracked:number;day:number;week:number;month:number}>();
+  await ensureGroupSettings(env);
+  const stats=await env.DB.prepare(`WITH activity AS (
+    SELECT CAST(telegram_id AS TEXT) id,last_seen,0 AS from_group FROM bot_activity
+    UNION ALL SELECT CAST(telegram_id AS TEXT),updated_at,0 FROM bot_users
+    UNION ALL SELECT CAST(telegram_id AS TEXT),created_at,0 FROM attempts
+    UNION ALL SELECT CAST(user_id AS TEXT),answered_at,1 FROM group_quiz_votes WHERE user_id NOT GLOB '*[^0-9]*' AND CAST(user_id AS INTEGER)>0
+  ), people AS (SELECT id,MAX(last_seen) last_seen,MAX(from_group) from_group FROM activity WHERE id IS NOT NULL GROUP BY id)
+  SELECT COUNT(*) tracked,COALESCE(SUM(from_group),0) groupParticipants,COALESCE(SUM(last_seen>=?),0) day,COALESCE(SUM(last_seen>=?),0) week,COALESCE(SUM(last_seen>=?),0) month FROM people`).bind(now-86400000,now-7*86400000,now-30*86400000).first<{tracked:number;groupParticipants:number;day:number;week:number;month:number}>();
   const registered=await env.DB.prepare("SELECT COUNT(*) AS total FROM bot_users WHERE phone IS NOT NULL AND LENGTH(TRIM(phone))>=7").first<{total:number}>();
   let campaign:number|null=null;
   try { const c=await env.DB.prepare('SELECT COUNT(*) AS total FROM growth_campaign_starts').first<{total:number}>(); campaign=c?.total??0; } catch {}
   let groups:number|null=null;
   try { const g=await env.DB.prepare('SELECT COUNT(*) AS total FROM group_test_settings WHERE enabled=1').first<{total:number}>(); groups=g?.total??0; } catch {}
-  return {registered:registered?.total??0,day:stats?.day??0,week:stats?.week??0,month:stats?.month??0,groups,campaign};
+  return {registered:registered?.total??0,totalUsers:stats?.tracked??0,groupParticipants:stats?.groupParticipants??0,day:stats?.day??0,week:stats?.week??0,month:stats?.month??0,groups,campaign};
 }
 async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: number, intro?: string) {
   const status = await getAccessStatus(env, telegramUser.id);
   let countLine='';
-  try{const stats=await botStatistics(env);countLine='\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+' ta\n📊 Batafsil: /stats';}catch{}
+  try{const stats=await botStatistics(env);countLine='\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+' ta\n👥 Jami noyob foydalanuvchilar: '+stats.totalUsers.toLocaleString('uz-UZ')+' ta\n📊 Batafsil: /stats';}catch{}
   if (!status.phoneVerified) {
     await sendMessage(env, chatId,
       "<b>🎓 BILIM AI — MENEJERLIK</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\n📚 Testlar, attestatsiya, olimpiada va AI yordamchi. Barcha bo‘limlar: /imkoniyatlar.\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
@@ -1257,7 +1266,7 @@ async function handleText(
       try {
         const stats=await botStatistics(env);
         const announcements=await announcementHealth(env);
-        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 7 kunda faol: '+stats.week.toLocaleString('uz-UZ')+'\n🎯 Haftalik maqsad: '+GROWTH_GOAL.toLocaleString('uz-UZ')+' ('+(stats.week/GROWTH_GOAL*100).toFixed(1)+'%)'+(stats.groups===null?'':'\n👥 Testlari yoqilgan guruhlar: '+stats.groups.toLocaleString('uz-UZ'))+(stats.campaign===null?'':'\n📣 Kampaniya havolasi orqali boshlaganlar: '+stats.campaign.toLocaleString('uz-UZ'))+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+(announcements?'\n🔔 E’lonlarga obuna: '+announcements.subscribed.toLocaleString('uz-UZ')+'\n📨 Bugun yuborilgan e’lonlar: '+announcements.deliveredToday.toLocaleString('uz-UZ'):'')+'\n\nFaollik yangi kuzatuv boshlanganidan hisoblanadi; bot va Mini App bo‘yicha takrorlanmagan foydalanuvchilar.');
+        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n👥 Jami noyob foydalanuvchilar: '+stats.totalUsers.toLocaleString('uz-UZ')+'\n🏆 Guruh testlarida qatnashganlar: '+stats.groupParticipants.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 7 kunda faol: '+stats.week.toLocaleString('uz-UZ')+'\n🎯 Haftalik maqsad: '+GROWTH_GOAL.toLocaleString('uz-UZ')+' ('+(stats.week/GROWTH_GOAL*100).toFixed(1)+'%)'+(stats.groups===null?'':'\n👥 Testlari yoqilgan guruhlar: '+stats.groups.toLocaleString('uz-UZ'))+(stats.campaign===null?'':'\n📣 Kampaniya havolasi orqali boshlaganlar: '+stats.campaign.toLocaleString('uz-UZ'))+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+(announcements?'\n🔔 E’lonlarga obuna: '+announcements.subscribed.toLocaleString('uz-UZ')+'\n📨 Bugun yuborilgan e’lonlar: '+announcements.deliveredToday.toLocaleString('uz-UZ'):'')+'\n\nBot, Mini App va guruh testlaridagi qatnashchilar Telegram ID orqali bir marta hisoblanadi. Guruh a’zolari avtomatik ravishda ro‘yxatdan o‘tgan deb hisoblanmaydi.');
       } catch { await sendMessage(env,message.chat.id,'Statistika vaqtincha mavjud emas.'); }
       return;
     }
@@ -2583,6 +2592,41 @@ async function scheduledGroups(env:Env,date:string){
       await sendGroupBatch(env,row.chat_id,row.direction,date)
     }catch(error){console.error('Group quiz failed',error)}
   }
+}
+
+
+async function rankedPracticeApi(request:Request,env:Env){
+ const auth=await authenticateMiniAppUser(request,env)
+ if(!auth?.access.phoneVerified)return Response.json({success:false,error:'Telegram telefon tasdiqlanishi kerak'},{status:401})
+ let body:{attemptId?:string;kind?:string;grade?:number;subjects?:SchoolSubject[];topicId?:string|null;track?:string;answers?:{id:string;option:string|null}[];durationSec?:number}
+ try{body=await request.json()}catch{return Response.json({success:false},{status:400})}
+ if(!body||typeof body.attemptId!=='string'||!/^[-a-f0-9]{36}$/.test(body.attemptId)||!Array.isArray(body.answers)||![30,50].includes(body.answers.length)||!body.answers.every(a=>a&&typeof a.id==='string'&&(a.option===null||typeof a.option==='string'))||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
+ let bank:Question[]=[],category='',topic:string|null=null
+ if(body.kind==='student'){
+  const grade=Number(body.grade),subjects=body.subjects
+  if(body.answers.length!==30||!Array.isArray(subjects)||!subjects.length||new Set(subjects).size!==subjects.length||!subjects.every(s=>schoolSubjects(grade).includes(s)))return Response.json({success:false},{status:400})
+  if(body.topicId){if(subjects.length!==1)return Response.json({success:false},{status:400});const selected=getPracticeTopics(grade,subjects[0]).find(t=>t.id===body.topicId);if(!selected)return Response.json({success:false},{status:400});bank=selected.questions;topic=selected.id}
+  else bank=subjects.flatMap(s=>schoolSubjectPool(s,grade))
+  category='student:'+grade+':'+subjects.join(',')
+ }else if(body.kind==='attestation'){
+  const track=typeof body.track==='string'?attestationTrack(body.track):undefined
+  if(!track)return Response.json({success:false},{status:400})
+  bank=attestationBank(track.id);category=(track.area==='school'?'teacher:':'mtt-teacher:')+track.id
+ }else return Response.json({success:false},{status:400})
+ const map=new Map(bank.map(q=>[q.id,q]))
+ if(body.answers.some(a=>!map.has(a.id)||a.option!==null&&!map.get(a.id)!.options.includes(a.option)))return Response.json({success:false,error:'Savol yoki javob bankda topilmadi.'},{status:400})
+ const correct=body.answers.filter(a=>a.option===map.get(a.id)!.options[map.get(a.id)!.answer]).length,total=body.answers.length,score=Math.round(correct*100/total)
+ const user=auth.user,id=String(user.id),now=Date.now(),attempt='ranked:'+id+':'+body.attemptId,duration=Math.max(0,Math.min(86400,Math.round(Number(body.durationSec)||0)))
+ // One idempotent attempt per user and client round. Aggregate from recorded attempts, never from a claimed client score.
+ await env.DB.batch([
+  env.DB.prepare('INSERT OR IGNORE INTO users(telegram_id,first_name,last_name,username,xp,level,tests_count,total_correct,total_questions,best_score,created_at,updated_at) VALUES(?,?,?,?,0,1,0,0,0,0,?,?)').bind(id,user.first_name??null,user.last_name??null,user.username??null,now,now),
+  env.DB.prepare('INSERT OR IGNORE INTO attempts(id,telegram_id,category_id,topic_id,level,correct,total,score,duration_sec,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(attempt,id,category,topic,'mixed',correct,total,score,duration,now),
+  env.DB.prepare(`UPDATE users SET first_name=?,last_name=?,username=?,updated_at=?,tests_count=(SELECT COUNT(*) FROM attempts WHERE telegram_id=?),total_correct=(SELECT COALESCE(SUM(correct),0) FROM attempts WHERE telegram_id=?),total_questions=(SELECT COALESCE(SUM(total),0) FROM attempts WHERE telegram_id=?),best_score=(SELECT COALESCE(MAX(score),0) FROM attempts WHERE telegram_id=?),xp=(SELECT COALESCE(SUM(CASE WHEN score>=90 THEN 100 WHEN score>=80 THEN 80 WHEN score>=70 THEN 60 WHEN score>=60 THEN 40 WHEN score>=50 THEN 25 ELSE 10 END),0) FROM attempts WHERE telegram_id=?) WHERE telegram_id=?`).bind(user.first_name??null,user.last_name??null,user.username??null,now,id,id,id,id,id,id),
+  env.DB.prepare('UPDATE users SET level=CASE WHEN xp>=5000 THEN 6 WHEN xp>=3000 THEN 5 WHEN xp>=1800 THEN 4 WHEN xp>=1000 THEN 3 WHEN xp>=500 THEN 2 ELSE 1 END WHERE telegram_id=?').bind(id)
+ ])
+ const saved=await env.DB.prepare('SELECT correct,total,score FROM attempts WHERE id=? AND telegram_id=?').bind(attempt,id).first<{correct:number;total:number;score:number}>()
+ if(!saved)return Response.json({success:false,error:'Natija topilmadi.'},{status:503})
+ return Response.json({success:true,...saved})
 }
 
 async function practiceResultApi(request:Request,env:Env){
@@ -5344,6 +5388,14 @@ export default {
     if(url.pathname==="/api/olympiad/verify"&&request.method==="GET"){
       try{return await olympiadVerify(request,env.DB)}catch{return json({error:"Tekshiruv vaqtincha mavjud emas"},503)}
     }
+    if(url.pathname==="/api/ranking"&&request.method==="GET"){
+      try{
+        await ensureGroupSettings(env);await ensureGroupMath(env);
+        const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
+        if(getInitData(request)&&!auth)return json({success:false,error:"Telegram seansi eskirgan. Botni qayta oching."},401);
+        return await combinedRanking(request,env.DB,auth?String(auth.user.id):null);
+      }catch(error){console.error("Combined ranking request failed",error);return json({success:false,error:"Reyting vaqtincha mavjud emas."},503)}
+    }
     if(url.pathname==="/api/school-ranking"){
       try{
         const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
@@ -5391,6 +5443,9 @@ export default {
         if(!authenticated?.access.phoneVerified)return json({error:"AI uchun Telegram orqali telefon raqamingizni tasdiqlang."},401)
         return await aiApi(request,env,String(authenticated.user.id),bankPractice)
       } catch { return json({error:"AI xizmati vaqtincha mavjud emas."},503) }
+    }
+    if(request.method==="POST" && url.pathname==="/api/ranked-practice"){
+      try{return await rankedPracticeApi(request,env)}catch(error){console.error('Ranked practice error',error);return Response.json({success:false,error:'Natijani saqlab bo‘lmadi'},{status:503})}
     }
     if(request.method==="POST" && url.pathname==="/api/practice-result") {
       try{return await practiceResultApi(request,env)}catch(error){console.error("Practice result error",error);return Response.json({success:false},{status:500})}
