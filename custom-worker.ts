@@ -5,7 +5,7 @@ import { schoolRankingApi, recordEducationActivity } from './lib/school-ranking'
 import { schoolsCatalog, weekInfo } from './lib/olympiad-shared';
 import { telegramAlphabet, preserveQuestion } from './lib/uzbek-alphabet';
 import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-api';
-import { dailyAnnouncement, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
+import { dailyAnnouncement, DAILY_ANNOUNCEMENTS, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
 import { SCHOOL_SUBJECTS, schoolSubjects, readSchoolSelection, schoolSelectionJson, schoolSelectionLabel, selectSchoolQuestions, type SchoolSubject, type SchoolSelection } from './lib/school-bank';
@@ -140,6 +140,7 @@ interface TelegramUpdate {
   poll?: TelegramPoll;
   poll_answer?: TelegramPollAnswer;
   message?: TelegramMessage;
+  channel_post?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
   my_chat_member?: {chat:TelegramChat;from:TelegramUser;old_chat_member:{status:string};new_chat_member:{status:string}};
 }
@@ -2593,11 +2594,75 @@ async function practiceResultApi(request:Request,env:Env){
   return Response.json({success:true,correct,total,score})
 }
 
+
+/* Hourly Bilim AI channel promotions: explicit channel-admin opt-in only.
+ * One fixed destination, no forwarding to subscribers or other chats. */
+const BILIM_HOURLY_CHANNEL = '@domlajon1';
+async function ensureBilimHourlyChannel(env:Env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS bilim_hourly_channel (
+    id INTEGER PRIMARY KEY CHECK(id=1), chat_id TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
+    last_command_id INTEGER NOT NULL DEFAULT 0, last_hour INTEGER NOT NULL DEFAULT -1,
+    last_sent_hour INTEGER NOT NULL DEFAULT -1
+  )`).run();
+}
+async function canPostBilimHourly(env:Env,chatId:number) {
+  const chat = await telegramRequest<TelegramChat>(env,'getChat',{chat_id:BILIM_HOURLY_CHANNEL});
+  if(!chat || chat.type!=='channel' || chat.id!==chatId || chat.username?.toLowerCase()!==BILIM_HOURLY_CHANNEL.slice(1))return false;
+  const bot=await telegramRequest<{id:number}>(env,'getMe');
+  if(!bot)return false;
+  const member=await telegramRequest<{status:string;can_post_messages?:boolean}>(env,'getChatMember',{chat_id:chatId,user_id:bot.id});
+  return member?.status==='administrator' && member.can_post_messages===true;
+}
+async function bilimChannelUpdate(env:Env,update:TelegramUpdate):Promise<boolean> {
+  const post=update.channel_post;
+  if(!post || post.chat.type!=='channel')return false;
+  // Only real channel posts from this authenticated webhook can opt in.
+  if(post.chat.username?.toLowerCase()!==BILIM_HOURLY_CHANNEL.slice(1))return true;
+  const command=post.text?.trim().match(/^\/bilim_reklama_(yoq|ochir)(?:@topmenejerbot)?$/i);
+  if(!command || !Number.isSafeInteger(post.message_id))return true;
+  const enabled=command[1].toLowerCase()==='yoq';
+  if(enabled && !await canPostBilimHourly(env,post.chat.id))return true;
+  await ensureBilimHourlyChannel(env);
+  const changed=await env.DB.prepare(`INSERT INTO bilim_hourly_channel(id,chat_id,enabled,last_command_id)
+    VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET
+    chat_id=excluded.chat_id,enabled=excluded.enabled,last_command_id=excluded.last_command_id
+    WHERE bilim_hourly_channel.chat_id=excluded.chat_id AND excluded.last_command_id>bilim_hourly_channel.last_command_id`)
+    .bind(String(post.chat.id),enabled?1:0,post.message_id).run();
+  if(changed.meta.changes)await sendMessage(env,post.chat.id,enabled
+    ?'✅ Bilim AI soatlik e’lonlari yoqildi. Har soat boshida bitta e’lon. O‘chirish: /bilim_reklama_ochir.'
+    :'🔕 Bilim AI soatlik e’lonlari o‘chirildi.');
+  return true;
+}
+async function runBilimHourlyChannel(env:Env,scheduledTime:number) {
+  if(!env.TELEGRAM_BOT_TOKEN)return;
+  const date=new Date(scheduledTime);
+  if(date.getUTCMinutes()!==0)return;
+  await ensureBilimHourlyChannel(env);
+  const slot=Math.floor(scheduledTime/3600000);
+  const row=await env.DB.prepare('SELECT chat_id, enabled, last_hour FROM bilim_hourly_channel WHERE id=1').first<{chat_id:string;enabled:number;last_hour:number}>();
+  if(!row?.enabled || row.last_hour>=slot)return;
+  const chatId=Number(row.chat_id);
+  if(!Number.isSafeInteger(chatId)||!await canPostBilimHourly(env,chatId))return;
+  // Atomically claim before sending: uncertain network results are never retried.
+  const claim=await env.DB.prepare('UPDATE bilim_hourly_channel SET last_hour=? WHERE id=1 AND chat_id=? AND enabled=1 AND last_hour<?')
+    .bind(slot,row.chat_id,slot).run();
+  if(!claim.meta.changes)return;
+  const [title,body]=DAILY_ANNOUNCEMENTS[((slot%DAILY_ANNOUNCEMENTS.length)+DAILY_ANNOUNCEMENTS.length)%DAILY_ANNOUNCEMENTS.length];
+  const text='<b>📚 BILIM AI | '+title+'</b>\n\n'+body+'\n\n✅ Bepul mashqlar va guruh musobaqalari.\n🤖 @topmenejerbot';
+  const sent=await sendMessage(env,chatId,text,{inline_keyboard:[
+    [{text:'🚀 Botni ochish',url:'https://t.me/topmenejerbot?start=domlajon1'}],
+    [{text:'📚 Bilim AI guruhiga qo‘shilish',url:GROUP_URL}],
+    [{text:'➕ Botni guruhga qo‘shish',url:GROWTH_GROUP_URL}]
+  ]});
+  if(sent!==null)await env.DB.prepare('UPDATE bilim_hourly_channel SET last_sent_hour=? WHERE id=1 AND chat_id=? AND last_hour=?').bind(slot,row.chat_id,slot).run();
+}
+
 async function processTelegramUpdate(
   env: Env,
   update: TelegramUpdate
 ) {
   try {
+    if(await bilimChannelUpdate(env,update))return;
     if(await groupUpdate(env,update)){
       if(update.poll_answer?.option_ids?.length)await trackBotActivity(env,update.poll_answer.user);
       else if(update.callback_query)await trackBotActivity(env,update.callback_query.from);
@@ -4810,13 +4875,13 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
-  const needsUpdates = !info.allowed_updates?.includes("message") || !info.allowed_updates?.includes("callback_query") || !info.allowed_updates?.includes("my_chat_member") || !info.allowed_updates?.includes("poll") || !info.allowed_updates?.includes("poll_answer");
+  const needsUpdates = !info.allowed_updates?.includes("channel_post") || !info.allowed_updates?.includes("message") || !info.allowed_updates?.includes("callback_query") || !info.allowed_updates?.includes("my_chat_member") || !info.allowed_updates?.includes("poll") || !info.allowed_updates?.includes("poll_answer");
   const recentUnauthorized = Boolean(info.last_error_date && info.last_error_date * 1000 > Date.now()-600000 && /401|403|unauthorized|forbidden/i.test(info.last_error_message??""));
   if (info.url !== WEBHOOK_TARGET || previous?.fingerprint !== fingerprint || needsUpdates || recentUnauthorized) {
     const installed = await telegramRequest<boolean>(env,"setWebhook",{
       url:WEBHOOK_TARGET,
       secret_token:secret,
-      allowed_updates:["message","callback_query","my_chat_member","poll","poll_answer"],
+      allowed_updates:["message","callback_query","my_chat_member","poll","poll_answer","channel_post"],
       drop_pending_updates:false
     });
     if (installed !== true) { await saveWebhookState(env,"webhook_setup_error",null,info.pending_update_count); return; }
@@ -5349,6 +5414,7 @@ export default {
       if(minute!==0)ctx.waitUntil(runDailyAnnouncements(env).catch(error=>console.error('Announcement dispatch failed',error)));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
       if (minute === 0) {
+        ctx.waitUntil(runBilimHourlyChannel(env,_controller.scheduledTime).catch(error=>console.error('Bilim hourly channel dispatch failed',error)));
         ctx.waitUntil(scheduledHandler(env));
         ctx.waitUntil(generateDailyPractice(env,new Date(_controller.scheduledTime)).catch(()=>{}));
       }
