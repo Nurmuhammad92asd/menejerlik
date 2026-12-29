@@ -331,12 +331,9 @@ export function MenejerlikApp() {
         webApp.expand()
       }
 
-      if (
-        typeof webApp.requestFullscreen ===
-        'function'
-      ) {
-        webApp.requestFullscreen()
-        setIsFullscreen(true)
+      // Keep Telegram native navigation outside the content header.
+      if (typeof webApp.exitFullscreen === 'function' && webApp.isFullscreen === true) {
+        webApp.exitFullscreen()
       }
     } catch (error) {
       console.error(
@@ -1146,8 +1143,8 @@ export function MenejerlikApp() {
   ======================================================= */
 
   useBackButton(
-    screen !== 'home',
     goBack,
+    screen !== 'home',
   )
 
   /* =======================================================
