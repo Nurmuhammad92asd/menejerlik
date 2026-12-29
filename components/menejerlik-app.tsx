@@ -1142,10 +1142,7 @@ export function MenejerlikApp() {
      TELEGRAM BACK BUTTON
   ======================================================= */
 
-  useBackButton(
-    goBack,
-    screen !== 'home',
-  )
+  useBackButton(goBack, false)
 
   /* =======================================================
      CLOSE CONFIRMATION
