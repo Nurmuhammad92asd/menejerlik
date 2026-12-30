@@ -1,5 +1,6 @@
 'use client'
 import {QuizProgress,QuizNavigator,QuizOutcome} from '@/components/quiz-ui'
+import {AnswerReview} from '@/components/answer-review'
 import {IconBadge,institutionVisuals,serviceVisual,type LearningVisual} from '@/components/learning-icons'
 import { ClipboardList, BrainCircuit, BookOpen, Radio, ChartNoAxesCombined, UserRound, School, Baby, Wrench, ChevronRight, GraduationCap, Presentation, Brain, Calculator, Award, LayoutGrid, Clock3, CalendarDays, Trophy, ListChecks, Layers3, ArrowUpRight, Search } from 'lucide-react'
 import { IMTIHON_TESTLARI, takeExamQuestions } from '@/lib/imtihon-testlari'
@@ -75,7 +76,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  const [registration,setRegistration]=useState<{status:'checking'|'registered'|'unregistered'|'unavailable';school?:string}>({status:'checking'})
  const [daily,setDaily]=useState<Record<string,{correct:boolean}>>({})
  const [module,setModule]=useState<MaterialModule|null>(null),[topic,setTopic]=useState<MaterialTopic|null>(null),[preview,setPreview]=useState<MaterialFile|null>(null)
- const [review,setReview]=useState<'wrong'|'all'>('wrong')
+
  const [reviewQueue,setReviewQueue]=useState<Q[]>([])
  const [evidence,setEvidence]=useState<SkillEvidence[]>([])
  const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false)
@@ -132,7 +133,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
    s={...s,questions}
   }
   if(!s.questions.length){setError('Bu mavzuda hozircha savol mavjud emas. Dars materialini o‘qing.');return}
-  finishing.current=false;started.current=Date.now();setNow(started.current);setDeadline(s.end??started.current+s.minutes*60000);setSession(s);setAnswers({});setIdx(0);setReview('wrong');setResult(null);setError('')
+  finishing.current=false;started.current=Date.now();setNow(started.current);setDeadline(s.end??started.current+s.minutes*60000);setSession(s);setAnswers({});setIdx(0);setResult(null);setError('')
  }
  function examCount(e:typeof exams[number]){return sector==='school'&&e.n===30?30:Math.min(e.n,pool.length)}
  function startExam(e:typeof exams[number]){const photo=sector==='school'&&e.n===30;begin({title:photo?'Imtihon testlari':e.n===30?'Yakuniy sinov':e.title,categoryId:photo?'director-exam':sector??'school',questions:photo?takeExamQuestions(30,String(getTelegramUser()?.id??'guest')):sample(pool,examCount(e)),minutes:e.min,kind:'practice'})}
@@ -263,7 +264,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
   const reviewable=result.questions.filter(isReviewQuestion)
   const mistakes=reviewable.filter(q=>result.answers[q.id]!==q.answer)
   const resultSkills=summarizeSkills(updateSkillEvidence([],reviewable,result.answers,topicOf))
-  const visible=result.questions.map((q,i)=>({q,i})).filter(({q})=>q.answer!==undefined&&(review==='all'||result.answers[q.id]!==q.answer))
+  const reviewItems=result.questions.flatMap((q,i)=>q.answer===undefined?[]:[{id:q.id,number:i+1,question:q.question,options:q.options,answer:q.answer,selected:result.answers[q.id],explanation:q.explanation}])
   const unanswered=result.questions.filter(q=>result.answers[q.id]===undefined).length
   return <section className="inner-flow">{error&&<p role="alert" className="rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3 text-amber-900 dark:text-amber-200">{error}</p>}<div className="brand-hero p-6"><p className="hero-muted text-sm">Sinov yakunlandi</p><h1 className="mt-1 text-lg font-semibold">{result.title}</h1><div className="my-4 text-5xl tabular-nums font-bold">{Math.round(result.correct/Math.max(1,result.total)*100)}%</div><p className="text-sm hero-muted">{Math.floor(result.duration/60)} daqiqa {result.duration%60} soniya</p></div>
   <QuizOutcome total={result.total} answered={result.total-unanswered} correct={result.correct}/>
@@ -271,7 +272,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
   {result.isReview&&<p className="text-sm text-muted-foreground">Bu mustahkamlash mashqi umumiy reytingga ta’sir qilmaydi.</p>}
   {mistakes.length>0&&<button type="button" className={action+' w-full'} onClick={()=>startReview(mistakes)}><ListChecks size={20}/> Xatolarni qayta ishlash ({mistakes.length})</button>}
   {resultSkills.length>0&&<Section title="Mavzular bo‘yicha natija"><SkillRows skills={resultSkills} names={topicNames} available={availableTopics} onPractice={startFocus}/></Section>}
-  {!!reviewable.length&&<Section title="Javoblar tahlili"><div className="inner-filter">{([['wrong','Xato va javobsiz'],['all','Barcha savollar']] as const).map(([id,label])=><button type="button" key={id} aria-pressed={review===id} onClick={()=>setReview(id)}>{label}</button>)}</div>{!visible.length?<EmptyNotice title="Xato javoblar yo‘q" description="Barcha savollarni ko‘rish uchun yuqoridagi tugmani bosing."/>:visible.map(({q,i})=><details className="platform-card p-4" key={q.id}><summary className="cursor-pointer font-semibold break-words"><span className={result.answers[q.id]===q.answer?'text-primary':'text-destructive'}>{result.answers[q.id]===q.answer?'✓':'×'} {i+1}.</span> {q.question.split(/\r?\n/)[0].slice(0,100)}{q.question.length>100?'…':''}</summary><div className="mt-3 space-y-2"><QuestionStem text={q.question} compact/><p className={result.answers[q.id]===q.answer?'text-primary':'text-destructive'}>Siz: {q.options[result.answers[q.id]]??'Javob berilmadi'}</p><p className="text-primary font-semibold">To‘g‘ri: {q.options[q.answer!]}</p>{q.explanation&&<p className="text-sm text-muted-foreground">{q.explanation}</p>}</div></details>)}</Section>}
+  {!!reviewItems.length&&<Section title="Javoblar tahlili"><AnswerReview items={reviewItems} renderQuestion={item=><QuestionStem text={item.question} compact/>}/></Section>}
   </section>
  }
  return <div className="inner-flow pb-24">

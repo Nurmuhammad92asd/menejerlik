@@ -2,7 +2,7 @@
 import {QuizProgress,QuizTimer} from '@/components/quiz-ui'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, Clock, Lightbulb, X } from 'lucide-react'
+import { Check, Lightbulb, X, ArrowRight, LogOut } from 'lucide-react'
 
 import type { Question } from '@/lib/quiz-data'
 import {preserveQuestion} from '@/lib/uzbek-alphabet'
@@ -96,19 +96,19 @@ export function QuizScreen({
 
   return (
     <div className="mx-auto w-full max-w-3xl pb-10">
-      <div className="platform-card quiz-time-header p-4 mb-4"><QuizProgress index={index} total={questions.length} answered={answeredCount}/><QuizTimer remaining={timeLeft} total={QUESTION_TIME}/></div>
+      <div className="platform-card quiz-time-header p-4 mb-4"><QuizProgress index={index} total={questions.length} answered={answeredCount} label={session.title}/><QuizTimer remaining={timeLeft} total={QUESTION_TIME}/></div>
 
       {/* Question */}
       <div className="mb-4 platform-card p-5">
         <div className="flex items-start gap-3">
           <div className="mt-1 shrink-0">
             <Lightbulb
-              className="h-5 w-5"
+              className="h-5 w-5 text-primary"
               aria-hidden="true"
             />
           </div>
 
-          <h1 data-alphabet-preserve={preserveQuestion(question)?true:undefined} className="text-lg font-semibold leading-relaxed whitespace-pre-line sm:text-xl">
+          <h1 data-alphabet-preserve={preserveQuestion(question)?true:undefined} className="min-w-0 break-words text-lg font-semibold leading-relaxed whitespace-pre-line sm:text-xl">
             {question.question ?? (question as Question & {text?:string}).text}
           </h1>
         </div>
@@ -198,6 +198,9 @@ export function QuizScreen({
       </div>
 
       {/* Explanation */}
+      {isAnswered && (
+          <div role="status" className="quiz-feedback" data-tone={selected===question.answer?'school':'rose'}>{selected===question.answer?<Check size={20}/>:<X size={20}/>}<span>{selected===question.answer?'To‘g‘ri javob!':'Noto‘g‘ri javob. To‘g‘ri variant yashil rangda.'}</span></div>
+        )}
       {isAnswered &&
         question.explanation && (
           <div className="mt-5 quiz-explanation p-4">
@@ -216,10 +219,10 @@ export function QuizScreen({
         {onExit && (
           <button
             type="button"
-            onClick={()=>{stoppedRef.current=true;onExit()}}
+            onClick={()=>{if(!window.confirm('Testni yakunlamasdan chiqasizmi?'))return;stoppedRef.current=true;onExit()}}
             className="platform-secondary"
           >
-            Chiqish
+            <LogOut size={18}/> Chiqish
           </button>
         )}
 
@@ -232,7 +235,7 @@ export function QuizScreen({
           {index ===
           questions.length - 1
             ? 'Natijani ko‘rish'
-            : 'Keyingi savol'}
+            : 'Keyingi savol'} <ArrowRight size={18}/>
         </button>
       </div>
     </div>
