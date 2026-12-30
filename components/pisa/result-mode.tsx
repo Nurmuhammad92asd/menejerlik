@@ -1,5 +1,8 @@
 // components/pisa/result-mode.tsx
 'use client'
+import {QuizOutcome} from '@/components/quiz-ui'
+import {MetricTile,metricVisuals} from '@/components/achievement-ui'
+import {IconBadge} from '@/components/learning-icons'
 
 import type { Domain } from './types'
 import { DOMAIN_META } from './data'
@@ -20,7 +23,7 @@ export default function ResultMode({
   const pct = total > 0 ? Math.round((correct / total) * 100) : 0
 
   const title = pct >= 85 ? 'Ajoyib natija!' : pct >= 70 ? 'Juda yaxshi!' : pct >= 50 ? 'Yaxshi boshlanish!' : 'Mashqni davom ettiring!'
-  const icon = pct >= 85 ? '🏆' : pct >= 70 ? '🌟' : pct >= 50 ? '🚀' : '💪'
+  const visual = pct >= 85 ? metricVisuals.rank : pct >= 70 ? metricVisuals.best : metricVisuals.focus
 
   return (
     <section className="flex flex-col gap-5">
@@ -32,7 +35,7 @@ export default function ResultMode({
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#061733] via-[#0a4775] to-[#087fb4] p-7 text-center text-white shadow-md brand-hero">
         <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-cyan-300/10 blur-2xl" />
         <div className="relative">
-          <div className="text-5xl">{icon}</div>
+          <div className="flex justify-center"><IconBadge visual={visual} large/></div>
           <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-200">ADAPTIVE TEST YAKUNI</p>
           <h1 className="mt-2 text-5xl font-bold tracking-tight">{pct}%</h1>
           <h2 className="mt-2 text-lg font-bold">{title}</h2>
@@ -42,11 +45,7 @@ export default function ResultMode({
 
       {rankState&&<p role="status" className="rounded-xl border bg-card p-3 text-sm">{rankState}</p>}
       {/* STATS */}
-      <div className="grid grid-cols-3 gap-2">
-        <ResultBox icon="✓" value={`${correct}`} label="To'g'ri" />
-        <ResultBox icon="⭐" value={`+${result.sessionXp}`} label="XP" />
-        <ResultBox icon="🎯" value={`${result.bestLevel}/8`} label="Max level" />
-      </div>
+      <QuizOutcome total={total} answered={result.answers.length} correct={correct}/><div className="grid grid-cols-2 gap-2"><MetricTile kind="xp" label="XP" value={ '+'+result.sessionXp}/><MetricTile kind="best" label="Eng yuqori daraja" value={result.bestLevel+'/8'}/></div>
 
       {/* DOMAIN PERFORMANCE */}
       <div className="rounded-2xl border bg-card p-5 shadow-sm">
@@ -87,12 +86,3 @@ export default function ResultMode({
   )
 }
 
-function ResultBox({ icon, value, label }: { icon: string; value: string; label: string }) {
-  return (
-    <div className="rounded-2xl border bg-card p-4 text-center shadow-sm">
-      <div className="flex justify-center text-lg">{icon}</div>
-      <div className="mt-2 text-lg font-bold">{value}</div>
-      <div className="mt-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
-    </div>
-  )
-}

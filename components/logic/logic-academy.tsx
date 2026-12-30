@@ -1,5 +1,7 @@
 // components/logic/logic-academy.tsx
 'use client'
+import {Search,Smartphone,LockKeyhole,Link2} from 'lucide-react'
+import {IconBadge,academyVisual,type LearningVisual} from '@/components/learning-icons'
 
 import { useEffect, useState } from 'react'
 import type { GameType, Lang } from './logic-types'
@@ -105,7 +107,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
           <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-fuchsia-300/20 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-indigo-300/20 blur-2xl" />
           <div className="relative">
-            <div className="text-4xl">🧠</div>
+            <IconBadge visual={academyVisual('logic')} large/>
             <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] hero-muted">
               {t(lang, 'tagline')}
             </p>
@@ -125,7 +127,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
         </div>
 
         <button type="button" onClick={() => setMode('iq-practice')} className="flex w-full items-center gap-4 rounded-2xl border border-primary/40 bg-card p-5 text-left shadow-sm">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-700 to-indigo-700 text-2xl text-white">🧠</div>
+          <IconBadge visual={academyVisual('logic')} large/>
           <div className="flex-1"><h2 className="text-base font-bold">{lang === 'uz' ? 'IQ va tafakkur' : 'IQ & reasoning'}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{IQ_BANK.length} {lang === 'uz' ? 'savol • 3 daraja • 20 savollik test' : 'questions • 3 levels • 20 per test'}</p></div>
           <span className="text-xl font-bold text-primary">→</span>
         </button>
@@ -137,8 +139,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {/* Fallacy */}
             <GameCard
-              icon="🔍"
-              gradient="from-red-500 to-orange-500"
+              visual={{Icon:Search,tone:'rose'}}
               title={t(lang, 'fallacyTitle')}
               desc={t(lang, 'fallacyDesc')}
               count={`${FALLACY_GAMES.length}`}
@@ -147,8 +148,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
 
             {/* Real/Fake */}
             <GameCard
-              icon="📱"
-              gradient="from-amber-500 to-yellow-500"
+              visual={{Icon:Smartphone,tone:'gold'}}
               title={t(lang, 'realFakeTitle')}
               desc={t(lang, 'realFakeDesc')}
               count={`${REAL_FAKE_GAMES.length}`}
@@ -157,8 +157,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
 
             {/* Lock */}
             <GameCard
-              icon="🔒"
-              gradient="from-indigo-600 to-blue-600"
+              visual={{Icon:LockKeyhole,tone:'technical'}}
               title={t(lang, 'logicLockTitle')}
               desc={t(lang, 'logicLockDesc')}
               count={`${LOGIC_LOCK_GAMES.length}`}
@@ -167,8 +166,7 @@ export default function LogicAcademy({ onBack }: { onBack: () => void }) {
 
             {/* Chain */}
             <GameCard
-              icon="🔗"
-              gradient="from-violet-600 to-fuchsia-600"
+              visual={{Icon:Link2,tone:'violet'}}
               title={t(lang, 'argumentChainTitle')}
               desc={t(lang, 'argumentChainDesc')}
               count={`${ARGUMENT_CHAIN_GAMES.length}`}
@@ -314,15 +312,13 @@ function StatBox({ value, label }: { value: string; label: string }) {
 }
 
 function GameCard({
-  icon,
-  gradient,
+  visual,
   title,
   desc,
   count,
   onClick,
 }: {
-  icon: string
-  gradient: string
+  visual: LearningVisual
   title: string
   desc: string
   count: string
@@ -332,15 +328,11 @@ function GameCard({
     <button
       type="button"
       onClick={onClick}
-      className="group relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
+      data-tone={visual.tone}
+      className="group academy-domain-card platform-card platform-card-button p-5 text-left"
     >
-      <div className={`absolute left-0 top-0 h-full w-1 bg-gradient-to-b ${gradient}`} />
       <div className="flex items-center gap-4">
-        <div
-          className={`flex size-14 shrink-0 items-center justify-center rounded-[19px] bg-gradient-to-br ${gradient} text-2xl text-white shadow-lg`}
-        >
-          {icon}
-        </div>
+        <IconBadge visual={visual} large/>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold">{title}</h3>

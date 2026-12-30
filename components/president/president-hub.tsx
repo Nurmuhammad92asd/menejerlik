@@ -1,5 +1,6 @@
 // components/president/president-hub.tsx
 'use client'
+import {IconBadge,academyVisual,subjectVisual} from '@/components/learning-icons'
 
 import type { Section, SectionId, Progress } from './president-types'
 
@@ -34,7 +35,7 @@ export default function PresidentHub({
         <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-yellow-300/20 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-red-300/20 blur-2xl" />
         <div className="relative">
-          <div className="text-4xl">🏫</div>
+          <IconBadge visual={academyVisual('president')} large/>
           <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] hero-muted">
             Kirish imtihoni
           </p>
@@ -61,6 +62,7 @@ export default function PresidentHub({
             progress.completedTopics.includes(t.id),
           ).length
           const sectionTotal = section.topics.length
+          const visual=section.id==='logic'?academyVisual('logic'):subjectVisual(section.id==='native'?'uzbek':section.id)
           const sectionPercent =
             sectionTotal > 0
               ? Math.round((sectionCompleted / sectionTotal) * 100)
@@ -70,17 +72,10 @@ export default function PresidentHub({
             <button
               key={section.id}
               onClick={() => onSectionClick(section.id)}
-              className="group relative overflow-hidden platform-card platform-card-button p-5 text-left"
+              data-tone={visual.tone} className="group academy-domain-card platform-card platform-card-button p-5 text-left"
             >
-              <div
-                className={`absolute left-0 top-0 h-full w-1 bg-gradient-to-b ${section.gradient}`}
-              />
               <div className="flex items-center gap-4">
-                <div
-                  className={`flex size-14 shrink-0 items-center justify-center rounded-[19px] bg-gradient-to-br ${section.gradient} text-2xl text-white shadow-lg`}
-                >
-                  {section.icon}
-                </div>
+                <IconBadge visual={visual} large/>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-base font-bold">{section.title}</h3>

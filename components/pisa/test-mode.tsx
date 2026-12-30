@@ -1,5 +1,6 @@
 // components/pisa/test-mode.tsx
 'use client'
+import {QuizProgress,QuizTimer} from '@/components/quiz-ui'
 
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Domain, Difficulty, AnswerRecord } from './types'
@@ -98,9 +99,7 @@ export default function TestMode({
 
   if (!current) return <div className="p-6 text-center"><p>Bu yo‘nalishda savol topilmadi.</p><button type="button" onClick={()=>{finished.current=true;onExit()}} className="platform-secondary mt-3">Orqaga</button></div>
 
-  const progress = Math.round((qNumber / Math.max(1,target)) * 100)
   const meta = DOMAIN_META[current.domain]
-  const formattedTime = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')}`
 
   return (
     <section className="flex flex-col gap-5">
@@ -110,13 +109,7 @@ export default function TestMode({
           <span className="transition-transform group-hover:-translate-x-1">←</span> Chiqish
         </button>
         <div className="flex items-center gap-2">
-          <div className="rounded-xl border bg-card px-3 py-2">
-            <span className="text-[11px] font-bold text-muted-foreground">SAVOL</span>
-            <span className="ml-1 text-[11px] font-bold">{qNumber}/{target}</span>
-          </div>
-          <div className={`rounded-xl px-3 py-2 ${timeLeft <= 60 ? 'bg-red-50 text-red-600 dark:bg-red-950/20' : 'bg-accent text-primary dark:bg-accent'}`}>
-            ⏱ {formattedTime}
-          </div>
+          <QuizTimer remaining={timeLeft} total={15*60} warningAt={60} urgentAt={30}/>
         </div>
       </div>
 
@@ -132,9 +125,7 @@ export default function TestMode({
             <p className="text-lg font-bold">🔥 {streak}</p>
           </div>
         </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-gradient-to-r from-blue-700 via-cyan-500 to-emerald-400 transition-all duration-500" style={{ width: `${progress}%` }} />
-        </div>
+        <div className="mt-4"><QuizProgress index={qNumber-1} total={target} answered={records.current.length}/></div>
       </div>
 
       {/* QUESTION */}

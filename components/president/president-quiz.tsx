@@ -1,5 +1,6 @@
 // components/president/president-quiz.tsx
 'use client'
+import {QuizProgress} from '@/components/quiz-ui'
 
 import { useRef, useState } from 'react'
 import {preserveQuestion} from '@/lib/uzbek-alphabet'
@@ -25,7 +26,6 @@ export default function PresidentQuiz({
   const advanced=useRef(false)
   const current = questions[currentIndex]
   const isLast = currentIndex === questions.length - 1
-  const progress = Math.round(((currentIndex + 1) / questions.length) * 100)
 
   const handleCheck = () => {
     if (selected === null || submitted.current || !current) return
@@ -63,30 +63,7 @@ export default function PresidentQuiz({
 
       {/* Progress */}
       <div className="rounded-2xl border bg-card p-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-              {topic.title.toUpperCase()}
-            </p>
-            <p className="mt-1 text-xs font-bold">
-              Savol {currentIndex + 1} / {questions.length}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-[11px] font-bold uppercase text-muted-foreground">
-              TO'G'RI
-            </p>
-            <p className="text-lg font-bold">
-              ✓ {correctCount}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-blue-700 via-cyan-500 to-emerald-400 transition-all duration-500"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
+        <QuizProgress index={currentIndex} total={questions.length} answered={currentIndex+(checked?1:0)} label={topic.title}/><p className="mt-3 text-xs font-semibold text-primary">✓ {correctCount} ta to‘g‘ri</p>
       </div>
 
       {/* Question */}

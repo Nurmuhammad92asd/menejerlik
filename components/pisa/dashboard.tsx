@@ -1,5 +1,7 @@
 // components/pisa/dashboard.tsx
 'use client'
+import {IconBadge,academyVisual,subjectVisual} from '@/components/learning-icons'
+import {metricVisuals} from '@/components/achievement-ui'
 
 import type { Domain, SkillState, Difficulty } from './types'
 import { DOMAIN_META, DIFFICULTY_META } from './data'
@@ -35,7 +37,7 @@ export default function Dashboard({
             <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-100">
               PISA
             </div>
-            <div className="flex size-12 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-2xl">🌍</div>
+            <IconBadge visual={academyVisual('pisa')} large/>
           </div>
           <div className="mt-4">
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-200">Amaliy savodxonlik</p>
@@ -63,14 +65,11 @@ export default function Dashboard({
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {(Object.entries(DOMAIN_META) as [Domain, typeof DOMAIN_META[Domain]][]).map(([id, item]) => {
-            const accuracy = skills[id]
+            const accuracy = skills[id],visual=id==='problem-solving'?academyVisual('logic'):subjectVisual(id==='mathematics'?'math':id)
             return (
-              <div key={id} className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:shadow-sm">
-                <div className={`absolute left-0 top-0 h-full w-1 bg-gradient-to-b ${item.gradient}`} />
+              <div key={id} data-tone={visual.tone} className="academy-domain-card platform-card p-5">
                 <div className="flex items-center gap-4">
-                  <div className={`flex size-14 shrink-0 items-center justify-center rounded-[19px] bg-gradient-to-br ${item.gradient} text-2xl text-white shadow-lg`}>
-                    {item.icon}
-                  </div>
+                  <IconBadge visual={visual} large/>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-bold">{item.title}</h3>

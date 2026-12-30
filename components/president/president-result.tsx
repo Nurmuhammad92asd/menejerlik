@@ -1,5 +1,8 @@
 // components/president/president-result.tsx
 'use client'
+import {QuizOutcome} from '@/components/quiz-ui'
+import {MetricTile,metricVisuals} from '@/components/achievement-ui'
+import {IconBadge} from '@/components/learning-icons'
 
 export default function PresidentResult({
   topicTitle,
@@ -39,7 +42,7 @@ export default function PresidentResult({
       >
         <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-white/10 blur-2xl" />
         <div className="relative">
-          <div className="text-6xl">{passed ? '🎉' : '💪'}</div>
+          <div className="flex justify-center"><IconBadge visual={passed?metricVisuals.best:metricVisuals.focus} large/></div>
           <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-white/80">
             {passed ? "MAVZU TUGALLANDI" : "DAVOM ETING"}
           </p>
@@ -53,10 +56,7 @@ export default function PresidentResult({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <ResultBox icon="✓" value={`${correct}`} label="To'g'ri" />
-        <ResultBox icon="⭐" value={`+${xp}`} label="XP" />
-      </div>
+      <QuizOutcome total={total} answered={total} correct={correct}/><MetricTile kind="xp" label="XP" value={'+'+xp}/>
 
       {passed ? (
         <button
@@ -84,22 +84,3 @@ export default function PresidentResult({
   )
 }
 
-function ResultBox({
-  icon,
-  value,
-  label,
-}: {
-  icon: string
-  value: string
-  label: string
-}) {
-  return (
-    <div className="rounded-2xl border bg-card p-4 text-center shadow-sm">
-      <div className="flex justify-center text-lg">{icon}</div>
-      <div className="mt-2 text-lg font-bold">{value}</div>
-      <div className="mt-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-    </div>
-  )
-}
