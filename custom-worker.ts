@@ -1113,7 +1113,10 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
 async function handleStart(env: Env, message: TelegramMessage) {
   if (!message.from || message.chat.type !== "private") return;
   await ensureAccessTables(env);
-  if(message.text?.trim().split(/\s+/)[1]==='certificate'){
+  const certificatePayload=message.text?.trim().split(/\s+/)[1]??''
+  if(/^verify_[a-f0-9]{32}$/i.test(certificatePayload)){await verifySpecialCertificate(env,message.chat.id,certificatePayload.slice(7).toLowerCase());return}
+  if(certificatePayload==='certificates'){await listSpecialCertificates(env,message.chat.id,1);return}
+  if(certificatePayload==='certificate'){
     await claimSpecialCertificates(env,message.chat.id);
     return;
   }
@@ -1262,9 +1265,21 @@ async function handleText(
 
   if(await handleCertDraft(env,message,text))return;
   switch (command) {
-    case "/sertifikat":
-      await claimSpecialCertificates(env,message.chat.id);
-      return;
+    case "/sertifikat": {
+      const code=text.split(/\s+/)[1]?.toLowerCase()
+      if(code){if(/^[a-f0-9]{32}$/.test(code))await resendSpecialCertificate(env,message.chat.id,code);else await sendMessage(env,message.chat.id,'Sertifikat kodi 32 ta belgidan iborat. /sertifikatlar orqali kodni toping.')}
+      else await claimSpecialCertificates(env,message.chat.id)
+      return
+    }
+    case "/sertifikatlar":
+      await listSpecialCertificates(env,message.chat.id,Math.max(1,Math.min(100,Math.floor(Number(text.split(/\s+/)[1])||1))))
+      return
+    case "/tekshir":{
+      const code=text.split(/\s+/)[1]?.toLowerCase()
+      if(!code||!(/^[a-f0-9]{32}$/.test(code)))await sendMessage(env,message.chat.id,'Tekshirish: /tekshir SERTIFIKAT_KODI')
+      else await verifySpecialCertificate(env,message.chat.id,code)
+      return
+    }
     case "/olimpiada":
       if(!await requireAnnouncementPhone(env,message.chat.id))return;
       await sendMessage(env,message.chat.id,'🏆 <b>BILIM AI olimpiadasi</b>\n\nDushanba — maktab, seshanba — tuman, chorshanba — viloyat, payshanba — respublika finali.\n09:00–22:00. Bepul 30 ta test, kuchli uchlik keyingi bosqichga o‘tadi.\n\nDasturga kirib «Olimpiada» bo‘limini tanlang.',accessKeyboard());
@@ -1959,7 +1974,9 @@ async function ensureCertificateProfiles(env:Env){
  await env.DB.batch([
   env.DB.prepare('CREATE TABLE IF NOT EXISTS special_certificate_profiles(user_id TEXT PRIMARY KEY,name TEXT NOT NULL,detail TEXT NOT NULL,registered_at INTEGER NOT NULL)'),
   env.DB.prepare('CREATE TABLE IF NOT EXISTS special_certificate_drafts(user_id TEXT PRIMARY KEY,draft TEXT NOT NULL,updated_at INTEGER NOT NULL)'),
-  env.DB.prepare('CREATE TABLE IF NOT EXISTS special_certificate_personalized(id TEXT PRIMARY KEY,issued_at INTEGER NOT NULL)')
+  env.DB.prepare('CREATE TABLE IF NOT EXISTS special_certificate_personalized(id TEXT PRIMARY KEY,issued_at INTEGER NOT NULL)'),
+  env.DB.prepare('CREATE TABLE IF NOT EXISTS special_certificate_issued_details(id TEXT PRIMARY KEY,name TEXT NOT NULL,detail TEXT NOT NULL,role TEXT NOT NULL,region TEXT NOT NULL,district TEXT NOT NULL,school TEXT NOT NULL)'),
+  env.DB.prepare('CREATE TABLE IF NOT EXISTS special_certificate_redelivery(id TEXT PRIMARY KEY,last_at INTEGER NOT NULL)')
  ])
 }
 async function certMember(env:Env,id:string){return getEducationMember(env.DB,await pisaOwner(id,env.TELEGRAM_BOT_TOKEN))}
@@ -1996,7 +2013,9 @@ async function creditCertificateHistory(env:Env,id:string){
  const owner=await pisaOwner(id,env.TELEGRAM_BOT_TOKEN)
  const dates=(await env.DB.prepare("SELECT DISTINCT g.quiz_date AS day FROM group_quiz_votes v JOIN group_math_rounds g ON g.id=v.round_id WHERE v.user_id=? AND g.status='closed' UNION SELECT DISTINCT g.quiz_date AS day FROM group_quiz_votes v JOIN group_quiz_rounds g ON g.id=v.round_id WHERE v.user_id=? AND g.status='closed'").bind(id,id).all<{day:string}>()).results??[]
  const cutoff=rankingDay(Date.now()-6*86400000)
- for(const {day} of dates)if(day.slice(0,10)>=cutoff){const time=Date.parse(day.slice(0,10)+'T12:00:00Z');if(Number.isFinite(time)&&time<=Date.now()+86400000)await recordEducationActivity(env.DB,owner,time)}
+ for(const {day} of dates)if(day.slice(0,10)>=cutoff){const time=Date.parse(day.slice(0,10)+'T00:00:00+05:00');if(Number.isFinite(time)&&time<=Date.now())await recordEducationActivity(env.DB,owner,time)}
+ const member=await certMember(env,id)
+ if(member?.active){const prefix=member.role==='student'?'student:':member.role==='teacher'?'teacher:':member.role==='mtt-teacher'?'mtt-teacher:':null;if(prefix){const attempts=(await env.DB.prepare("SELECT created_at FROM attempts WHERE telegram_id=? AND id LIKE 'ranked:%' AND category_id LIKE ? AND created_at>=? AND correct>=10 AND total IN (30,50) ORDER BY created_at DESC LIMIT 100").bind(id,prefix+'%',Date.now()-7*86400000).all<{created_at:number}>()).results??[];for(const row of attempts)if(rankingDay(row.created_at)>=cutoff&&row.created_at<=Date.now())await recordEducationActivity(env.DB,owner,row.created_at,{role:member.role})}}
 }
 async function handleCertDraft(env:Env,message:TelegramMessage,text:string):Promise<boolean>{
  if(!message.from||message.from.is_bot||message.chat.type!=='private'||message.chat.id!==message.from.id)return false
@@ -2096,12 +2115,12 @@ const rgb=(s:string)=>[1,3,5].map(i=>n(parseInt(s.slice(i,i+2),16)/255)).join(' 
  txt('SERTIFIKAT KODI',160,951,19,gold,true,850,true)
  txt(c.id,160,984,23,ink,false,1000,true)
  txt('BILIM AI platformasining ichki rag‘batlantiruvchi sertifikati.',160,1025,17,'#56616a',false,1030,true)
- const qr=specialAwardQr('https://t.me/topmenejerbot');const cell=3.5,x0=1282,y0=848,quiet=4
+ const qr=specialAwardQr('https://t.me/topmenejerbot?start=verify_'+c.id);const cell=3.5,x0=1282,y0=848,quiet=4
  rect(x0,y0,(qr.length+quiet*2)*cell,(qr.length+quiet*2)*cell,'#ffffff')
  commands.push(rgb(deep)+' rg')
  for(let y=0;y<qr.length;y++)for(let x=0;x<qr.length;x++)if(qr[y][x])commands.push([n((x0+(x+quiet)*cell)*sx),n((H-y0-(y+quiet+1)*cell)*sy),n(cell*sx),n(cell*sy),'re'].join(' '))
  commands.push('f')
- txt('Botni ochish',1368,1040,16,ink,false,240)
+ txt('Sertifikatni tekshirish',1368,1040,16,ink,false,240)
  const chunks:Uint8Array[]=[],offsets:number[]=[0];let length=0
  const push=(s:string|Uint8Array)=>{const b=typeof s==='string'?enc.encode(s):s;chunks.push(b);length+=b.length}
  const obj=(id:number,body:string)=>{offsets[id]=length;push(id+' 0 obj\n'+body+'\nendobj\n')}
@@ -2138,6 +2157,77 @@ async function ensureSpecialCertificates(env:Env){
  next_at INTEGER NOT NULL DEFAULT 0,UNIQUE(source,user_id,subject))`).run()
  await env.DB.prepare('CREATE INDEX IF NOT EXISTS special_certificates_delivery ON special_certificates(state,next_at)').run()
 }
+// App awards are based only on authenticated, server-graded ranked attempts.
+const specialSourceValid=`((c.source LIKE 'timed:%' AND EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed')) OR
+ (c.source LIKE 'short:%' AND EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed')) OR
+ (c.source LIKE 'app:ranked:%' AND EXISTS(SELECT 1 FROM attempts a WHERE a.id=substr(c.source,5) AND a.telegram_id=c.user_id AND a.correct=c.correct AND a.total=c.total AND a.correct*100>a.total*70 AND a.total IN (30,50))))`
+type AwardAttempt={id:string;category_id:string;topic_id:string|null;correct:number;total:number;created_at:number}
+function appAwardLabel(a:AwardAttempt){
+ const parts=a.category_id.split(':')
+ if(parts[0]==='student'){
+  const grade=Number(parts[1]),subjects=(parts[2]??'').split(',') as SchoolSubject[]
+  if(!Number.isInteger(grade)||grade<1||grade>11||!subjects.length||!subjects.every(s=>schoolSubjects(grade).includes(s)))return null
+  const title=subjects.length===1?SCHOOL_SUBJECTS[subjects[0]]:'Aralash fanlar ('+subjects.map(s=>SCHOOL_SUBJECTS[s]).join(', ')+')'
+  const topic=a.topic_id&&subjects.length===1?getPracticeTopics(grade,subjects[0]).find(t=>t.id===a.topic_id)?.title:null
+  return grade+'-sinf · '+title+(topic?' · '+topic:'')
+ }
+ if(parts[0]==='teacher'||parts[0]==='mtt-teacher'){const t=attestationTrack(parts[1]);if(t&&((parts[0]==='teacher'&&t.area==='school')||(parts[0]==='mtt-teacher'&&t.area==='preschool')))return 'Attestatsiya · '+t.title}
+ return null
+}
+async function queueAppAward(env:Env,id:string,a:AwardAttempt){
+ if(!a.id.startsWith('ranked:'+id+':')||![30,50].includes(a.total)||a.correct*100<=a.total*70||a.correct>a.total)return false
+ const label=appAwardLabel(a);if(!label)return false
+ const result=await env.DB.prepare("INSERT OR IGNORE INTO special_certificates(id,source,user_id,name,subject,correct,total,issued_date) SELECT lower(hex(randomblob(16))),?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM special_certificates WHERE source=? AND user_id=?)").bind('app:'+a.id,id,'Ishtirokchi',label,a.correct,a.total,rankingDay(a.created_at),'app:'+a.id,id).run()
+ return !!result.meta.changes
+}
+async function backfillAppAwards(env:Env,id:string){
+ const rows=(await env.DB.prepare(`SELECT a.id,a.category_id,a.topic_id,a.correct,a.total,a.created_at FROM attempts a
+ WHERE a.telegram_id=? AND a.id LIKE 'ranked:%' AND a.total IN (30,50) AND a.correct*100>a.total*70 AND a.correct<=a.total
+ AND NOT EXISTS(SELECT 1 FROM special_certificates c WHERE c.user_id=a.telegram_id AND c.source='app:'||a.id) ORDER BY a.created_at DESC LIMIT 10`).bind(id).all<AwardAttempt>()).results??[]
+ for(const row of rows)await queueAppAward(env,id,row)
+}
+async function issuedIdentity(env:Env,row:SpecialCertificate,profile:CertificateMember){
+ await env.DB.prepare('INSERT OR IGNORE INTO special_certificate_issued_details(id,name,detail,role,region,district,school) VALUES(?,?,?,?,?,?,?)').bind(row.id,profile.name,profile.detail,profile.role,profile.region,profile.district,profile.school).run()
+ return await env.DB.prepare('SELECT name,detail,role,region,district,school FROM special_certificate_issued_details WHERE id=?').bind(row.id).first<CertificateMember>()
+}
+async function sendAwardFile(env:Env,row:SpecialCertificate,profile:CertificateMember){
+ const bytes=specialCertificatePdf({...row,...profile}),data=new FormData()
+ data.append('chat_id',row.user_id)
+ data.append('document',new Blob([bytes.slice().buffer as ArrayBuffer],{type:'application/pdf'}),'Bilim-AI-sertifikat-'+row.id.slice(0,10)+'.pdf')
+ data.append('caption','🎓 '+row.subject+' — '+row.correct+'/'+row.total+' ('+(Math.floor(row.correct/row.total*1000)/10).toFixed(1)+'%). Maxsus sertifikat. @topmenejerbot')
+ const res=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendDocument',{method:'POST',body:data,signal:AbortSignal.timeout(15000)})
+ const result=await res.json() as {ok?:boolean;error_code?:number;parameters?:{retry_after?:number}}
+ return {res,result}
+}
+async function verifySpecialCertificate(env:Env,chatId:number,code:string){
+ await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
+ const row=await env.DB.prepare(`SELECT c.* FROM special_certificates c WHERE c.id=? AND EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id) AND ${specialSourceValid}`).bind(code).first<SpecialCertificate>()
+ if(!row){await sendMessage(env,chatId,'Sertifikat topilmadi yoki hali berilmagan. Kodni tekshiring.');return}
+ const owner=String(chatId)===row.user_id
+ const info=owner?await env.DB.prepare('SELECT name,detail,role,region,district,school FROM special_certificate_issued_details WHERE id=?').bind(code).first<CertificateMember>():null
+ await sendMessage(env,chatId,'✅ <b>Bilim AI sertifikati tasdiqlandi</b>\n'+certEscape(row.subject)+'\nNatija: '+row.correct+'/'+row.total+' · '+(Math.floor(row.correct/row.total*1000)/10).toFixed(1)+'%\nSana: '+row.issued_date+'\nKod: <code>'+row.id+'</code>'+(info?'\n'+certEscape(info.name)+' · '+certEscape(info.school):'\nShaxsiy ma’lumotlar faqat egasiga ko‘rsatiladi.')+'\nBu platformaning ichki rag‘batlantiruvchi sertifikati.')
+}
+async function listSpecialCertificates(env:Env,chatId:number,page:number){
+ await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
+ const id=String(chatId);await backfillAppAwards(env,id)
+ const rows=(await env.DB.prepare(`SELECT c.*,EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id) issued FROM special_certificates c WHERE c.user_id=? AND ${specialSourceValid} ORDER BY c.issued_date DESC,c.id LIMIT 6 OFFSET ?`).bind(id,(page-1)*5).all<SpecialCertificate&{issued:number}>()).results??[]
+ if(!rows.length){await sendMessage(env,chatId,'Bu sahifada sertifikat yo‘q. /sertifikatlar 1 orqali birinchi sahifani oching yoki yangi sinov ishlang.');return}
+ const lines=rows.slice(0,5).map((r,i)=>(i+1)+'. '+certEscape(r.subject)+' — '+r.correct+'/'+r.total+' · '+r.issued_date+'\n'+(r.issued?'✅ Berilgan · qayta olish:':'⏳ Olish:')+' /sertifikat <code>'+r.id+'</code>')
+ await sendMessage(env,chatId,'🎓 <b>Mening sertifikatlarim</b>\n\n'+lines.join('\n\n')+(rows.length>5?'\n\nKeyingi sahifa: /sertifikatlar '+(page+1):'')+(page>1?'\nOldingi sahifa: /sertifikatlar '+(page-1):''))
+}
+async function resendSpecialCertificate(env:Env,chatId:number,code:string){
+ await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
+ const id=String(chatId)
+ const row=await env.DB.prepare(`SELECT c.* FROM special_certificates c WHERE c.id=? AND c.user_id=? AND ${specialSourceValid}`).bind(code,id).first<SpecialCertificate>()
+ if(!row){await sendMessage(env,chatId,'Sertifikat sizning hisobingizda topilmadi. /sertifikatlar');return}
+ const issued=await env.DB.prepare('SELECT 1 AS ok FROM special_certificate_personalized WHERE id=?').bind(code).first()
+ if(!issued){await claimSpecialCertificates(env,chatId,code);return}
+ let profile=await env.DB.prepare('SELECT name,detail,role,region,district,school FROM special_certificate_issued_details WHERE id=?').bind(code).first<CertificateMember>()
+ if(!profile){await sendMessage(env,chatId,'Bu eski sertifikat: asl berilgan ma’lumotlar nusxasi saqlanmagan. Uni o‘zgartirmasdan qayta yaratib bo‘lmaydi. Oldin yuborilgan PDFni Telegram tarixidan topishingiz mumkin.');return}
+ const claim=await env.DB.prepare('INSERT INTO special_certificate_redelivery(id,last_at) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET last_at=excluded.last_at WHERE special_certificate_redelivery.last_at<=?').bind(code,Date.now(),Date.now()-60000).run()
+ if(!claim.meta.changes){await sendMessage(env,chatId,'Bir daqiqadan keyin qayta urinib ko‘ring.');return}
+ try{const {result}=await sendAwardFile(env,row,profile);if(!result.ok)await sendMessage(env,chatId,'PDF yuborilmadi. Keyinroq urinib ko‘ring.')}catch{await sendMessage(env,chatId,'PDF yuborilmadi. Keyinroq urinib ko‘ring.')}
+}
 // Denominator includes every delivered question for the subject, not only votes.
 // School mixes already prefix the question with the subject name, as written by selectSchoolQuestions.
 async function queueGroupCertificates(env:Env,roundId:string,grade:number|null,date:string){
@@ -2164,17 +2254,15 @@ async function queueGroupCertificates(env:Env,roundId:string,grade:number|null,d
   for(let i=0;i<voters.length;i+=50){const owners=await Promise.all(voters.slice(i,i+50).map(v=>pisaOwner(String(v.user_id),env.TELEGRAM_BOT_TOKEN)));if(owners.length)await env.DB.batch(owners.map(owner=>env.DB.prepare('INSERT OR IGNORE INTO education_rank_days(owner,day,role,region,district,school) SELECT owner,?,role,region,district,school FROM education_rank_members WHERE owner=? AND active=1').bind(day,owner)))}
  }catch(error){console.error('Group education activity failed',error)}
 }
-async function runSpecialCertificates(env:Env,userId?:string){
+async function runSpecialCertificates(env:Env,userId?:string,code?:string){
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
  // A crashed/ambiguous delivery is never automatically repeated.
  const now=Date.now()
  await env.DB.prepare("UPDATE special_certificates SET state='unknown' WHERE state='sending' AND next_at<?").bind(now-120000).run()
  const rows=(await env.DB.prepare(`SELECT c.* FROM special_certificates c WHERE
  (c.state='pending' OR (c.state='profile_required' AND EXISTS(SELECT 1 FROM special_certificate_profiles p WHERE p.user_id=c.user_id)) OR (? IS NOT NULL AND (c.state IN ('blocked','unknown','profile_required') OR (c.state='sent' AND NOT EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id))))) AND c.next_at<=?
- AND (? IS NULL OR c.user_id=?) AND (
-  (c.source LIKE 'timed:%' AND EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed'))
-  OR (c.source LIKE 'short:%' AND EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed'))
- ) ORDER BY c.issued_date DESC,c.id LIMIT 5`).bind(userId??null,now,userId??null,userId??null).all<SpecialCertificate>()).results??[]
+ AND (? IS NULL OR c.user_id=?) AND (? IS NULL OR c.id=?) AND ${specialSourceValid}
+ ORDER BY c.issued_date DESC,c.id LIMIT 5`).bind(userId??null,now,userId??null,userId??null,code??null,code??null).all<SpecialCertificate>()).results??[]
  let delivered=0
  for(const row of rows){
   const profile=await certIdentity(env,row.user_id)
@@ -2190,13 +2278,9 @@ async function runSpecialCertificates(env:Env,userId?:string){
   if(!claim.meta.changes)continue
   let state='unknown',next=0
   try{
-   const bytes=specialCertificatePdf({...row,...profile})
-   const data=new FormData()
-   data.append('chat_id',row.user_id)
-   data.append('document',new Blob([bytes.slice().buffer as ArrayBuffer],{type:'application/pdf'}),'Bilim-AI-sertifikat-'+row.id.slice(0,10)+'.pdf')
-   data.append('caption','🎓 Tabriklaymiz! '+row.subject+' — '+row.correct+'/'+row.total+' ('+(row.correct/row.total*100).toFixed(1)+'%). Maxsus sertifikatingiz! @topmenejerbot')
-   const res=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendDocument',{method:'POST',body:data,signal:AbortSignal.timeout(15000)})
-   const result=await res.json() as {ok?:boolean;error_code?:number;parameters?:{retry_after?:number}}
+   const snapshot=await issuedIdentity(env,row,profile)
+   if(!snapshot)throw Error('Certificate profile snapshot unavailable')
+   const {res,result}=await sendAwardFile(env,row,snapshot)
    if(result.ok){state='sent';delivered++;await env.DB.prepare('INSERT OR IGNORE INTO special_certificate_personalized(id,issued_at) VALUES(?,?)').bind(row.id,Date.now()).run()}
    else if(result.error_code===429||res.status===429){state='pending';next=Date.now()+Math.max(60,result.parameters?.retry_after??60)*1000}
    else if(res.status>=500){state='unknown'}
@@ -2206,13 +2290,14 @@ async function runSpecialCertificates(env:Env,userId?:string){
  }
  return delivered
 }
-async function claimSpecialCertificates(env:Env,userId:number){
+async function claimSpecialCertificates(env:Env,userId:number,code?:string){
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
  const id=String(userId)
- const eligible=await env.DB.prepare("SELECT 1 AS ok FROM special_certificates c WHERE user_id=? AND (state IN ('pending','profile_required','blocked','unknown') OR (state='sent' AND NOT EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id))) AND ((c.source LIKE 'timed:%' AND EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed')) OR (c.source LIKE 'short:%' AND EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed'))) LIMIT 1").bind(id).first()
+ await backfillAppAwards(env,id)
+ const eligible=await env.DB.prepare(`SELECT 1 AS ok FROM special_certificates c WHERE c.user_id=? AND (? IS NULL OR c.id=?) AND (state IN ('pending','profile_required','blocked','unknown') OR (state='sent' AND NOT EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id))) AND ${specialSourceValid} LIMIT 1`).bind(id,code??null,code??null).first()
  if(eligible&&!await certIdentity(env,id)){await beginCertProfile(env,id);return}
- const count=await runSpecialCertificates(env,id)
- await sendMessage(env,userId,count?'✅ Sertifikatingiz yuborildi. Qolganlari bo‘lsa /sertifikat buyrug‘ini qayta bosing.':'Hozircha yuboriladigan yangi maxsus sertifikat yo‘q. Testda 70 foizdan yuqori natijaga erishing. Bot ochiq bo‘lsa sertifikat avtomatik yuboriladi.')
+ const count=await runSpecialCertificates(env,id,code)
+ await sendMessage(env,userId,count?'✅ Sertifikatingiz yuborildi. Barcha sertifikatlar: /sertifikatlar':'Hozircha yuboriladigan yangi sertifikat yo‘q yoki yuborish navbatida. Barcha sertifikatlar: /sertifikatlar. Testda 70 foizdan yuqori natijaga erishing.')
 }
 
 async function finishMathRound(env:Env,round:GroupMathRound){
@@ -2840,10 +2925,11 @@ async function rankedPracticeApi(request:Request,env:Env){
   env.DB.prepare(`UPDATE users SET first_name=?,last_name=?,username=?,updated_at=?,tests_count=(SELECT COUNT(*) FROM attempts WHERE telegram_id=?),total_correct=(SELECT COALESCE(SUM(correct),0) FROM attempts WHERE telegram_id=?),total_questions=(SELECT COALESCE(SUM(total),0) FROM attempts WHERE telegram_id=?),best_score=(SELECT COALESCE(MAX(score),0) FROM attempts WHERE telegram_id=?),xp=(SELECT COALESCE(SUM(CASE WHEN score>=90 THEN 100 WHEN score>=80 THEN 80 WHEN score>=70 THEN 60 WHEN score>=60 THEN 40 WHEN score>=50 THEN 25 ELSE 10 END),0) FROM attempts WHERE telegram_id=?) WHERE telegram_id=?`).bind(user.first_name??null,user.last_name??null,user.username??null,now,id,id,id,id,id,id),
   env.DB.prepare('UPDATE users SET level=CASE WHEN xp>=5000 THEN 6 WHEN xp>=3000 THEN 5 WHEN xp>=1800 THEN 4 WHEN xp>=1000 THEN 3 WHEN xp>=500 THEN 2 ELSE 1 END WHERE telegram_id=?').bind(id)
  ])
- const saved=await env.DB.prepare('SELECT correct,total,score FROM attempts WHERE id=? AND telegram_id=?').bind(attempt,id).first<{correct:number;total:number;score:number}>()
+ const saved=await env.DB.prepare('SELECT id,category_id,topic_id,correct,total,score,created_at FROM attempts WHERE id=? AND telegram_id=?').bind(attempt,id).first<AwardAttempt&{score:number}>()
  if(!saved)return Response.json({success:false,error:'Natija topilmadi.'},{status:503})
  if(result[1].meta.changes&&body.answers.filter(a=>a.option!==null).length>=10){try{await recordEducationActivity(env.DB,await pisaOwner(id,env.TELEGRAM_BOT_TOKEN),now,{role:category.startsWith('student:')?'student':category.startsWith('mtt-teacher:')?'mtt-teacher':'teacher'})}catch(error){console.error('Education activity recording failed',error)}}
- return Response.json({success:true,...saved})
+ if(saved.correct*100>saved.total*70){try{await ensureSpecialCertificates(env);await queueAppAward(env,id,saved)}catch(error){console.error('App certificate queue failed',error)}}
+ return Response.json({success:true,correct:saved.correct,total:saved.total,score:saved.score})
 }
 
 async function practiceResultApi(request:Request,env:Env){

@@ -192,7 +192,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  const remaining=Math.max(0,Math.ceil((deadline-now)/1000))
  if(!ready)return <div className={panel}>Yuklanmoqda…</div>
 
- const openCertificate=()=>{const url='https://t.me/topmenejerbot?start=certificate';const web=getWebApp() as (ReturnType<typeof getWebApp>&{openTelegramLink?:(url:string)=>void});if(web?.openTelegramLink)web.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer')}
+ const openCertificate=()=>{const url='https://t.me/topmenejerbot?start=certificates';const web=getWebApp() as (ReturnType<typeof getWebApp>&{openTelegramLink?:(url:string)=>void});if(web?.openTelegramLink)web.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer')}
  const openTeacher=onTeacher??onLegacy,openMttTeacher=onMttTeacher??onLegacy
  function openCabinet(){setCabinetOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  function practiceFromCabinet(direction:string){setCabinetOpen(false);if(direction==='teacher'){onDirectorySectorChange('school');openTeacher()}else if(direction==='mtt-teacher'){onDirectorySectorChange('preschool');openMttTeacher()}else if(direction==='school'||direction==='preschool'||direction==='technical'){choose(direction)}else{onDirectorySectorChange('school');onStudent()}}
