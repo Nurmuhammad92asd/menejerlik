@@ -1563,6 +1563,8 @@ async function handleCallback(
   const user =
     query.from;
 
+  if(data.startsWith('cert:')){await handleCertCallback(env,query);return}
+
   if(data==='announce:on'||data==='announce:off'){
     if(!query.message||query.message.chat.type!=='private'||query.message.chat.id!==user.id||user.is_bot){await answerCallback(env,query.id,'Bu tugma faqat shaxsiy botda ishlaydi.');return;}
     const enabled=data==='announce:on';
@@ -1754,10 +1756,7 @@ async function showGroupAdminPanel(env:Env,chatId:number,menu:{text:string;keybo
   await ensureGroupQuietPolicy(env)
   const previous=await env.DB.prepare('SELECT menu_id,menu_at FROM group_quiet_policy WHERE chat_id=?').bind(String(chatId)).first<{menu_id:number|null;menu_at:number}>()
   const now=Date.now()
-  if(previous?.menu_id&&now-previous.menu_at<600000){
-    const edited=await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:previous.menu_id,text:menu.text,parse_mode:'HTML',reply_markup:menu.keyboard},false,true)
-    if(edited){await env.DB.prepare('UPDATE group_quiet_policy SET menu_at=? WHERE chat_id=?').bind(now,String(chatId)).run();return}
-  }
+  // Explicitly opened menus are new messages; keep previous menu text in chat history.
   if(previous?.menu_id)await clearGroupQuestionButtons(env,String(chatId),previous.menu_id)
   const sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:chatId,text:menu.text,parse_mode:'HTML',reply_markup:menu.keyboard,disable_notification:true})
   if(sent?.message_id)await env.DB.prepare('INSERT INTO group_quiet_policy(chat_id,menu_id,menu_at) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET menu_id=excluded.menu_id,menu_at=excluded.menu_at').bind(String(chatId),sent.message_id,now).run()
@@ -2064,7 +2063,7 @@ async function groupMathAnswer(env:Env,cb:TelegramCallbackQuery){
 /* BILIM AI: private certificate registration linked to education ranking. */
 type CertificateIdentity={name:string;detail:string}
 type CertificateMember=Member & CertificateIdentity
-type CertificateDraft={step:'name'|'role'|'region'|'district'|'school'|'detail'|'confirm';name?:string;role?:RankRole;region?:string;district?:string;school?:string;detail?:string;existing?:boolean}
+type CertificateDraft={token?:string;step:'name'|'role'|'region'|'district'|'school'|'detail'|'confirm';name?:string;role?:RankRole;region?:string;district?:string;school?:string;detail?:string;existing?:boolean}
 const certificateRoles:Record<RankRole,string>={student:'O‘quvchi',teacher:'O‘qituvchi',director:'Maktab direktori','mtt-teacher':'MTT pedagogi','mtt-director':'MTT direktori',technical:'Texnikum'}
 const certificateRoleKeys=Object.keys(certificateRoles) as RankRole[]
 const certEscape=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -2103,18 +2102,82 @@ async function getCertDraft(env:Env,id:string):Promise<CertificateDraft|null>{
  const row=await env.DB.prepare('SELECT draft FROM special_certificate_drafts WHERE user_id=? AND updated_at>?').bind(id,Date.now()-86400000).first<{draft:string}>()
  return row?JSON.parse(row.draft) as CertificateDraft:null
 }
-async function showCertDraft(env:Env,id:string,d:CertificateDraft){
+const CERT_PAGE_SIZE=12
+const certCatalogItems=(d:CertificateDraft):string[]=>{
+ if(d.step==='role')return certificateRoleKeys.map(x=>certificateRoles[x])
+ if(d.step==='region')return Object.keys(schoolsCatalog)
+ if(d.step==='district')return Object.keys(schoolsCatalog[d.region!]??{})
+ if(d.step!=='school')return []
+ const items=schoolsCatalog[d.region!]?.[d.district!]??[]
+ if(d.role?.startsWith('mtt-'))return items.filter(x=>/\b(?:mtt|dmtt|dmtm|mtm)\b|maktabgacha|bog[‘’ʻʼ'`]?cha/i.test(x))
+ if(d.role==='technical')return items.filter(x=>/texnikum|tehnikum|kasb.hunar|kollej/i.test(x))
+ return items
+}
+const certManualSchoolPrompt=(d:CertificateDraft)=>d.role?.startsWith('mtt-')?'MTT raqamini (masalan 12) yoki MTTning to‘liq nomini yozing.':d.role==='technical'?'Texnikumning to‘liq nomini yozing.':'Maktab raqamini (masalan 54) yoki ro‘yxatdagi to‘liq nomini yozing.'
+async function showCertDraft(env:Env,id:string,d:CertificateDraft,page=0){
+ const token=crypto.randomUUID().replace(/-/g,'').slice(0,16)
+ d.token=token
  await env.DB.prepare('INSERT INTO special_certificate_drafts(user_id,draft,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET draft=excluded.draft,updated_at=excluded.updated_at').bind(id,JSON.stringify(d),Date.now()).run()
- const numbered=(items:string[])=>items.map((name,i)=>(i+1)+'. '+certEscape(name)).join('\n')
+ const button=(text:string,action:string)=>({text,callback_data:'cert:'+token+':'+action})
+ const items=certCatalogItems(d)
+ const pages=Math.max(1,Math.ceil(items.length/CERT_PAGE_SIZE))
+ page=Math.max(0,Math.min(page,pages-1))
  let prompt:string
+ let keyboard:{text:string;callback_data:string}[][]=[]
  if(d.step==='name')prompt='🎓 Sertifikat uchun ism-familiyangizni to‘liq yozing. Muassasa ma’lumoti profilga saqlanadi; reytingda faqat muassasa bo‘yicha jamlangan faollik ko‘rinadi.'
- else if(d.step==='role')prompt='Kim sifatida qatnashasiz? Raqamini yuboring:\n'+numbered(certificateRoleKeys.map(x=>certificateRoles[x]))
- else if(d.step==='region')prompt='Viloyatingizni tanlang (raqami yoki nomi):\n'+numbered(Object.keys(schoolsCatalog))
- else if(d.step==='district')prompt='Tuman / shaharni tanlang (raqami yoki nomi):\n'+numbered(Object.keys(schoolsCatalog[d.region!]??{}))
- else if(d.step==='school')prompt=d.role?.startsWith('mtt-')?'MTT raqamini (masalan 12) yoki nodavlat MTTning to‘liq nomini yozing.':d.role==='technical'?'Texnikumning to‘liq nomini yozing.':'Maktab raqamini (masalan 54) yoki ro‘yxatdagi to‘liq nomini yozing.'
+ else if(d.step==='role')prompt='Kim sifatida qatnashasiz? Tugmani bosing:'
+ else if(d.step==='region')prompt='📍 Viloyatingizni tanlang:'
+ else if(d.step==='district')prompt='📍 '+certEscape(d.region??'')+' — tuman yoki shaharni tanlang:'
+ else if(d.step==='school')prompt='🏫 Muassasangizni tanlang. '+certManualSchoolPrompt(d)
  else if(d.step==='detail')prompt=d.role==='student'?'Nechanchi sinfdasiz? Masalan: 7-A yoki 7': 'Lavozimingiz / kasbiy yo‘nalishingizni yozing. Masalan: matematika o‘qituvchisi, tarbiyachi, direktor.'
- else prompt='Ma’lumotlarni tekshiring:\n'+[d.name,certificateRoles[d.role!],d.region,d.district,d.school,d.detail].map(x=>certEscape(String(x??''))).join('\n')+'\n\nSertifikatga shu ma’lumotlar yoziladi. Muassasa reytingiga qo‘shilishga rozimisiz? Rozilik uchun <b>TASDIQLAYMAN</b> deb yozing.'
- await sendMessage(env,Number(id),prompt+'\n\nBekor qilish: /cancel',removeKeyboard())
+ else {
+  prompt='Ma’lumotlarni tekshiring:\n'+[d.name,certificateRoles[d.role!],d.region,d.district,d.school,d.detail].map(x=>certEscape(String(x??''))).join('\n')+'\n\nSertifikatga shu ma’lumotlar yoziladi. Muassasa reytingiga qo‘shilishga rozimisiz?'
+  keyboard.push([button('✅ Tasdiqlayman','confirm')])
+ }
+ if(['role','region','district','school'].includes(d.step)){
+  const offset=page*CERT_PAGE_SIZE
+  for(const [i,name] of items.slice(offset,offset+CERT_PAGE_SIZE).entries())keyboard.push([button(name,'pick:'+String(offset+i))])
+  if(pages>1){
+   prompt+='\n\nSahifa '+(page+1)+' / '+pages
+   const nav=[]
+   if(page>0)nav.push(button('⬅️ Oldingi','page:'+(page-1)))
+   if(page<pages-1)nav.push(button('Keyingi ➡️','page:'+(page+1)))
+   if(nav.length)keyboard.push(nav)
+  }
+  if(d.step==='school')keyboard.push([button('✍️ Muassasani yozish','manual')])
+ }
+ if(keyboard.length)keyboard.push([button('❌ Bekor qilish','cancel')])
+ await sendMessage(env,Number(id),prompt+'\n\nBekor qilish: /cancel',keyboard.length?{inline_keyboard:keyboard}:removeKeyboard())
+}
+async function handleCertCallback(env:Env,query:TelegramCallbackQuery){
+ const msg=query.message
+ if(!msg||msg.chat.type!=='private'||msg.chat.id!==query.from.id||query.from.is_bot){await answerCallback(env,query.id,'Bu tugma faqat shaxsiy botda ishlaydi.');return}
+ const match=query.data?.match(/^cert:([a-f0-9]{16}):(confirm|cancel|manual|pick:\d+|page:\d+)$/)
+ if(!match){await answerCallback(env,query.id,'Tugma yaroqsiz.');return}
+ await ensureCertificateProfiles(env)
+ const id=String(query.from.id),d=await getCertDraft(env,id)
+ if(!d||d.token!==match[1]){await answerCallback(env,query.id,'Bu eski tugma. Oxirgi xabardagi tugmani bosing yoki /sertifikat.');return}
+ const action=match[2],items=certCatalogItems(d)
+ if(action.startsWith('page:')){
+  const page=Number(action.slice(5))
+  if(!Number.isInteger(page)||page<0||page>=Math.ceil(items.length/CERT_PAGE_SIZE)){await answerCallback(env,query.id,'Sahifa mavjud emas.');return}
+  await answerCallback(env,query.id)
+  await showCertDraft(env,id,d,page);return
+ }
+ if(action==='manual'&&d.step==='school'){
+  await answerCallback(env,query.id)
+  await sendMessage(env,msg.chat.id,certManualSchoolPrompt(d),removeKeyboard());return
+ }
+ let value:string|undefined
+ if(action==='cancel')value='/cancel'
+ else if(action==='confirm'&&d.step==='confirm')value='TASDIQLAYMAN'
+ else if(action.startsWith('pick:')){
+  const index=Number(action.slice(5))
+  if(items[index]!==undefined)value=d.step==='role'?String(index+1):items[index]
+ }
+ if(!value){await answerCallback(env,query.id,'Bu tanlov mavjud emas.');return}
+ await answerCallback(env,query.id)
+ await handleCertDraft(env,{...msg,from:query.from,text:value},value)
 }
 async function beginCertProfile(env:Env,id:string){
  const draft=await getCertDraft(env,id)
@@ -2144,7 +2207,7 @@ async function handleCertDraft(env:Env,message:TelegramMessage,text:string):Prom
   if(!/^[\p{L}\p{M} ’‘ʻʼ'-]{4,110}$/u.test(text)||text.trim().split(/\s+/).length<2)return invalid()
   d.name=text.replace(/\s+/g,' ');d.step=d.existing?'detail':'role'
  }else if(d.step==='role'){
-  const role=certificateRoleKeys[Number(text)-1];if(!role)return invalid();d.role=role;d.step='region'
+  const role=certificateRoleKeys[Number(text)-1]??certificateRoleKeys.find(key=>certNorm(certificateRoles[key])===certNorm(text));if(!role)return invalid();d.role=role;d.step='region'
  }else if(d.step==='region'){
   const region=certPick(text,Object.keys(schoolsCatalog));if(!region)return invalid();d.region=region;d.step='district'
  }else if(d.step==='district'){
