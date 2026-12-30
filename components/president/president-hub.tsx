@@ -8,11 +8,13 @@ export default function PresidentHub({
   sections,
   progress,
   onSectionClick,
+  onMock,
   onBack,
 }: {
   sections: Section[]
   progress: Progress
   onSectionClick: (id: SectionId) => void
+  onMock: () => void
   onBack: () => void
 }) {
   const completedCount = progress.completedTopics.length
@@ -43,8 +45,7 @@ export default function PresidentHub({
             Prezident maktabi
           </h1>
           <p className="mt-2 max-w-md text-sm leading-6 hero-muted">
-            Har bir bo'lim va mavzu bo'yicha tayyorgarlik. Haqiqiy imtihon
-            formatida mashq qiling.
+            5-sinfga qabul sinoviga tayyorgarlik. Rasmiy formatga mos sinov yoki qo‘shimcha mashqlarni tanlang.
           </p>
 
           <div className="mt-5 grid grid-cols-3 gap-2">
@@ -55,6 +56,10 @@ export default function PresidentHub({
         </div>
       </div>
 
+      <button onClick={onMock} className="rounded-2xl border border-teal-700 bg-card p-5 text-left shadow-sm transition hover:bg-accent">
+        <div className="flex items-center gap-4"><IconBadge visual={academyVisual('president')} large/><div className="flex-1"><h2 className="text-lg font-bold">Sinov imtihoni</h2><p className="mt-1 text-sm text-muted-foreground">2 bosqich · 2 variant · 220 ta topshiriq · vaqt va natija</p><p className="mt-2 text-xs font-bold text-primary">2026–2027 rasmiy format asosida →</p></div></div>
+      </button>
+      <div><h2 className="text-base font-bold">Qo‘shimcha mavzu mashqlari</h2><p className="mt-1 text-xs text-muted-foreground">Bu mashqlarda imtihon doirasidan tashqari mavzular ham bor.</p></div>
       {/* Sections */}
       <div className="grid gap-3 sm:grid-cols-2">
         {sections.map(section => {
@@ -129,3 +134,4 @@ function StatBox({ value, label }: { value: string; label: string }) {
     </div>
   )
 }
+

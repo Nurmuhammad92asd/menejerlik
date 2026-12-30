@@ -15,6 +15,7 @@ import { ENGLISH_TOPICS, ENGLISH_QUESTIONS } from './president-data-english'
 import { LOGIC_TOPICS, LOGIC_QUESTIONS } from './president-data-logic'
 import { NATIVE_TOPICS, NATIVE_QUESTIONS } from './president-data-native'
 import PresidentHub from './president-hub'
+import PresidentExam from './president-exam'
 import PresidentSection from './president-section'
 import PresidentLesson from './president-lesson'
 import PresidentQuiz from './president-quiz'
@@ -57,7 +58,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'native',
-    title: 'Ona tili',
+    title: 'Ona tili (qo‘shimcha)',
     description: "Imlo, grammatika, lug'at, matn tahlili va ijod",
     icon: '📖',
     gradient: 'from-emerald-600 to-teal-500',
@@ -484,7 +485,7 @@ const LESSON_CONTENTS: Record<string, LessonContent> = {
 ========================================================= */
 
 export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
-  const [screen, setScreen] = useState<Screen | 'lesson'>('hub')
+  const [screen, setScreen] = useState<Screen | 'lesson' | 'mock'>('hub')
   const [activeSection, setActiveSection] = useState<Section | null>(null)
   const [activeTopic, setActiveTopic] = useState<Topic | null>(null)
   const [loaded,setLoaded]=useState(false)
@@ -570,12 +571,15 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
   // HUB
   // ═══════════════════════════════════════════
 
+  if (screen === 'mock') return <PresidentExam onBack={() => setScreen('hub')} />
+
   if (screen === 'hub') {
     return (
       <PresidentHub
         sections={SECTIONS}
         progress={progress}
         onSectionClick={openSection}
+        onMock={() => setScreen('mock')}
         onBack={onBack}
       />
     )
@@ -652,3 +656,4 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
 
   return null
 }
+
