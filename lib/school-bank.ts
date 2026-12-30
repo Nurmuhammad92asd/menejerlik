@@ -2,6 +2,7 @@ import type { Question } from './quiz-data'
 import { GROUP_MATH_BANK } from './group-math-bank'
 import { GROUP_ENGLISH_BANK } from './group-english-bank'
 import { expandBank, randomSample, uniqueQuestions } from './bank-expansion'
+import { supplementalTopics } from './school-topic-supplement'
 import { SCHOOL_EXTRA_FACTS } from './school-extra-facts'
 export const SCHOOL_SUBJECTS = {
   math:'Matematika', english:'Ingliz tili', uzbek:'Ona tili', science:'Tabiiy fanlar',
@@ -269,7 +270,7 @@ export function schoolSubjectPool(subject:SchoolSubject,grade:number):Question[]
   const code=[0,12,13,13,14,14,15,15,16,16,17,17][grade]
   base=(GROUP_ENGLISH_BANK[code]??[]).map(q=>({...q,id:'school-english-'+grade+'-'+q.id,topicId:'student-english'}))
  }else base=[...factQuestions(subject,grade),...appliedQuestions(subject,grade)]
- const result=expandBank(base,key)
+ const result=uniqueQuestions([...expandBank(base,key),...supplementalTopics(grade,subject).flatMap(t=>t.questions)])
  if(cache.size>=24){const oldest=cache.keys().next().value;if(oldest!==undefined)cache.delete(oldest)}
  cache.set(key,result)
  return result

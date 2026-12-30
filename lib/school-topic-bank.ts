@@ -1,6 +1,7 @@
 import type {Question} from './quiz-data'
 import {schoolSubjectPool,type SchoolSubject} from './school-bank'
 import {ENGLISH_LEVELS} from './group-english-bank'
+import {supplementalTopics} from './school-topic-supplement'
 import {expandBank} from './bank-expansion'
 // Practice-oriented topic catalogue. This does not claim textbook-edition alignment.
 export type PracticeTopic={id:string;section:string;title:string;questions:Question[];guide:string}
@@ -104,6 +105,7 @@ export function getPracticeTopics(grade:number,subject:SchoolSubject):PracticeTo
  }
  labels[subject]?.forEach((label,i)=>add('applied-'+i,'Amaliy mashqlar',label,applied.filter(q=>q.id.endsWith('-'+i))))
  }
+ result.push(...supplementalTopics(grade,subject))
  // Always retain a full subject-wide exam, including older questions.
  add('general','Umumlashtirish','Fan bo‘yicha umumiy nazorat',pool)
  return result
