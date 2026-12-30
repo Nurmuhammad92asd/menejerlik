@@ -3,7 +3,7 @@ import { marketApi } from './lib/market-api';
 import { getPracticeTopics } from './lib/school-topic-bank';
 import { combinedRanking } from './lib/combined-ranking';
 import { readGroupRatingPage } from './lib/group-rating-page';
-import { fonts as specialAwardFonts } from './lib/olympiad-pdf-fonts';
+import { renderAwardPdf } from './lib/certificate-pdf';
 import { certificateQr as specialAwardQr } from './lib/certificate-qr';
 import { pisaOwner, pisaRankedApi } from './lib/pisa-ranked';
 import { schoolRankingApi, recordEducationActivity, ensureSchoolRanking, getEducationMember, rankingDay, type RankRole, type Member } from './lib/school-ranking';
@@ -2090,83 +2090,7 @@ async function handleCertDraft(env:Env,message:TelegramMessage,text:string):Prom
 /* BILIM AI: verified subject-test achievement certificates. */
 type SpecialCertificate={id:string;source:string;user_id:string;name:string;subject:string;correct:number;total:number;issued_date:string;state:string;next_at:number}
 function specialCertificatePdf(c:SpecialCertificate & CertificateMember):Uint8Array{
-type Font={b64:string;glyphs:Record<string,number[]>;bbox:number[];ascent:number;descent:number}
-const fontData=specialAwardFonts as Record<'bold'|'regular',Font>
-const dec=(s:string)=>{const b=atob(s),out=new Uint8Array(b.length);for(let i=0;i<b.length;i++)out[i]=b.charCodeAt(i);return out}
-const enc=new TextEncoder()
-const hex=(n:number)=>n.toString(16).padStart(4,'0').toUpperCase()
-const n=(x:number)=>Number(x.toFixed(3)).toString()
-const rgb=(s:string)=>[1,3,5].map(i=>n(parseInt(s.slice(i,i+2),16)/255)).join(' ')
-
- const ink='#172e40',gold='#b18a42',deep='#103a3a',paper='#fffdf5'
- const W=1600,H=1131,commands:string[]=[]
- const sx=842/W,sy=595/H
- const txt=(s:string,x:number,y:number,size:number,color:string,bold=false,max=1280,left=false)=>{
-  const f=fontData[bold?'bold':'regular'],data=Array.from(s.normalize('NFC'),ch=>f.glyphs[String(ch.codePointAt(0))]??f.glyphs['63'])
-  const width=data.reduce((v,g)=>v+g[1],0)*size/1000,scale=Math.min(1,max/Math.max(1,width)),xx=left?x:x-width*scale/2
-  commands.push('BT /'+(bold?'F1':'F2')+' '+n(size*sy)+' Tf '+rgb(color)+' rg '+n(scale*sx/sy)+' 0 0 1 '+n(xx*sx)+' '+n((H-y)*sy)+' Tm <'+data.map(g=>hex(g[0])).join('')+'> Tj ET')
- }
- const rect=(x:number,y:number,w:number,h:number,color:string)=>commands.push(rgb(color)+' rg '+[n(x*sx),n((H-y-h)*sy),n(w*sx),n(h*sy),'re f'].join(' '))
- const frame=(x:number,y:number,w:number,h:number,color:string,lw:number)=>commands.push(rgb(color)+' RG '+n(lw*sx)+' w '+[n(x*sx),n((H-y-h)*sy),n(w*sx),n(h*sy),'re S'].join(' '))
- rect(0,0,W,H,deep);frame(24,24,1552,1083,gold,5);rect(54,54,1492,1023,paper);frame(70,70,1460,991,gold,2);frame(82,82,1436,967,'#d9c497',1)
- for(const [x,y] of [[96,96],[1460,96],[96,1007],[1460,1007]]){rect(x,y,44,9,gold);rect(x,y,9,44,gold)}
- rect(105,105,1390,102,deep)
- txt('BILIM AI',142,155,40,'#fffdf5',true,490,true)
- txt('@topmenejerbot',145,185,22,'#e9cf91',false,490,true)
- txt('ONLAYN BILIM MUSOBAQASI',1190,164,24,'#e9cf91',true,520)
- txt('YUQORI NATIJA UCHUN',800,276,24,gold,true)
- txt('MAXSUS SERTIFIKAT',800,365,76,ink,true,1320)
- rect(525,391,550,3,gold)
- txt('Mazkur sertifikat quyidagi ishtirokchiga taqdim etiladi',800,455,27,ink,false)
- txt(c.name,800,515,59,ink,true,1270)
- txt(c.school+' · '+c.detail,800,558,30,ink,true,1280)
- txt(c.region+' · '+c.district,800,594,25,ink,false,1280)
- rect(245,606,1110,2,'#d9c497')
- txt('Test sinovida 70 foizdan yuqori natija qayd etgani uchun',800,640,25,ink)
- rect(155,662,1290,165,deep);frame(165,672,1270,145,gold,1)
- txt(c.subject,800,717,35,'#fffdf5',true,1180)
- txt('TO‘G‘RI JAVOBLAR',420,758,18,'#e9cf91',true,500)
- txt(c.correct+' / '+c.total,420,801,37,'#fffdf5',true,500)
- txt('NATIJA',1170,758,18,'#e9cf91',true,500)
- txt((Math.floor(c.correct/c.total*1000)/10).toFixed(1)+'%',1170,801,40,'#fffdf5',true,500)
- txt('BERILGAN SANA',160,876,19,gold,true,600,true)
- txt(c.issued_date,160,913,28,ink,true,600,true)
- txt('SERTIFIKAT KODI',160,951,19,gold,true,850,true)
- txt(c.id,160,984,23,ink,false,1000,true)
- txt('BILIM AI platformasining ichki rag‘batlantiruvchi sertifikati.',160,1025,17,'#56616a',false,1030,true)
- const qr=specialAwardQr('https://t.me/topmenejerbot?start=verify_'+c.id);const cell=3.5,x0=1282,y0=848,quiet=4
- rect(x0,y0,(qr.length+quiet*2)*cell,(qr.length+quiet*2)*cell,'#ffffff')
- commands.push(rgb(deep)+' rg')
- for(let y=0;y<qr.length;y++)for(let x=0;x<qr.length;x++)if(qr[y][x])commands.push([n((x0+(x+quiet)*cell)*sx),n((H-y0-(y+quiet+1)*cell)*sy),n(cell*sx),n(cell*sy),'re'].join(' '))
- commands.push('f')
- txt('Sertifikatni tekshirish',1368,1040,16,ink,false,240)
- const chunks:Uint8Array[]=[],offsets:number[]=[0];let length=0
- const push=(s:string|Uint8Array)=>{const b=typeof s==='string'?enc.encode(s):s;chunks.push(b);length+=b.length}
- const obj=(id:number,body:string)=>{offsets[id]=length;push(id+' 0 obj\n'+body+'\nendobj\n')}
- const stream=(id:number,dict:string,b:Uint8Array)=>{offsets[id]=length;push(id+' 0 obj\n<< '+dict+' /Length '+b.length+' >>\nstream\n');push(b);push('\nendstream\nendobj\n')}
- push('%PDF-1.4\n')
- obj(1,'<< /Type /Catalog /Pages 2 0 R >>')
- obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
- obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 6 0 R /F2 11 0 R >> >> /Contents 5 0 R >>')
- obj(4,'<< >>')
- stream(5,'',enc.encode(commands.join('\n')))
- function font(key:'bold'|'regular',id:number,name:string){
-  const f=fontData[key],byGid=new Map<number,{cp:number;w:number}>()
-  for(const [cp,[gid,w]] of Object.entries(f.glyphs))if(!byGid.has(gid))byGid.set(gid,{cp:Number(cp),w})
-  const ordered=[...byGid.entries()].sort((a,b)=>a[0]-b[0])
-  const widths=ordered.map(([gid,{w}])=>gid+' ['+w+']').join(' ')
-  obj(id,'<< /Type /Font /Subtype /Type0 /BaseFont /'+name+' /Encoding /Identity-H /DescendantFonts ['+(id+1)+' 0 R] /ToUnicode '+(id+4)+' 0 R >>')
-  obj(id+1,'<< /Type /Font /Subtype /CIDFontType2 /BaseFont /'+name+' /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor '+(id+2)+' 0 R /CIDToGIDMap /Identity /DW 1000 /W ['+widths+'] >>')
-  obj(id+2,'<< /Type /FontDescriptor /FontName /'+name+' /Flags 32 /FontBBox ['+f.bbox.join(' ')+'] /ItalicAngle 0 /Ascent '+f.ascent+' /Descent '+f.descent+' /CapHeight 730 /StemV 80 /FontFile2 '+(id+3)+' 0 R >>')
-  const bytes=dec(f.b64);stream(id+3,'/Length1 '+bytes.length,bytes)
-  const cmap=['/CIDInit /ProcSet findresource begin','12 dict begin begincmap','/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def','/CMapName /Identity-UCS def /CMapType 2 def','1 begincodespacerange <0000> <FFFF> endcodespacerange']
-  for(let i=0;i<ordered.length;i+=100){const part=ordered.slice(i,i+100);cmap.push(part.length+' beginbfchar',...part.map(([g,{cp}])=>'<'+hex(g)+'> <'+hex(cp)+'>'),'endbfchar')}
-  cmap.push('endcmap CMapName currentdict /CMap defineresource pop end end');stream(id+4,'',enc.encode(cmap.join('\n')))
- }
- font('bold',6,'DejaVuSerif-Bold');font('regular',11,'DejaVuSans')
- const xref=length;push('xref\n0 16\n0000000000 65535 f \n');for(let i=1;i<16;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
- push('trailer\n<< /Size 16 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n')
- const result=new Uint8Array(length);let pos=0;for(const b of chunks){result.set(b,pos);pos+=b.length}return result
+ return renderAwardPdf({kind:'achievement',subject:c.subject,name:c.name,school:c.school,region:c.region,district:c.district,detail:c.detail,role:c.role,correct:c.correct,total:c.total,id:c.id,date:c.issued_date,qr:specialAwardQr('https://t.me/topmenejerbot?start=verify_'+c.id)})
 }
 
 async function ensureSpecialCertificates(env:Env){
