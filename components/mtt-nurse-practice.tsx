@@ -1,5 +1,8 @@
 'use client'
-import { useState } from 'react'
+import {useState,useRef,useLayoutEffect} from 'react'
+import {usePracticeDraft} from '@/lib/practice-draft'
+import PracticeDraftCard from '@/components/practice-draft-card'
+
 import { NURSE_QUESTIONS, type NurseQuestion } from '@/lib/mtt-nurse-bank'
 
 const card = 'platform-card p-4 sm:p-5 space-y-3'
@@ -23,24 +26,29 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
   const [finished, setFinished] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [label, setLabel] = useState('')
+  const attemptId=useRef(''),started=useRef(0)
+  const {draft,ready:draftReady,saved,save:saveDraft,clear:clearDraft}=usePracticeDraft<NurseQuestion,{label:string}>('mtt-nurse')
+  useLayoutEffect(()=>{if(!draftReady||!questions.length||finished)return;const selections:Record<number,number>={};questions.forEach((q,i)=>{if(answers[q.id]!==undefined)selections[i]=answers[q.id]});saveDraft({questions,answers:selections,index,selection:{label},attemptId:attemptId.current,elapsedSec:Math.max(0,Math.round((Date.now()-started.current)/1000)),retry:false,savedAt:Date.now()})},[draftReady,questions,answers,index,label,finished,saveDraft])
+  function resumeDraft(){if(!draft)return;const converted:Record<string,number>={};draft.questions.forEach((q,i)=>{if(draft.answers[i]!==undefined)converted[q.id]=draft.answers[i]});setQuestions(draft.questions);setAnswers(converted);setIndex(draft.index);setLabel(typeof draft.selection?.label==='string'?draft.selection.label:'Saqlangan mashq');setFinished(false);setShowAll(false);attemptId.current=draft.attemptId;started.current=Date.now()-draft.elapsedSec*1000}
   const total = questions.length
   const answered = questions.filter(q => answers[q.id] !== undefined).length
   const correct = questions.filter(q => answers[q.id] === q.answer).length
   const missed = questions.filter(q => answers[q.id] !== q.answer)
   const current = questions[index]
   const start = (items: NurseQuestion[], name: string) => {
-    setQuestions(items); setAnswers({}); setIndex(0); setFinished(false); setShowAll(false); setLabel(name)
+    if(!draftReady)return;if(items.length&&draft&&!finished&&!questions.length&&!confirm('Saqlangan test o‘rniga yangisini boshlaysizmi?'))return;
+    attemptId.current=crypto.randomUUID();started.current=Date.now();setQuestions(items); setAnswers({}); setIndex(0); setFinished(false); setShowAll(false); setLabel(name)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const reset = () => start([], '')
   const submit = () => {
     if (answered < total && !window.confirm(`${total - answered} ta javobsiz savol bor. Yakunlaysizmi?`)) return
-    setFinished(true); window.scrollTo({ top: 0, behavior: 'smooth' })
+    clearDraft(attemptId.current);setFinished(true); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return <section className="inner-flow pb-8">
     <button type="button" className={secondary + ' w-fit'} onClick={() => {
-      if (!total || finished || window.confirm('Sinovdan chiqasizmi?')) onBack()
+      if (!total || finished || window.confirm(saved===false?'Saqlash imkoni bo‘lmadi. Testdan chiqasizmi?':'Testni saqlab chiqasizmi? Keyin davom ettirish mumkin.')) onBack()
     }}>← Maktabgacha ta’lim</button>
     <div className="brand-hero p-5">
       <p className="hero-muted text-sm">MTT · Kasbiy tayyorgarlik</p>
@@ -49,6 +57,7 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
       <p className="mt-2 text-sm hero-muted">{NURSE_QUESTIONS.length} ta savol · 4 variant</p>
     </div>
     <p className="rounded-xl border bg-muted p-3 text-sm text-muted-foreground">Javob kaliti AI tomonidan tuzilgan, rasmiy kalit bilan tasdiqlanmagan. Natija shaxsiy mashq uchun, umumiy reyting va sertifikatga hisoblanmaydi.</p>
+    {!total&&draft&&<PracticeDraftCard description={draft.selection?.label??'Hamshira mashqi'} answered={Object.keys(draft.answers).length} total={draft.questions.length} onResume={resumeDraft} onDiscard={()=>clearDraft()}/>} {total>0&&!finished&&<p className="text-xs text-muted-foreground" role="status">{saved===false?'Qurilmada saqlab bo‘lmadi.':saved?'Javoblar qurilmada saqlanmoqda.':''}</p>}
     {!total ? <>
       <button type="button" className={action + ' w-full'} onClick={() => start(sample(NURSE_QUESTIONS, 30), '30 ta aralash savol')}>30 ta aralash testni boshlash</button>
       <h2 className="text-lg font-bold">Barcha savollar — ketma-ket variantlar</h2>

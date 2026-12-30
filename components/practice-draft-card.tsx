@@ -1,0 +1,4 @@
+'use client'
+export default function PracticeDraftCard({description,answered,total,onResume,onDiscard}:{description:string;answered:number;total:number;onResume:()=>void;onDiscard:()=>void}){
+ return <section className="platform-card space-y-3 p-4" aria-label="Saqlangan mashq"><div><h2 className="font-bold text-primary">Tugallanmagan test</h2><p className="mt-1 text-sm">{description} · {answered}/{total} ta bajarilgan</p></div><div className="inner-progress" role="progressbar" aria-label="Saqlangan javoblar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><div style={{width:100*answered/total+'%'}}/></div><div className="flex gap-2"><button type="button" className="platform-action flex-1" onClick={onResume}>Davom ettirish</button><button type="button" className="platform-secondary" onClick={()=>{if(confirm('Saqlangan testni o‘chirasizmi?'))onDiscard()}}>O‘chirish</button></div></section>
+}
