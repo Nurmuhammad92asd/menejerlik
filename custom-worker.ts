@@ -14,7 +14,7 @@ import { SCHOOL_SUBJECTS, schoolSubjects, schoolSubjectPool, readSchoolSelection
 import { aiApi, generateDailyPractice, configured as aiConfigured, sharedReady as aiSharedReady, dailyConfigured as aiDailyConfigured, type OmniRouteEnv } from './lib/omniroute';
 import { bankPractice } from './lib/ai-bank-fallback';
 import { DurableObject } from 'cloudflare:workers';
-import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions, attestationBank } from './lib/attestation-practice';
+import { ATTESTATION_TRACKS, attestationTrack, createAttestationQuestions, attestationBank, isAttestationPart, ATTESTATION_PART_LABELS } from './lib/attestation-practice';
 import { GROUP_MATH_BANK, sampleMathQuestions } from './lib/group-math-bank';
 import { takePreschoolQuestions } from './lib/preschool-practice';
 import { ENGLISH_LEVELS, GROUP_ENGLISH_BANK, getEnglishLevel } from './lib/group-english-bank';
@@ -2171,7 +2171,7 @@ function appAwardLabel(a:AwardAttempt){
   const topic=a.topic_id&&subjects.length===1?getPracticeTopics(grade,subjects[0]).find(t=>t.id===a.topic_id)?.title:null
   return grade+'-sinf · '+title+(topic?' · '+topic:'')
  }
- if(parts[0]==='teacher'||parts[0]==='mtt-teacher'){const t=attestationTrack(parts[1]);if(t&&((parts[0]==='teacher'&&t.area==='school')||(parts[0]==='mtt-teacher'&&t.area==='preschool')))return 'Attestatsiya · '+t.title}
+ if(parts[0]==='teacher'||parts[0]==='mtt-teacher'){const t=attestationTrack(parts[1]);if(t&&((parts[0]==='teacher'&&t.area==='school')||(parts[0]==='mtt-teacher'&&t.area==='preschool'))){const part=a.topic_id?.startsWith('attestation-part:')?a.topic_id.slice(17):null;return 'Attestatsiya · '+t.title+(isAttestationPart(part)?' · '+ATTESTATION_PART_LABELS[part]:'')}}
  return null
 }
 async function queueAppAward(env:Env,id:string,a:AwardAttempt){
@@ -2899,7 +2899,7 @@ async function scheduledGroups(env:Env,date:string){
 async function rankedPracticeApi(request:Request,env:Env){
  const auth=await authenticateMiniAppUser(request,env)
  if(!auth?.access.phoneVerified)return Response.json({success:false,error:'Telegram telefon tasdiqlanishi kerak'},{status:401})
- let body:{attemptId?:string;kind?:string;grade?:number;subjects?:SchoolSubject[];topicId?:string|null;track?:string;answers?:{id:string;option:string|null}[];durationSec?:number}
+ let body:{attemptId?:string;kind?:string;grade?:number;subjects?:SchoolSubject[];topicId?:string|null;track?:string;part?:unknown;answers?:{id:string;option:string|null}[];durationSec?:number}
  try{body=await request.json()}catch{return Response.json({success:false},{status:400})}
  if(!body||typeof body.attemptId!=='string'||!/^[-a-f0-9]{36}$/.test(body.attemptId)||!Array.isArray(body.answers)||![30,50].includes(body.answers.length)||!body.answers.every(a=>a&&typeof a.id==='string'&&(a.option===null||typeof a.option==='string'))||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
  let bank:Question[]=[],category='',topic:string|null=null
@@ -2912,7 +2912,10 @@ async function rankedPracticeApi(request:Request,env:Env){
  }else if(body.kind==='attestation'){
   const track=typeof body.track==='string'?attestationTrack(body.track):undefined
   if(!track)return Response.json({success:false},{status:400})
-  bank=attestationBank(track.id);category=(track.area==='school'?'teacher:':'mtt-teacher:')+track.id
+  const trackBank=attestationBank(track.id),requested=body.part
+  if(requested!==undefined&&requested!==null){if(!isAttestationPart(requested)||body.answers.length!==30)return Response.json({success:false,error:'Bo‘lim sinovi noto‘g‘ri.'},{status:400});bank=trackBank.filter(q=>q.part===requested);topic='attestation-part:'+requested}
+  else{bank=trackBank;const ids=new Set(body.answers.map(a=>a.id)),expected=body.answers.length===50?[35,5,10]:[21,3,6];if(['specialty','standard','skill'].some((p,i)=>trackBank.filter(q=>q.part===p&&ids.has(q.id)).length!==expected[i]))return Response.json({success:false,error:'Aralash sinov bo‘limlari noto‘g‘ri.'},{status:400})}
+  category=(track.area==='school'?'teacher:':'mtt-teacher:')+track.id
  }else return Response.json({success:false},{status:400})
  const map=new Map(bank.map(q=>[q.id,q]))
  if(body.answers.some(a=>!map.has(a.id)||a.option!==null&&!map.get(a.id)!.options.includes(a.option)))return Response.json({success:false,error:'Savol yoki javob bankda topilmadi.'},{status:400})

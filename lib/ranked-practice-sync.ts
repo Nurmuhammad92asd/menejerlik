@@ -1,7 +1,8 @@
+import type {AttestationPart} from '@/lib/attestation-practice'
 import {getInitData,getTelegramUser} from '@/lib/telegram'
 
 type Answer={id:string;option:string|null}
-export type RankedAttempt={attemptId:string;answers:Answer[];durationSec:number}&({kind:'student';grade:number|null;subjects:string[];topicId:string|null}|{kind:'attestation';track:string})
+export type RankedAttempt={attemptId:string;answers:Answer[];durationSec:number}&({kind:'student';grade:number|null;subjects:string[];topicId:string|null}|{kind:'attestation';track:string;part?:AttestationPart|null})
 export type SyncResult='synced'|'queued'|'failed'|'guest'
 const prefix='bilim-ranked-pending-v1:'
 function key(){const id=getTelegramUser()?.id;return id&&getInitData()?prefix+id:null}

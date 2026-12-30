@@ -1,3 +1,4 @@
+import { ATTESTATION_SCENARIOS } from './attestation-scenarios'
 import { expandBank } from './bank-expansion'
 import { MTT_UPLOADED_BANK, MTT_UPLOADED_KEY } from './mtt-uploaded-bank'
 import type { Question } from './quiz-data'
@@ -326,7 +327,10 @@ Ijobiy mustahkamlash|Kerakli xatti-harakatdan keyin uni kuchaytiruvchi oqibat be
 Sensor ortiqcha yuklanish|Sezgi qo‘zg‘atuvchilari bolaning ishlov berish imkonidan oshib ketishi`
 }
 
-type Part='specialty'|'standard'|'skill'
+export type AttestationPart='specialty'|'standard'|'skill'
+type Part=AttestationPart
+export const ATTESTATION_PART_LABELS:Record<AttestationPart,string>={specialty:'Mutaxassislik',standard:'Kasb standarti',skill:'Pedagogik mahorat'}
+export function isAttestationPart(value:unknown):value is AttestationPart{return value==='specialty'||value==='standard'||value==='skill'}
 type AttQuestion=Question & {part:Part}
 function q(id:string,text:string,options:string[],answer:number,explanation:string,part:Part='specialty'):AttQuestion{
  return {id,question:text,options,answer,explanation,level:part==='skill'?'case':'medium',topicId:'attestation-'+part,part}
@@ -431,6 +435,7 @@ export function attestationBank(id:string):AttQuestion[]{
  const existing=attestationCache.get(id);if(existing)return existing
  const parts:[Part,Question[],number][]=[['specialty',specialty(id),210],['standard',caseBank(t.area,'standard'),30],['skill',caseBank(t.area,'skill'),60]]
  const bank=parts.flatMap(([part,items,target])=>expandBank(items,id+'-'+part,target).map(x=>({...x,id:id+'-'+part+'-'+x.id,part})))
+ for(const part of ['standard','skill'] as const){const cases=ATTESTATION_SCENARIOS[t.area][part];cases.forEach(([stem,correct,...wrong],i)=>bank.push(q(id+'-'+part+'-scenario-v1-'+i,stem,[correct,...wrong],0,'Maqbul yondashuv: '+correct+'.',part)))}
  if(id==='mtt-tarbiyachi'){
   const norm=(s:string)=>s.toLowerCase().replace(/[’‘ʻʼ']/g,"'").replace(/\s+/g,' ').trim()
   const seen=new Set(bank.map(item=>norm(item.question)))
@@ -442,10 +447,11 @@ export function attestationBank(id:string):AttQuestion[]{
  }
  attestationCache.set(id,bank);return bank
 }
-export function createAttestationQuestions(id:string,size:30|50=30):AttQuestion[]{
+export function createAttestationQuestions(id:string,size:30|50=30,part?:AttestationPart|null):AttQuestion[]{
  const t=attestationTrack(id);if(!t)return []
  const bank=attestationBank(id),spec=shuffle(bank.filter(q=>q.part==='specialty')),standard=shuffle(bank.filter(q=>q.part==='standard')),skill=shuffle(bank.filter(q=>q.part==='skill'))
- const [a,b,c]=size===50?[35,5,10]:[21,3,6]
+ if(part&&(!isAttestationPart(part)||size!==30))return []
+ const [a,b,c]=part?part==='specialty'?[30,0,0]:part==='standard'?[0,30,0]:[0,0,30]:size===50?[35,5,10]:[21,3,6]
  if(spec.length<a||standard.length<b||skill.length<c)return []
  // keep stages explicit; shuffle the variant options for every attempt
  const uploaded=spec.filter(q=>q.id.startsWith('mtt-tarbiyachi-uploaded-')),original=spec.filter(q=>!q.id.startsWith('mtt-tarbiyachi-uploaded-'))
