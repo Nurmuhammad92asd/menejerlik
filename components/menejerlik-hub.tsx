@@ -8,6 +8,7 @@ import {MATERIAL_MODULES,type MaterialFile,type MaterialTopic,type MaterialModul
 import {getTelegramUser,getInitData,getWebApp} from '@/lib/telegram'
 import {useHistory} from '@/hooks/use-history'
 import {learningSummary,normalizeReviewQueue,updateReviewQueue,isReviewQuestion,normalizeSkillEvidence,updateSkillEvidence,summarizeSkills,chooseFocus,type SkillEvidence,type SkillSummary,type StudyAttempt,type ReviewQuestion} from '@/lib/learning-progress'
+import RankedSyncNotice from '@/components/ranked-sync-notice'
 import MttCourseMaterials from '@/components/mtt-course-materials'
 import TechnicalCourseMaterials from '@/components/technical-course-materials'
 
@@ -217,6 +218,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
     <div className="directory-intro">{directorySector&&<button type="button" className="mb-3 text-sm font-semibold text-white" onClick={()=>{onDirectorySectorChange(null);setHomeQuery('')}}>← Barcha muassasalar</button>}<h1>{directorySector?institutionNames[directorySector]:'Ta’lim muassasasini tanlang'}</h1><p className="hero-muted">{directorySector?'Kerakli bo‘limni tanlang.':'Maktab, maktabgacha ta’lim yoki texnikum.'}</p></div>
   </div>
   <div className="space-y-3"><SearchField value={homeQuery} onChange={setHomeQuery} placeholder={directorySector?'Bo‘lim qidirish…':'Xizmat qidirish…'}/>{searchTerms.length>0&&<div className="space-y-2" aria-live="polite"><p className="text-sm font-medium text-muted-foreground">{searchResults.length} ta mos bo‘lim</p>{searchResults.length?searchResults.map(service=><ContentRow key={service.title} title={service.title} meta={service.meta} onClick={()=>{setHomeQuery('');if(serviceScopes[service.title])onDirectorySectorChange(serviceScopes[service.title]);service.open()}}/>):<EmptyNotice title="Mos bo‘lim topilmadi" description="Boshqa so‘z bilan qidiring."/>}</div>}</div>
+  <RankedSyncNotice/>
   {!searchTerms.length&&<>
   {!directorySector?<>
     <Section title="Ta’lim yo‘nalishlari"><div className="directory-sectors">{sectorCards.map(({id,Icon,description,tone})=><button type="button" className={clickable+' directory-sector flex w-full items-center gap-4 text-left'} onClick={()=>{onDirectorySectorChange(id);setHomeQuery('');window.scrollTo({top:0,behavior:'auto'})}} key={id}><span className={'grid size-14 shrink-0 place-items-center rounded-2xl '+tone}><Icon size={27}/></span><span className="min-w-0 flex-1"><b className="block text-base">{institutionNames[id]}</b><span className="mt-1 block text-sm text-muted-foreground">{description}</span></span><ChevronRight size={20}/></button>)}</div></Section>
