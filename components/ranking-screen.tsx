@@ -17,6 +17,8 @@ import {
   Zap,
 } from 'lucide-react'
 
+import {RankBadge,MetricTile,metricVisuals} from '@/components/achievement-ui'
+import {IconBadge} from '@/components/learning-icons'
 import { getInitData } from '@/lib/telegram'
 
 type RankingUser = {
@@ -225,7 +227,7 @@ export function RankingScreen({
           ERROR
       ====================================================== */}
 
-      {onSchoolRanking&&<button type="button" className="platform-card platform-card-button flex w-full items-center gap-3 p-4 text-left" onClick={onSchoolRanking}><span className="directory-feature-icon"><Trophy size={22}/></span><span className="min-w-0 flex-1"><b className="block">Hudud va muassasalar reytingi</b><span className="text-sm text-muted-foreground">Viloyatlar, tumanlar va ta’lim muassasalari</span></span><span aria-hidden="true">→</span></button>}
+      {onSchoolRanking&&<button type="button" className="platform-card platform-card-button flex w-full items-center gap-3 p-4 text-left" onClick={onSchoolRanking}><IconBadge visual={metricVisuals.location}/><span className="min-w-0 flex-1"><b className="block">Hudud va muassasalar reytingi</b><span className="text-sm text-muted-foreground">Viloyatlar, tumanlar va ta’lim muassasalari</span></span><span aria-hidden="true">→</span></button>}
       <div className="space-y-3 rounded-2xl border bg-card p-3">
         <label className="block text-sm font-semibold">Yo‘nalish
           <select className="mt-1 block w-full rounded-xl border bg-background p-2.5" value={direction} onChange={e=>{setData(null);setPage(1);setDirection(e.target.value)}}>
@@ -239,21 +241,19 @@ export function RankingScreen({
       </div>
 
       {error && (
-        <section className="rounded-3xl border border-red-200 bg-red-50 p-5">
+        <section className="achievement-error platform-card p-5" role="alert" data-tone="rose">
 
           <div className="flex items-start gap-3">
 
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card">
-              ⚠️
-            </div>
+            <IconBadge visual={metricVisuals.error}/>
 
             <div className="min-w-0 flex-1">
 
-              <h2 className="font-bold text-red-800">
+              <h2 className="font-bold achievement-error-text">
                 Reytingni yuklab bo‘lmadi
               </h2>
 
-              <p className="mt-1 text-sm leading-5 text-red-700">
+              <p className="mt-1 text-sm leading-5 achievement-error-text">
                 {error}
               </p>
 
@@ -262,7 +262,7 @@ export function RankingScreen({
                 onClick={() =>
                   loadRanking()
                 }
-                className="mt-3 rounded-xl bg-red-700 px-4 py-2 text-xs font-semibold text-white"
+                className="mt-3 platform-secondary text-xs"
               >
                 Qayta urinish
               </button>
@@ -369,7 +369,7 @@ export function RankingScreen({
 
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="achievement-podium">
 
                   {topThree[1] && (
                     <TopCard
@@ -382,7 +382,6 @@ export function RankingScreen({
                     <TopCard
                       user={topThree[0]}
                       place={1}
-                      primary
                     />
                   )}
 
@@ -413,13 +412,13 @@ export function RankingScreen({
                   </p>
 
                   <h2 className="mt-1 text-lg font-bold">
-                    TOP-30
+                    Ishtirokchilar
                   </h2>
 
                 </div>
 
                 <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
-                  {(page-1)*30+1}–{(page-1)*30+ranking.length} / {data?.totalUsers??0}
+                  {ranking.length?((page-1)*30+1)+'–'+((page-1)*30+ranking.length):'0'} / {data?.totalUsers??0}
                 </span>
 
               </div>
@@ -453,26 +452,26 @@ export function RankingScreen({
             {data?.me && (
               <section className="grid grid-cols-2 gap-3">
 
-                <StatCard
-                  icon="🔥"
+                <MetricTile
+                  kind="xp"
                   label="XP"
                   value={data.me.xp}
                 />
 
-                <StatCard
-                  icon="📝"
+                <MetricTile
+                  kind="tests"
                   label="Testlar"
                   value={data.me.tests}
                 />
 
-                <StatCard
-                  icon="🎯"
+                <MetricTile
+                  kind="best"
                   label="Eng yaxshi"
                   value={`${data.me.bestScore}%`}
                 />
 
-                <StatCard
-                  icon="📊"
+                <MetricTile
+                  kind="analytics"
                   label="O‘rtacha"
                   value={`${data.me.average}%`}
                 />
@@ -563,13 +562,7 @@ function MyPosition({
 
         <div className="flex items-center gap-4">
 
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-bold text-primary-foreground">
-
-            {rank > 0
-              ? `#${rank}`
-              : '—'}
-
-          </div>
+          <RankBadge rank={rank} large/>
 
           <div className="min-w-0 flex-1">
 
@@ -675,7 +668,7 @@ function RankingRow({
   return (
     <div
       className={[
-        'flex items-center gap-3 border-b p-4 last:border-b-0',
+        'achievement-ranking-row flex items-center gap-3 border-b p-4 last:border-b-0',
         isMe
           ? 'bg-primary/5'
           : '',
@@ -684,32 +677,13 @@ function RankingRow({
 
       {/* RANK */}
 
-      <div className="flex w-9 shrink-0 justify-center">
-
-        {user.rank <= 3 ? (
-          <Medal
-            className={[
-              'size-5',
-              user.rank === 1
-                ? 'text-yellow-500'
-                : user.rank === 2
-                  ? 'text-slate-400'
-                  : 'text-amber-600',
-            ].join(' ')}
-          />
-        ) : (
-          <span className="text-sm font-bold text-muted-foreground">
-            {user.rank}
-          </span>
-        )}
-
-      </div>
+      <RankBadge rank={user.rank}/>
 
       {/* AVATAR */}
 
       <div
         className={[
-          'flex size-10 shrink-0 items-center justify-center rounded-xl',
+          'achievement-person-avatar flex size-10 shrink-0 items-center justify-center rounded-xl',
           isMe
             ? 'bg-primary text-primary-foreground'
             : 'bg-secondary',
@@ -776,114 +750,17 @@ function RankingRow({
    TOP CARD
 ========================================================= */
 
-function TopCard({
-  user,
-  place,
-  primary = false,
-}: {
-  user: RankingUser
-  place: number
-  primary?: boolean
-}) {
-  return (
-    <div
-      className={[
-        'rounded-3xl border p-4 text-center shadow-sm',
-        primary
-          ? 'bg-primary text-primary-foreground'
-          : 'bg-card',
-      ].join(' ')}
-    >
-
-      <div
-        className={[
-          'mx-auto flex size-10 items-center justify-center rounded-xl',
-          primary
-            ? 'bg-white/10'
-            : 'bg-secondary',
-        ].join(' ')}
-      >
-
-        {place === 1 ? (
-          <Crown className="size-5" />
-        ) : (
-          <Medal className="size-5" />
-        )}
-
-      </div>
-
-      <p
-        className={[
-          'mt-2 text-xs font-bold',
-          primary
-            ? 'text-emerald-100'
-            : 'text-muted-foreground',
-        ].join(' ')}
-      >
-        {place}-o‘rin
-      </p>
-
-      <p className="mt-1 truncate text-sm font-bold">
-        {user.name}
-      </p>
-
-      <p
-        className={[
-          'mt-1 text-lg font-bold',
-          primary
-            ? 'text-primary-foreground'
-            : 'text-primary',
-        ].join(' ')}
-      >
-        {user.xp}
-      </p>
-
-      <p
-        className={[
-          'text-xs',
-          primary
-            ? 'text-emerald-100'
-            : 'text-muted-foreground',
-        ].join(' ')}
-      >
-        XP
-      </p>
-
-    </div>
-  )
+function TopCard({user,place}:{user:RankingUser;place:number}){
+ return <div className="achievement-podium-card" data-metal={place===1?'gold':place===2?'silver':'bronze'}>
+  <RankBadge rank={place} large/>
+  <p className="achievement-podium-name">{user.name}</p>
+  <p className="achievement-podium-xp">{user.xp.toLocaleString('uz-UZ')} <span>XP</span></p>
+ </div>
 }
 
 /* =========================================================
    STAT CARD
 ========================================================= */
-
-function StatCard({
-  icon,
-  label,
-  value,
-}: {
-  icon: string
-  label: string
-  value: string | number
-}) {
-  return (
-    <div className="rounded-2xl border bg-card p-4">
-
-      <div className="text-xl">
-        {icon}
-      </div>
-
-      <p className="mt-2 text-lg font-bold">
-        {value}
-      </p>
-
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-
-    </div>
-  )
-}
 
 /* =========================================================
    MINI STAT
@@ -935,9 +812,7 @@ function EmptyRanking() {
   return (
     <div className="rounded-3xl border bg-card px-6 py-12 text-center">
 
-      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-secondary text-2xl">
-        🏆
-      </div>
+      <div className="flex justify-center"><IconBadge visual={metricVisuals.rank} large/></div>
 
       <h3 className="mt-4 font-bold">
         Reyting hali bo‘sh
@@ -945,7 +820,7 @@ function EmptyRanking() {
 
       <p className="mt-2 text-sm leading-5 text-muted-foreground">
         Birinchi test natijalari
-        yuborilgach, TOP-30 shu yerda
+        yuborilgach, ishtirokchilar shu yerda
         ko‘rinadi.
       </p>
 
