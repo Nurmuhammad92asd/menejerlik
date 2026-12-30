@@ -1252,7 +1252,7 @@ export function MenejerlikApp() {
   }, [webApp])
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" data-institution={directorySector??(screen==='home'?undefined:navigation.educationType??undefined)}>
       <header className="app-header">
         <div className="app-header-inner">
           <button type="button" onClick={()=>{if(screen==='quiz'&&!confirm('Sinovni yakunlamasdan bosh sahifaga chiqasizmi?'))return;goHome()}} className="flex min-w-0 items-center gap-3 text-left" aria-label="Bilim AI bosh sahifasi">

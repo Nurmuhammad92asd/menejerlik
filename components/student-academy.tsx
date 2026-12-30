@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import {IconBadge,LearningGlyph,academyVisual,serviceVisual} from "@/components/learning-icons";
 import { GROUP_MATH_BANK, sampleMathQuestions } from "@/lib/group-math-bank";
 import { ENGLISH_LEVELS } from "@/lib/group-english-bank";
 import EnglishLevelPractice from "@/components/english-level-practice";
@@ -559,12 +560,12 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
                 Mantiq, matematika, PISA, ingliz tili, Prezident maktabi va olimpiada tayyorgarligini yagona ta’lim ekotizimida bosqichma-bosqich egalla.
               </p>
               <div className="sa-hero-actions">
-                <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("school-bank")}>📚 Sinflar va fan testlari</button>
-                <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}>🇬🇧 English Academy →</button>
-                <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}>📚 O‘qishni davom ettirish</button>
-                <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}>📐 Matematika testlari</button>
-                {onSchoolRanking && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onSchoolRanking}>🏆 Ta’lim reytingi</button>}
-                {onAI && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onAI}>🤖 AI mashqlari</button>}
+                <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("school-bank")}><span className="learning-action-label"><LearningGlyph visual={serviceVisual("Fan testlari")}/><span>Sinflar va fan testlari</span></span></button>
+                <button className="sa-action" style={{ width: "auto" }} onClick={() => setScreen("english")}><span className="learning-action-label"><LearningGlyph visual={academyVisual("english")}/><span>English Academy →</span></span></button>
+                <button className="sa-action secondary" style={{ width: "auto" }} onClick={openFoundation}><span className="learning-action-label"><LearningGlyph visual={serviceVisual("O‘qishni davom ettirish")}/><span>O‘qishni davom ettirish</span></span></button>
+                <button className="sa-action secondary" style={{ width: "auto" }} onClick={() => setScreen("math")}><span className="learning-action-label"><LearningGlyph visual={academyVisual("math")}/><span>Matematika testlari</span></span></button>
+                {onSchoolRanking && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onSchoolRanking}><span className="learning-action-label"><LearningGlyph visual={serviceVisual("Umumiy reyting")}/><span>Ta’lim reytingi</span></span></button>}
+                {onAI && <button className="sa-action secondary" style={{ width: "auto" }} onClick={onAI}><span className="learning-action-label"><LearningGlyph visual={serviceVisual("AI yordamchi")}/><span>AI mashqlari</span></span></button>}
               </div>
             </section>
 
@@ -580,7 +581,7 @@ export default function StudentAcademy({ onBack, onPisa, onLogic, onPresident, o
               <div className="sa-grid sa-grid-2">
                 {tracks.map((item) => (
                   <button key={item.id} type="button" className="sa-card sa-track" style={{ color: "inherit", textAlign: "left" }} onClick={() => openTrack(item.id)}>
-                    <div className="sa-track-icon">{item.icon}</div>
+                    <IconBadge visual={academyVisual(item.id)} large/>
                     <div className="sa-track-title">{item.title}</div>
                     <div className="sa-track-desc">{item.description}</div>
                     {item.id === "english" && <div className="sa-progress" role="progressbar" aria-label="Ingliz tili Foundation darslari" aria-valuemin={0} aria-valuemax={100} aria-valuenow={foundationProgress}><div style={{width:`${foundationProgress}%`}}/></div>}
