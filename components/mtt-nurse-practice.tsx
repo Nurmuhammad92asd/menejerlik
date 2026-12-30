@@ -1,4 +1,5 @@
 'use client'
+import {QuizProgress,QuizNavigator,QuizOutcome} from '@/components/quiz-ui'
 import {useState,useRef,useLayoutEffect} from 'react'
 import {useHistory} from '@/hooks/use-history'
 import {usePracticeDraft} from '@/lib/practice-draft'
@@ -78,9 +79,7 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
       <div className={card}>
         <h2 className="font-semibold">{label} · Natija</h2>
         <div className="text-4xl font-bold text-primary">{Math.round(correct / total * 100)}%</div>
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {[['To‘g‘ri', correct], ['Xato', answered - correct], ['Javobsiz', total - answered]].map(([name, value]) => <div key={name} className="rounded-xl bg-muted p-3"><b className="block text-xl">{value}</b><span className="text-xs">{name}</span></div>)}
-        </div>
+        <QuizOutcome total={total} answered={answered} correct={correct}/>
         <p role="status" className="text-sm text-muted-foreground">{saving?'Saqlanmoqda…':notice}</p><button type="button" disabled={saving} className={action + ' w-full'} onClick={reset}>Variantlar ro‘yxati</button>
         {!!missed.length && <button type="button" className={secondary + ' w-full'} disabled={saving} onClick={() => start(missed, 'Xatolar ustida ishlash')}>Xatolarni qayta ishlash ({missed.length})</button>}
       </div>
@@ -93,13 +92,12 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
       </div>)}
     </> : current && <>
       <div className={card}>
-        <div className="flex justify-between gap-2 text-sm text-muted-foreground"><b>{label} · {index + 1}/{total}</b><span>{answered} ta bajarildi</span></div>
-        <div className="inner-progress" role="progressbar" aria-label="Javoblar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><div style={{ width: answered / total * 100 + '%' }} /></div>
+        <QuizProgress index={index} total={total} answered={answered} label={label}/>
         <h2 className="text-lg font-semibold leading-relaxed break-words">{current.question}</h2>
         <div className="space-y-2">{current.options.map((option, i) => <button type="button" key={i} aria-pressed={answers[current.id] === i} className={'inner-option ' + (answers[current.id] === i ? 'inner-option-selected' : '')} onClick={() => setAnswers(a => ({ ...a, [current.id]: i }))}><span className="inner-option-letter">{'ABCD'[i]}</span><span className="flex-1 min-w-0 break-words">{option}</span></button>)}</div>
         <div className="flex gap-2"><button type="button" className={secondary + ' flex-1 disabled:opacity-40'} disabled={index === 0} onClick={() => setIndex(v => v - 1)}>← Oldingi</button>{index < total - 1 ? <button type="button" className={action + ' flex-1'} onClick={() => setIndex(v => v + 1)}>Keyingi →</button> : <button type="button" className={action + ' flex-1'} onClick={submit}>Yakunlash</button>}</div>
       </div>
-      <div className={card}><div className="inner-question-grid">{questions.map((q, i) => <button type="button" key={q.id} className="inner-question-number" aria-label={`${i + 1}-savol`} aria-current={i === index ? 'step' : undefined} data-answered={answers[q.id] !== undefined} onClick={() => setIndex(i)}>{i + 1}</button>)}</div><button type="button" className={secondary + ' w-full'} onClick={submit}>Testni topshirish</button></div>
+      <div className={card}><QuizNavigator index={index} answered={questions.map(q=>answers[q.id]!==undefined)} onChange={setIndex}/><button type="button" className={secondary + ' w-full'} onClick={submit}>Testni topshirish</button></div>
     </>}
   </section>
 }

@@ -1,4 +1,5 @@
 'use client'
+import {QuizOutcome} from '@/components/quiz-ui'
 
 import { useMemo, useState } from 'react'
 
@@ -240,65 +241,7 @@ export default function ResultScreen({
 
         <div className="p-5 sm:p-8">
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-
-            {/* TO‘G‘RI */}
-
-            <div className="rounded-2xl bg-green-50 dark:bg-green-950/30 p-4 text-center">
-
-              <div className="text-3xl font-bold text-green-600 dark:text-green-300">
-                {correct}
-              </div>
-
-              <div className="mt-1 text-sm font-semibold text-muted-foreground">
-                To‘g‘ri
-              </div>
-
-            </div>
-
-            {/* NOTO‘G‘RI */}
-
-            <div className="rounded-2xl bg-red-50 dark:bg-red-950/30 p-4 text-center">
-
-              <div className="text-3xl font-bold text-red-600 dark:text-red-300">
-                {wrong}
-              </div>
-
-              <div className="mt-1 text-sm font-semibold text-muted-foreground">
-                Noto‘g‘ri
-              </div>
-
-            </div>
-
-            {/* JAMI */}
-
-            <div className="rounded-2xl bg-accent p-4 text-center">
-
-              <div className="text-3xl font-bold text-primary">
-                {total}
-              </div>
-
-              <div className="mt-1 text-sm font-semibold text-muted-foreground">
-                Jami
-              </div>
-
-            </div>
-
-            {/* BALL */}
-
-            <div className="rounded-2xl bg-purple-50 dark:bg-purple-950/30 p-4 text-center">
-
-              <div className="text-3xl font-bold text-purple-600 dark:text-purple-300">
-                {score}
-              </div>
-
-              <div className="mt-1 text-sm font-semibold text-muted-foreground">
-                Ball
-              </div>
-
-            </div>
-
-          </div>
+          <QuizOutcome total={total} answered={total-unanswered} correct={correct}/><div className="mt-3 grid grid-cols-2 gap-2"><div className="platform-card p-3 text-center"><b className="block text-xl tabular-nums">{total}</b><span className="text-xs text-muted-foreground">Jami savol</span></div><div className="platform-card p-3 text-center"><b className="block text-xl tabular-nums">{score}</b><span className="text-xs text-muted-foreground">Ball</span></div></div>
 
           {/* ===================================================
               NATIJA

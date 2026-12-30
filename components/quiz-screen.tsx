@@ -1,4 +1,5 @@
 'use client'
+import {QuizProgress,QuizTimer} from '@/components/quiz-ui'
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock, Lightbulb, X } from 'lucide-react'
@@ -88,95 +89,14 @@ export function QuizScreen({
 
   if(!question)return <div className="flex min-h-[60vh] items-center justify-center p-6"><div className="text-center"><p className="text-lg font-semibold">Savollar topilmadi.</p>{onExit&&<button type="button" onClick={onExit} className="mt-4 rounded-xl px-5 py-3">Orqaga</button>}</div></div>
 
-  /*
-   * Timer foizi.
-   */
-  const timerPercentage =
-    Math.max(
-      0,
-      Math.min(
-        100,
-        (timeLeft /
-          QUESTION_TIME) *
-          100,
-      ),
-    )
-
-  const progress =
-    questions.length > 0
-      ? ((index + 1) /
-          questions.length) *
-        100
-      : 0
+  const answeredCount=answersRef.current.filter(a=>a.selected>=0).length+(selected!==null?1:0)
 
   const isAnswered =
     selected !== null
 
   return (
     <div className="mx-auto w-full max-w-3xl pb-10">
-      {/* Header */}
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <div>
-          <div className="text-sm opacity-70">
-            Savol
-          </div>
-
-          <div className="text-xl font-bold">
-            {index + 1}
-            <span className="mx-1 opacity-40">
-              /
-            </span>
-            {questions.length}
-          </div>
-        </div>
-
-        <div className="platform-card flex items-center gap-2 px-4 py-2 text-primary">
-          <Clock
-            className="h-5 w-5"
-            aria-hidden="true"
-          />
-
-          <span className="font-semibold tabular-nums">
-            {Math.floor(
-              timeLeft / 60,
-            )
-              .toString()
-              .padStart(2, '0')}
-            :
-            {(timeLeft % 60)
-              .toString()
-              .padStart(2, '0')}
-          </span>
-        </div>
-      </div>
-
-      {/* Progress */}
-      <div className="mb-6">
-        <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-primary transition-all"
-            style={{
-              width: `${progress}%`,
-            }}
-          />
-        </div>
-
-        <div className="text-xs opacity-60">
-          {Math.round(progress)}% bajarildi
-        </div>
-      </div>
-
-      {/* Timer progress */}
-      <div className="mb-6">
-        <div className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-          <div
-            className="h-full rounded-full bg-current transition-all"
-            style={{
-              width: `${timerPercentage}%`,
-            }}
-          />
-        </div>
-      </div>
+      <div className="platform-card quiz-time-header p-4 mb-4"><QuizProgress index={index} total={questions.length} answered={answeredCount}/><QuizTimer remaining={timeLeft} total={QUESTION_TIME}/></div>
 
       {/* Question */}
       <div className="mb-4 platform-card p-5">
@@ -205,7 +125,7 @@ export function QuizScreen({
               i === question.answer
 
             let className =
-              'w-full platform-card p-4 text-left transition'
+              'w-full quiz-answer-option'
 
             if (!isAnswered) {
               className +=
@@ -217,7 +137,7 @@ export function QuizScreen({
               isCorrect
             ) {
               className +=
-                ' border-green-500 bg-green-500/10'
+                ' quiz-answer-correct'
             }
 
             if (
@@ -226,7 +146,7 @@ export function QuizScreen({
               !isCorrect
             ) {
               className +=
-                ' border-red-500 bg-red-500/10'
+                ' quiz-answer-wrong'
             }
 
             return (
@@ -244,7 +164,7 @@ export function QuizScreen({
                 }
               >
                 <div className="flex items-start gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-bold">
+                  <div className="inner-option-letter">
                     {String.fromCharCode(
                       65 + i,
                     )}
@@ -280,7 +200,7 @@ export function QuizScreen({
       {/* Explanation */}
       {isAnswered &&
         question.explanation && (
-          <div className="mt-5 rounded-2xl border p-4">
+          <div className="mt-5 quiz-explanation p-4">
             <div className="mb-1 font-semibold">
               Izoh
             </div>
@@ -297,7 +217,7 @@ export function QuizScreen({
           <button
             type="button"
             onClick={()=>{stoppedRef.current=true;onExit()}}
-            className="rounded-2xl border px-5 py-3 font-medium"
+            className="platform-secondary"
           >
             Chiqish
           </button>
@@ -307,7 +227,7 @@ export function QuizScreen({
           type="button"
           disabled={!isAnswered}
           onClick={nextQuestion}
-          className="flex-1 rounded-2xl border px-5 py-3 font-bold disabled:cursor-not-allowed disabled:opacity-40"
+          className="platform-action flex-1 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {index ===
           questions.length - 1
