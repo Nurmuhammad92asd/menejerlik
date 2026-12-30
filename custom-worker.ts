@@ -148,7 +148,7 @@ interface TelegramUpdate {
   message?: TelegramMessage;
   channel_post?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
-  my_chat_member?: {chat:TelegramChat;from:TelegramUser;old_chat_member:{status:string};new_chat_member:{status:string}};
+  my_chat_member?: {chat:TelegramChat;from:TelegramUser;old_chat_member:{status:string};new_chat_member:{status:string;is_member?:boolean}};
 }
 
 interface TelegramMemberResult {
@@ -1078,14 +1078,16 @@ async function botStatistics(env:Env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_activity (telegram_id INTEGER PRIMARY KEY, last_seen INTEGER NOT NULL)').run();
   const now=Date.now();
   await ensureGroupSettings(env);
+  await ensureCertificateProfiles(env);
   const stats=await env.DB.prepare(`WITH activity AS (
     SELECT CAST(telegram_id AS TEXT) id,last_seen,0 AS from_group FROM bot_activity
     UNION ALL SELECT CAST(telegram_id AS TEXT),updated_at,0 FROM bot_users
     UNION ALL SELECT CAST(telegram_id AS TEXT),created_at,0 FROM attempts
-    UNION ALL SELECT CAST(user_id AS TEXT),answered_at,1 FROM group_quiz_votes WHERE user_id NOT GLOB '*[^0-9]*' AND CAST(user_id AS INTEGER)>0
-  ), people AS (SELECT id,MAX(last_seen) last_seen,MAX(from_group) from_group FROM activity WHERE id IS NOT NULL GROUP BY id)
+    UNION ALL SELECT CAST(telegram_id AS TEXT),updated_at,0 FROM users
+    UNION ALL SELECT CAST(user_id AS TEXT),registered_at,0 FROM special_certificate_profiles
+    UNION ALL SELECT CAST(user_id AS TEXT),answered_at,1 FROM group_quiz_votes
+  ), people AS (SELECT CAST(CAST(id AS INTEGER) AS TEXT) id,MAX(last_seen) last_seen,MAX(from_group) from_group FROM activity WHERE id IS NOT NULL AND id<>'' AND id NOT GLOB '*[^0-9]*' AND CAST(id AS INTEGER)>0 GROUP BY CAST(id AS INTEGER))
   SELECT COUNT(*) tracked,COALESCE(SUM(from_group),0) groupParticipants,COALESCE(SUM(last_seen>=?),0) day,COALESCE(SUM(last_seen>=?),0) week,COALESCE(SUM(last_seen>=?),0) month FROM people`).bind(now-86400000,now-7*86400000,now-30*86400000).first<{tracked:number;groupParticipants:number;day:number;week:number;month:number}>();
-  await ensureCertificateProfiles(env);
   const registered=await env.DB.prepare("SELECT COUNT(*) AS total FROM (SELECT CAST(telegram_id AS TEXT) AS id FROM bot_users WHERE phone IS NOT NULL AND LENGTH(TRIM(phone))>=7 UNION SELECT user_id AS id FROM special_certificate_profiles)").first<{total:number}>();
   let campaign:number|null=null;
   try { const c=await env.DB.prepare('SELECT COUNT(*) AS total FROM growth_campaign_starts').first<{total:number}>(); campaign=c?.total??0; } catch {}
@@ -1093,10 +1095,66 @@ async function botStatistics(env:Env) {
   try { const g=await env.DB.prepare('SELECT COUNT(*) AS total FROM group_test_settings WHERE enabled=1').first<{total:number}>(); groups=g?.total??0; } catch {}
   return {registered:registered?.total??0,totalUsers:stats?.tracked??0,groupParticipants:stats?.groupParticipants??0,day:stats?.day??0,week:stats?.week??0,month:stats?.month??0,groups,campaign};
 }
+// A chat membership total is audience reach, not a count of distinct humans.
+// Only recent counts obtained from the Telegram API while this bot is a member are included.
+const AUDIENCE_FRESH_MS=24*60*60*1000
+async function ensureAudienceTable(env:Env){
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS group_audience (
+    chat_id TEXT PRIMARY KEY,present INTEGER NOT NULL DEFAULT 1,member_count INTEGER,checked_at INTEGER NOT NULL DEFAULT 0,
+    next_check INTEGER NOT NULL DEFAULT 0,seen_at INTEGER NOT NULL DEFAULT 0
+  )`).run()
+}
+async function seedGroupAudience(env:Env){
+  await ensureAudienceTable(env);await ensureGroupSettings(env);await ensureAnnouncements(env)
+  await env.DB.prepare(`INSERT OR IGNORE INTO group_audience(chat_id) SELECT chat_id FROM (
+    SELECT chat_id FROM group_test_settings UNION SELECT chat_id FROM group_test_drafts UNION SELECT chat_id FROM group_quiet_policy
+    UNION SELECT chat_id FROM bot_announcement_subscriptions WHERE kind='group'
+  ) WHERE CAST(chat_id AS INTEGER)<0`).run()
+}
+async function observeGroupAudience(env:Env,chatId:number,present:boolean){
+  if(!Number.isSafeInteger(chatId)||chatId>=0)return
+  await ensureAudienceTable(env)
+  await env.DB.prepare(`INSERT INTO group_audience(chat_id,present,seen_at) VALUES(?,?,?)
+    ON CONFLICT(chat_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,
+    member_count=CASE WHEN excluded.present=0 OR group_audience.present=0 THEN NULL ELSE group_audience.member_count END,
+    checked_at=CASE WHEN excluded.present=0 OR group_audience.present=0 THEN 0 ELSE group_audience.checked_at END,
+    next_check=CASE WHEN excluded.present=0 OR group_audience.present=0 THEN 0 ELSE group_audience.next_check END`).bind(String(chatId),present?1:0,Date.now()).run()
+}
+async function refreshGroupAudience(env:Env){
+  await seedGroupAudience(env)
+  const now=Date.now(),rows=(await env.DB.prepare('SELECT chat_id,seen_at FROM group_audience WHERE present=1 AND next_check<=? ORDER BY next_check LIMIT 4').bind(now).all<{chat_id:string;seen_at:number}>()).results??[]
+  if(!rows.length)return
+  const me=await telegramRequest<{id:number}>(env,'getMe')
+  if(!me)return
+  await Promise.all(rows.map(async row=>{
+    // Per-chat lease: repeated cron invocations cannot overlap API checks.
+    const claim=await env.DB.prepare('UPDATE group_audience SET next_check=? WHERE chat_id=? AND present=1 AND next_check<=? AND seen_at=?').bind(now+10*60000,row.chat_id,now,row.seen_at).run()
+    if(!claim.meta.changes)return
+    const member=await telegramRequest<{status:string;is_member?:boolean}>(env,'getChatMember',{chat_id:row.chat_id,user_id:me.id})
+    if(member&&(member.status==='left'||member.status==='kicked'||member.status==='restricted'&&!member.is_member)){
+      await env.DB.prepare('UPDATE group_audience SET present=0,member_count=NULL,checked_at=0 WHERE chat_id=? AND present=1 AND seen_at=?').bind(row.chat_id,row.seen_at).run();return
+    }
+    if(!member)return
+    const count=await telegramRequest<number>(env,'getChatMemberCount',{chat_id:row.chat_id})
+    if(typeof count!=='number'||!Number.isSafeInteger(count)||count<1)return
+    // Telegram returns memberships including bots; exclude this bot only (other bots are unknown).
+    await env.DB.prepare('UPDATE group_audience SET member_count=?,checked_at=?,next_check=? WHERE chat_id=? AND present=1 AND seen_at=?').bind(Math.max(0,count-1),Date.now(),Date.now()+6*60*60000,row.chat_id,row.seen_at).run()
+  }))
+}
+async function sendAudienceStats(env:Env,chatId:number){
+  try{
+    const stats=await botStatistics(env)
+    await seedGroupAudience(env)
+    const reach=await env.DB.prepare('SELECT COALESCE(SUM(CASE WHEN checked_at>=? THEN member_count ELSE 0 END),0) AS memberships,COALESCE(SUM(CASE WHEN checked_at>=? AND member_count IS NOT NULL THEN 1 ELSE 0 END),0) AS counted,COUNT(*) AS known FROM group_audience WHERE present=1').bind(Date.now()-AUDIENCE_FRESH_MS,Date.now()-AUDIENCE_FRESH_MS).first<{memberships:number;counted:number;known:number}>()
+    const n=stats.totalUsers.toLocaleString('uz-UZ'),members=reach?.counted?String(reach.memberships.toLocaleString('uz-UZ')):reach?.known===0?'0':'hisoblanmoqda'
+    const suffix=reach&&reach.counted<reach.known?' (tekshirilgan guruhlar)':''
+    await sendMessage(env,chatId,'👥 <b>Jami foydalanuvchilar: '+n+'</b>\nBot, sayt/Mini App va guruh testlaridagi noyob hisoblar.\n\n👥 <b>Guruhlardagi jami a’zoliklar: '+members+'</b>'+suffix+'\nBir kishi bir nechta guruhda bo‘lishi mumkin.')
+  }catch{await sendMessage(env,chatId,'Statistika vaqtincha mavjud emas.')}
+}
 async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: number, intro?: string) {
   const status = await getAccessStatus(env, telegramUser.id);
   let countLine='';
-  try{const stats=await botStatistics(env);countLine='\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+' ta\n👥 Jami noyob foydalanuvchilar: '+stats.totalUsers.toLocaleString('uz-UZ')+' ta\n📊 Batafsil: /stats';}catch{}
+  try{const stats=await botStatistics(env);countLine='\n\n👥 Jami foydalanuvchilar: '+stats.totalUsers.toLocaleString('uz-UZ')+' ta';}catch{}
   if (!status.phoneVerified) {
     await sendMessage(env, chatId,
       "<b>🎓 BILIM AI — MENEJERLIK</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\n📚 Testlar, attestatsiya, olimpiada va AI yordamchi. Barcha bo‘limlar: /imkoniyatlar.\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
@@ -1305,14 +1363,9 @@ async function handleText(
       return;
 
     case "/stats":
-    case "/statistika": {
-      try {
-        const stats=await botStatistics(env);
-        const announcements=await announcementHealth(env);
-        await sendMessage(env,message.chat.id,'📊 <b>Platforma statistikasi</b>\n\n👥 Ro‘yxatdan o‘tganlar: '+stats.registered.toLocaleString('uz-UZ')+'\n👥 Jami noyob foydalanuvchilar: '+stats.totalUsers.toLocaleString('uz-UZ')+'\n🏆 Guruh testlarida qatnashganlar: '+stats.groupParticipants.toLocaleString('uz-UZ')+'\n🟢 Oxirgi 24 soatda faol: '+stats.day.toLocaleString('uz-UZ')+'\n📅 Oxirgi 7 kunda faol: '+stats.week.toLocaleString('uz-UZ')+'\n🎯 Haftalik maqsad: '+GROWTH_GOAL.toLocaleString('uz-UZ')+' ('+(stats.week/GROWTH_GOAL*100).toFixed(1)+'%)'+(stats.groups===null?'':'\n👥 Testlari yoqilgan guruhlar: '+stats.groups.toLocaleString('uz-UZ'))+(stats.campaign===null?'':'\n📣 Kampaniya havolasi orqali boshlaganlar: '+stats.campaign.toLocaleString('uz-UZ'))+'\n📅 Oxirgi 30 kunda faol: '+stats.month.toLocaleString('uz-UZ')+(announcements?'\n🔔 E’lonlarga obuna: '+announcements.subscribed.toLocaleString('uz-UZ')+'\n📨 Bugun yuborilgan e’lonlar: '+announcements.deliveredToday.toLocaleString('uz-UZ'):'')+'\n\nBot, Mini App va guruh testlaridagi qatnashchilar Telegram ID orqali bir marta hisoblanadi. Guruh a’zolari avtomatik ravishda ro‘yxatdan o‘tgan deb hisoblanmaydi.');
-      } catch { await sendMessage(env,message.chat.id,'Statistika vaqtincha mavjud emas.'); }
+    case "/statistika":
+      await sendAudienceStats(env,message.chat.id);
       return;
-    }
 
     case "/status":
       await handleStatus(
@@ -2634,6 +2687,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   if(change&&isGroup(change.chat)){
     await ensureGroupSettings(env)
     const newStatus=change.new_chat_member.status
+    try{await observeGroupAudience(env,change.chat.id,newStatus!=='left'&&newStatus!=='kicked'&&(newStatus!=='restricted'||change.new_chat_member.is_member===true))}catch(error){console.error('Group audience membership update failed',error)}
     if(!isAdmin(newStatus)){await ensureAnnouncements(env);await env.DB.prepare('UPDATE bot_announcement_subscriptions SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)).run();}
     if(!isAdmin(newStatus))await env.DB.batch([
       env.DB.prepare('UPDATE group_test_settings SET enabled=0 WHERE chat_id=?').bind(String(change.chat.id)),
@@ -2767,7 +2821,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   if(cb?.message&&isGroup(cb.message.chat)){await answerCallback(env,cb.id);return true}
   const msg=update.message
   if(msg&&isGroup(msg.chat)){
-    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting|elon|elon_yoq|elon_ochir|avto_yoq|avto_ochir|jim)(?:@(\w+))?(?:\s|$)/i)
+    const command=msg.text?.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting|stats|statistika|elon|elon_yoq|elon_ochir|avto_yoq|avto_ochir|jim)(?:@(\w+))?(?:\s|$)/i)
     if(!command)return true
     if(command[2]&&command[2].toLowerCase()!==BOT_USERNAME.toLowerCase())return true
     // Telegram marks anonymous group administrators by sender_chat equal to the group itself.
@@ -2776,6 +2830,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
     // Non-admin commands are silently ignored, including /start and /reyting.
     if(!anonymousAdmin&&(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id)))return true
+    try{await observeGroupAudience(env,msg.chat.id,true)}catch{}
+    if(['stats','statistika'].includes(command[1].toLowerCase())){await sendAudienceStats(env,msg.chat.id);return true}
     if(command[1].toLowerCase()==='reyting'){const view=groupRatingView();await showGroupAdminPanel(env,msg.chat.id,view);return true}
     if(command[1].toLowerCase()==='guruh_yordam'){
       await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n/start — yo‘nalish, sinf va fanlar (admin)\n/reyting — guruh reytinglari (admin)\n/stop — joriy testni to‘xtatish (admin)\n/guruh_test — test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n/elon_yoq — kunlik e’lonlarni yoqish (admin)\n/elon_ochir — e’lonlarni o‘chirish (admin)\n/avto_yoq — 09:00 dagi avtomatik testni yoqish\n/avto_ochir — avtomatik testni o‘chirish\n/jim — barcha avtomatik guruh xabarlarini o‘chirish\n\n30 savol, har biriga 60 soniya. Hech kim javob bermasa test pauza bo‘ladi.',groupStartKeyboard())
@@ -2972,7 +3028,7 @@ async function processTelegramUpdate(
     if(await groupUpdate(env,update)){
       if(update.poll_answer?.option_ids?.length)await trackBotActivity(env,update.poll_answer.user);
       else if(update.callback_query)await trackBotActivity(env,update.callback_query.from);
-      else if(update.message?.text&&!update.message.sender_chat){const command=update.message.text.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting)(?:@(\w+))?(?:\s|$)/i);if(command&&(!command[2]||command[2].toLowerCase()===BOT_USERNAME.toLowerCase()))await trackBotActivity(env,update.message.from);}
+      else if(update.message?.text&&!update.message.sender_chat){const command=update.message.text.trim().match(/^\/(start|guruh_test|guruh_sinov|stop|guruh_yordam|reyting|stats|statistika)(?:@(\w+))?(?:\s|$)/i);if(command&&(!command[2]||command[2].toLowerCase()===BOT_USERNAME.toLowerCase()))await trackBotActivity(env,update.message.from);}
       return;
     }
     if(update.message?.chat.type==='private')await trackBotActivity(env,update.message.from);
@@ -5722,6 +5778,7 @@ export default {
     // Keep legacy trigger dispatch during Cloudflare's propagation window.
     if (_controller.cron === "* * * * *") {
       const minute = new Date(_controller.scheduledTime).getUTCMinutes();
+      if(minute%5===0)ctx.waitUntil(refreshGroupAudience(env).catch(error=>console.error('Group audience refresh failed',error)));
       ctx.waitUntil(runTimedGroupClock(env));
       ctx.waitUntil(runSpecialCertificates(env).catch(error=>console.error('Special certificate dispatch failed',error)));
       ctx.waitUntil(runOlympiadAwards(env.DB,env.TELEGRAM_BOT_TOKEN).catch(error=>console.error('Olympiad award dispatch failed',error)));
