@@ -1,5 +1,5 @@
 'use client'
-import {School,Baby,Wrench,GraduationCap,BrainCircuit,Presentation,Calculator,Brain,Award,Trophy,UserRound,MapPin,HeartPulse,BriefcaseBusiness,BookOpenCheck,ClipboardList,ChartNoAxesCombined,Clock3,BadgeCheck,Languages,Atom,FlaskConical,Dna,Globe,ScrollText,Monitor,Music,Palette,Footprints,HandHeart,MessageCircle,Blocks,BookOpen,Scale,Coins,Compass,Star,Microscope,PenLine,ShieldCheck,type LucideIcon} from 'lucide-react'
+import {School,Baby,Wrench,GraduationCap,BrainCircuit,Presentation,Calculator,Brain,Award,Trophy,UserRound,MapPin,HeartPulse,BriefcaseBusiness,BookOpenCheck,ClipboardList,ChartNoAxesCombined,Clock3,BadgeCheck,Languages,Atom,FlaskConical,Dna,Globe,ScrollText,Monitor,Music,Palette,Footprints,HandHeart,MessageCircle,Blocks,BookOpen,Scale,Coins,Compass,Star,Microscope,PenLine,ShieldCheck,Store,type LucideIcon} from 'lucide-react'
 
 export type IconTone='school'|'preschool'|'technical'|'violet'|'gold'|'rose'|'neutral'
 export type LearningVisual={Icon:LucideIcon;tone:IconTone}
@@ -7,6 +7,7 @@ const v=(Icon:LucideIcon,tone:IconTone):LearningVisual=>({Icon,tone})
 export const institutionVisuals={school:v(School,'school'),preschool:v(Baby,'preschool'),technical:v(Wrench,'technical')}
 export const sectionVisuals={specialty:v(BookOpenCheck,'school'),standard:v(ShieldCheck,'technical'),skill:v(BrainCircuit,'violet')}
 const serviceVisuals:Record<string,LearningVisual>={
+ 'Bilim Market':v(Store,'gold'),
  'O‘quvchilar akademiyasi':v(GraduationCap,'school'),'Fan testlari':v(GraduationCap,'school'),'Maktab o‘qituvchilari':v(BookOpenCheck,'school'),'Fanlar va attestatsiya':v(BookOpenCheck,'school'),
  'MTT pedagoglari':v(Blocks,'preschool'),'Tarbiyachilar va pedagoglar':v(Blocks,'preschool'),'MTT hamshiralari':v(HeartPulse,'rose'),'Hamshiralar':v(HeartPulse,'rose'),
  'Shaxsiy kabinet':v(UserRound,'technical'),'Mening natijalarim':v(ChartNoAxesCombined,'technical'),'Shaxsiy natijalarim':v(ChartNoAxesCombined,'technical'),

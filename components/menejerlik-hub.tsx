@@ -16,6 +16,7 @@ import RankedSyncNotice from '@/components/ranked-sync-notice'
 import MttCourseMaterials from '@/components/mtt-course-materials'
 import TechnicalCourseMaterials from '@/components/technical-course-materials'
 
+const BilimMarket=dynamic(()=>import('@/components/bilim-market'),{loading:()=> <div className="platform-card p-4" role="status">Bilim Market yuklanmoqda…</div>})
 const PersonalCabinet=dynamic(()=>import('@/components/personal-cabinet'),{loading:()=> <div className="platform-card p-4">Yuklanmoqda…</div>})
 type Sector='school'|'preschool'|'technical'
 type Tab='tests'|'mentor'|'materials'|'live'|'results'|'profile'
@@ -79,7 +80,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
 
  const [reviewQueue,setReviewQueue]=useState<Q[]>([])
  const [evidence,setEvidence]=useState<SkillEvidence[]>([])
- const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false)
+ const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false),[marketOpen,setMarketOpen]=useState(false)
  const [query,setQuery]=useState(''),[session,setSession]=useState<Session|null>(null),[result,setResult]=useState<Result|null>(null)
  const [answers,setAnswers]=useState<Record<string,number>>({}),[idx,setIdx]=useState(0),[deadline,setDeadline]=useState(0),[now,setNow]=useState(Date.now()),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const started=useRef(0),finishing=useRef(false),didLaunch=useRef(false),seenHomeRequest=useRef(homeRequest)
@@ -105,7 +106,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
   try{const r=await fetch('/api/access',{headers:{'X-Telegram-Init-Data':data}});const j=await r.json();setGate(!r.ok?'error':j.access?.phoneVerified?'ok':'phone')}catch{setGate('error')}
  }
  useEffect(()=>{const s=read<Sector|null>('sector',null);if(s&&Object.hasOwn(sectors,s))setLastSector(s);setReady(true);void checkAccess()},[])
- useEffect(()=>{if(seenHomeRequest.current===homeRequest)return;seenHomeRequest.current=homeRequest;if(busy)return;if(session&&!confirm('Sinovni yakunlamasdan chiqasizmi?'))return;setSession(null);setResult(null);setCabinetOpen(false);onDirectorySectorChange(null);openDirectory()},[homeRequest])
+ useEffect(()=>{if(seenHomeRequest.current===homeRequest)return;seenHomeRequest.current=homeRequest;if(busy)return;if(session&&!confirm('Sinovni yakunlamasdan chiqasizmi?'))return;setSession(null);setResult(null);setCabinetOpen(false);setMarketOpen(false);onDirectorySectorChange(null);openDirectory()},[homeRequest])
  useEffect(()=>{
   if(!ready||sector)return
   if(gate==='checking')return
@@ -199,7 +200,9 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  const openTeacher=onTeacher??onLegacy,openMttTeacher=onMttTeacher??onLegacy
  function openCabinet(){setCabinetOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  function practiceFromCabinet(direction:string){setCabinetOpen(false);if(direction==='teacher'){onDirectorySectorChange('school');openTeacher()}else if(direction==='mtt-teacher'){onDirectorySectorChange('preschool');openMttTeacher()}else if(direction==='school'||direction==='preschool'||direction==='technical'){choose(direction)}else{onDirectorySectorChange('school');onStudent()}}
+ function openMarket(){setMarketOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  const services=[
+  {title:'Bilim Market',meta:'Ijodiy ishlar, auksion va buyurtmalar',keywords:'auksion savdo market mahsulot ijod loyiha sotib olish narx som',open:openMarket},
   {title:'O‘quvchilar akademiyasi',meta:'1–11-sinf · Matematika, fanlar va testlar',keywords:'maktab oquvchi matematika algebra geometriya fizika kimyo biologiya tarix ingliz tili ona tili sinf',open:onStudent},
   {title:'Maktab o‘qituvchilari',meta:'Fanlar bo‘yicha toifa attestatsiyasi',keywords:'oqituvchi pedagog toifa attestatsiya malaka fan',open:openTeacher},
   {title:'MTT pedagoglari',meta:'Tarbiyachi, psixolog va boshqa pedagoglar',keywords:'mtt tarbiyachi bogcha psixolog logoped musiqa attestatsiya 400',open:openMttTeacher},
@@ -220,7 +223,8 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  ]
  const searchTerms=searchable(homeQuery).split(/\s+/).filter(Boolean)
  const serviceScopes:Record<string,Sector>={'O‘quvchilar akademiyasi':'school','Maktab o‘qituvchilari':'school','MTT pedagoglari':'preschool','Maktab direktorlari':'school','Maktabgacha ta’lim':'preschool','MTT hamshiralari':'preschool','Texnikum':'technical','PISA':'school','Mantiq va IQ':'school','Prezident maktabi':'school','Respublika onlayn olimpiadasi':'school'}
- const searchResults=searchTerms.length?services.filter(service=>(!directorySector||serviceScopes[service.title]===directorySector||['Reyting','Muassasam va ro‘yxatdan o‘tish','Sertifikatlarim','Shaxsiy kabinet'].includes(service.title))&&searchTerms.every(term=>searchable(service.title+' '+service.meta+' '+service.keywords).includes(term))):[]
+ const searchResults=searchTerms.length?services.filter(service=>(!directorySector||serviceScopes[service.title]===directorySector||['Reyting','Muassasam va ro‘yxatdan o‘tish','Sertifikatlarim','Shaxsiy kabinet','Bilim Market'].includes(service.title))&&searchTerms.every(term=>searchable(service.title+' '+service.meta+' '+service.keywords).includes(term))):[]
+ if(marketOpen)return <BilimMarket initialSector={directorySector} onBack={()=>setMarketOpen(false)} onProfile={()=>{setMarketOpen(false);onSchoolRanking()}}/>
  if(cabinetOpen)return <PersonalCabinet onBack={()=>setCabinetOpen(false)} onProfile={onSchoolRanking} onCertificate={openCertificate} onRanking={onRanking} onPractice={practiceFromCabinet}/>
  if(!sector&&!session&&!result)return <section className="hub-directory">
   <div className="brand-hero directory-lead">
@@ -233,6 +237,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
     <Section title="Ta’lim yo‘nalishlari"><div className="directory-sectors">{sectorCards.map(({id,description})=><button type="button" data-tone={id} className={clickable+' directory-sector flex w-full items-center gap-4 text-left'} onClick={()=>{onDirectorySectorChange(id);setHomeQuery('');window.scrollTo({top:0,behavior:'auto'})}} key={id}><IconBadge visual={institutionVisuals[id]} large/><span className="min-w-0 flex-1"><b className="block text-base">{institutionNames[id]}</b><span className="mt-1 block text-sm text-muted-foreground">{description}</span></span><ChevronRight size={20}/></button>)}</div></Section>
     {lastSector&&<ContentRow title="O‘qishni davom ettirish" meta={institutionNames[lastSector]+' · '+sectors[lastSector]} onClick={()=>choose(lastSector)}/>}
     <Section title="Shaxsiy kabinet"><ContentRow title="Mening natijalarim" meta="Test tarixi, guruh reytingi va tavsiyalar" onClick={openCabinet}/><ContentRow title={registration.status==='registered'?'Mening profilim':'Ro‘yxatdan o‘tish'} meta={registration.school??'Viloyat, tuman va muassasa'} onClick={onSchoolRanking}/><ContentRow title="Sertifikatlarim" meta="Sertifikatlarni olish va tekshirish" onClick={openCertificate}/><ContentRow title="Umumiy reyting" meta="Barcha yo‘nalishlar" onClick={onRanking}/></Section>
+    <Section title="Ijod va tadbirkorlik"><ContentRow title="Bilim Market" meta="Maktab, MTT va texnikum ijodiy auksioni" onClick={openMarket}/></Section>
     <Section title="Umumiy vositalar"><div className="directory-tools grid grid-cols-2 gap-3"><ServiceTile title="AI yordamchi" description="Savol va tushuntirishlar" onClick={onAI}/><ServiceTile title="Taqdimot yaratish" description="Slaydlar tayyorlash" onClick={onSlides}/></div></Section>
   </>:<>
     {directorySector==='school'&&<>
@@ -242,6 +247,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
     </>}
     {directorySector==='preschool'&&<Section title="MTT xodimlari"><ContentRow title="Direktorlar (mudiralar)" meta="Boshqaruv, darslar va kasbiy sinovlar" onClick={()=>choose('preschool')}/><ContentRow title="Tarbiyachilar va pedagoglar" meta="Tarbiyachi, psixolog, logoped va boshqa yo‘nalishlar" onClick={openMttTeacher}/><ContentRow title="Hamshiralar" meta="Kasbiy testlar" onClick={onNurse}/></Section>}
     {directorySector==='technical'&&<Section title="Texnikum yo‘nalishlari"><ContentRow title="Boshqaruv va kasbiy tayyorgarlik" meta="Dars materiallari, mavzular va sinovlar" onClick={()=>choose('technical')}/></Section>}
+    <Section title="Ijod va tadbirkorlik"><ContentRow title="Bilim Market" meta={institutionNames[directorySector]+' · auksion, mahsulot va buyurtmalar'} onClick={openMarket}/></Section>
     <Section title="Reyting va yutuqlar"><ContentRow title="Shaxsiy natijalarim" meta="Barcha ishlangan sinovlar" onClick={openCabinet}/><ContentRow title={institutionNames[directorySector]+' reytingi'} meta="Yo‘nalishlar bo‘yicha test natijalari" onClick={onRanking}/><ContentRow title="Hudud va muassasa reytingi" meta="Viloyat, tuman va respublika" onClick={onSchoolRanking}/><ContentRow title="Sertifikatlarim" meta="Shaxsiy sertifikatlar" onClick={openCertificate}/></Section>
   </>}
   </>}

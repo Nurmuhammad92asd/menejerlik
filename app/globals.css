@@ -554,3 +554,39 @@
 .cabinet-history-row{display:flex;align-items:flex-start;gap:9px;padding:10px 0;border-bottom:1px solid var(--border);min-width:0}
 .cabinet-history-row:last-of-type{border-bottom:0}
 @media(max-width:359px){.cabinet-history-row>.learning-icon{width:30px;height:30px}.cabinet-history-row>.learning-icon svg{width:17px;height:17px}.cabinet-week-chart{gap:4px}}
+
+/* Bilim Market – real-currency offer pilot, distinct from educational ranking. */
+.market-hero{padding:20px;min-width:0}.market-hero-icon{width:54px;height:54px;display:grid;place-items:center;background:#ffffff20;border-radius:16px;flex-shrink:0}
+.market-sectors,.market-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;padding:5px;border:1px solid var(--border);background:var(--card);border-radius:13px}
+.market-sectors button,.market-tabs button{min-width:0;min-height:44px;padding:6px 2px;border-radius:9px;color:var(--muted-foreground);font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.market-tabs button{display:flex;flex-direction:column;align-items:center;gap:3px}
+.market-sectors button[aria-pressed=true],.market-tabs button[aria-current=page]{background:var(--accent);color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.market-search{display:flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--muted-foreground)}
+.market-search input{flex:1;min-width:0;padding:10px 2px;background:transparent;color:var(--foreground);font-size:14px}
+.market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.market-card{overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.market-card-image{display:block;width:100%;text-align:left}
+.market-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--muted)}
+.market-photo-empty{display:grid;place-items:center;color:var(--tone-ink);background:var(--tone-bg)}
+.market-card-body{display:flex;flex-direction:column;gap:9px;padding:11px;flex:1;min-width:0}
+.market-card-body>.platform-secondary{margin-top:auto}
+.market-tag{display:inline-flex;align-items:center;min-height:23px;padding:3px 7px;font-size:10px;font-weight:650;border-radius:7px;background:var(--tone-bg,var(--muted));color:var(--tone-ink,var(--muted-foreground))}
+.market-heart{color:var(--primary);min-width:32px;min-height:32px;display:grid;place-items:center;border-radius:9px}
+.market-title{font-weight:750;font-size:14px;line-height:1.3;overflow-wrap:anywhere;margin-bottom:4px}
+.market-card-price{display:block;font-size:clamp(13px,3.6vw,18px);font-weight:800;color:var(--primary);margin:7px 0 4px;overflow-wrap:anywhere}
+.market-label{display:grid;gap:6px;font-size:13px;font-weight:650;min-width:0}
+.market-label input,.market-label textarea,.market-label select,.market-select{width:100%;min-height:44px;border:1px solid var(--input);border-radius:11px;padding:10px;background:var(--background);color:var(--foreground);font-weight:400}
+.market-label textarea{min-height:100px;resize:vertical}
+.market-location,.market-price-box{display:flex;align-items:center;gap:10px;background:var(--muted);border-radius:12px;padding:12px}
+.market-price-box{align-items:flex-start;flex-direction:column;gap:5px}
+.market-price-box>span,.market-price-box>small{font-size:12px;color:var(--muted-foreground)}
+.market-price-box>strong{font-size:26px;color:var(--primary);font-variant-numeric:tabular-nums}
+.market-upload{border:1px dashed var(--input);border-radius:12px;padding:12px;text-align:center;display:grid;gap:8px}
+.market-upload label{display:grid;gap:8px;justify-items:center;cursor:pointer;font-weight:650}
+.market-upload small{font-size:11px;color:var(--muted-foreground);font-weight:400}
+.market-upload input{max-width:100%;font-size:12px}
+.market-upload img{width:100%;max-height:210px;object-fit:contain;border-radius:9px}
+.market-rank{display:flex;gap:9px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.market-rank>b{display:grid;place-items:center;min-width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--primary)}
+@media(min-width:700px){.market-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:359px){.market-grid{gap:7px}.market-card-body{padding:8px}.market-title{font-size:13px}.market-sectors button{font-size:10px}}

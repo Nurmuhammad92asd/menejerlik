@@ -1,3 +1,4 @@
+import { marketApi } from './lib/market-api';
 import { getPracticeTopics } from './lib/school-topic-bank';
 import { combinedRanking } from './lib/combined-ranking';
 import { readGroupRatingPage } from './lib/group-rating-page';
@@ -91,6 +92,7 @@ interface Env extends OmniRouteEnv {
   GROUP_QUIZ_CLOCK?: DurableObjectNamespace;
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  MARKET_ADMIN_TELEGRAM_ID?: string;
 
 }
 
@@ -5685,6 +5687,17 @@ export default {
         if(getInitData(request)&&!auth)return json({success:false,error:"Telegram seansi eskirgan. Botni qayta oching."},401);
         return await combinedRanking(request,env.DB,auth?String(auth.user.id):null);
       }catch(error){console.error("Combined ranking request failed",error);return json({success:false,error:"Reyting vaqtincha mavjud emas."},503)}
+    }
+    if(url.pathname==="/api/market"){
+      try {
+        const auth=await authenticateMiniAppUser(request,env);
+        if(!auth?.access.phoneVerified)return json({error:"Auksion uchun botda telefon raqamingizni tasdiqlang."},401);
+        const owner=await pisaOwner(String(auth.user.id),env.TELEGRAM_BOT_TOKEN);
+        await ensureSchoolRanking(env.DB);
+        const member=await getEducationMember(env.DB,owner);
+        const admin=String(auth.user.id)===(env.MARKET_ADMIN_TELEGRAM_ID||env.AI_ADMIN_TELEGRAM_ID);
+        return await marketApi(request,env.DB,{owner,admin,member});
+      } catch(error){console.error("Market error",error);return json({error:"Bilim Market vaqtincha mavjud emas."},503)}
     }
     if(url.pathname==="/api/school-ranking"){
       try{
