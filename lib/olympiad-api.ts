@@ -109,6 +109,22 @@ export async function runOlympiadAwards(db:D1Database,token:string){
  for(const a of rows)await deliverAward(db,token,a)
 }
 
+// Personal gallery: only the authenticated entrant's finalized awards.
+export async function listOlympiadAwards(db:D1Database,id:string,page:number,size:number){
+ await ensureOlympiad(db)
+ const now=Date.now()
+ const rows=(await db.prepare(`SELECT a.*,d.state AS delivery FROM olympiad_attempts a LEFT JOIN olympiad_award_delivery d ON d.code=a.code
+  WHERE a.user_id=? AND a.submitted_at IS NOT NULL AND a.code IS NOT NULL
+  AND (CAST(strftime('%s',a.week||'T00:00:00Z') AS INTEGER)*1000+(a.stage-1)*86400000+61200000)<=?
+  ORDER BY a.week DESC,a.stage DESC LIMIT ? OFFSET ?`).bind(id,now,size+1,(page-1)*size).all<Attempt&{delivery:string|null}>()).results??[]
+ const items=[]
+ for(const row of rows.slice(0,size)){
+  if(now<stageEnd(row.week,row.stage))continue
+  const c=await certificateData(db,row)
+  if(c)items.push({id:c.code,kind:'olympiad',subject:c.track,name:c.name,school:c.school,region:c.region,district:c.district,correct:c.score,total:c.total,rank:c.rank,stage:c.stage,date:c.week,issued:row.delivery==='sent',preview:true})
+ }
+ return {items,hasNext:rows.length>size}
+}
 export async function olympiadVerify(request:Request,db:D1Database){
  const code=new URL(request.url).searchParams.get('code')??''
  if(!/^[a-f0-9]{32}$/.test(code))return err('Sertifikat kodi noto‘g‘ri',404)
@@ -187,3 +203,4 @@ export async function olympiadApi(request:Request,db:D1Database,id:string,direct
  }
  return err('Noma’lum amal')
 }
+

@@ -17,6 +17,7 @@ import MttCourseMaterials from '@/components/mtt-course-materials'
 import TechnicalCourseMaterials from '@/components/technical-course-materials'
 
 const BilimMarket=dynamic(()=>import('@/components/bilim-market'),{loading:()=> <div className="platform-card p-4" role="status">Bilim Market yuklanmoqda…</div>})
+const CertificateGallery=dynamic(()=>import('@/components/certificate-gallery'),{loading:()=> <div className="platform-card p-4">Sertifikatlar yuklanmoqda…</div>})
 const PersonalCabinet=dynamic(()=>import('@/components/personal-cabinet'),{loading:()=> <div className="platform-card p-4">Yuklanmoqda…</div>})
 type Sector='school'|'preschool'|'technical'
 type Tab='tests'|'mentor'|'materials'|'live'|'results'|'profile'
@@ -80,7 +81,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
 
  const [reviewQueue,setReviewQueue]=useState<Q[]>([])
  const [evidence,setEvidence]=useState<SkillEvidence[]>([])
- const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false),[marketOpen,setMarketOpen]=useState(false)
+ const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false),[marketOpen,setMarketOpen]=useState(false),[certificatesOpen,setCertificatesOpen]=useState(false)
  const [query,setQuery]=useState(''),[session,setSession]=useState<Session|null>(null),[result,setResult]=useState<Result|null>(null)
  const [answers,setAnswers]=useState<Record<string,number>>({}),[idx,setIdx]=useState(0),[deadline,setDeadline]=useState(0),[now,setNow]=useState(Date.now()),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const started=useRef(0),finishing=useRef(false),didLaunch=useRef(false),seenHomeRequest=useRef(homeRequest)
@@ -196,7 +197,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  const remaining=Math.max(0,Math.ceil((deadline-now)/1000))
  if(!ready)return <div className={panel}>Yuklanmoqda…</div>
 
- const openCertificate=()=>{const url='https://t.me/topmenejerbot?start=certificates';const web=getWebApp() as (ReturnType<typeof getWebApp>&{openTelegramLink?:(url:string)=>void});if(web?.openTelegramLink)web.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer')}
+ const openCertificate=()=>{setCertificatesOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  const openTeacher=onTeacher??onLegacy,openMttTeacher=onMttTeacher??onLegacy
  function openCabinet(){setCabinetOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  function practiceFromCabinet(direction:string){setCabinetOpen(false);if(direction==='teacher'){onDirectorySectorChange('school');openTeacher()}else if(direction==='mtt-teacher'){onDirectorySectorChange('preschool');openMttTeacher()}else if(direction==='school'||direction==='preschool'||direction==='technical'){choose(direction)}else{onDirectorySectorChange('school');onStudent()}}
@@ -224,6 +225,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  const searchTerms=searchable(homeQuery).split(/\s+/).filter(Boolean)
  const serviceScopes:Record<string,Sector>={'O‘quvchilar akademiyasi':'school','Maktab o‘qituvchilari':'school','MTT pedagoglari':'preschool','Maktab direktorlari':'school','Maktabgacha ta’lim':'preschool','MTT hamshiralari':'preschool','Texnikum':'technical','PISA':'school','Mantiq va IQ':'school','Prezident maktabi':'school','Respublika onlayn olimpiadasi':'school'}
  const searchResults=searchTerms.length?services.filter(service=>(!directorySector||serviceScopes[service.title]===directorySector||['Reyting','Muassasam va ro‘yxatdan o‘tish','Sertifikatlarim','Shaxsiy kabinet','Bilim Market'].includes(service.title))&&searchTerms.every(term=>searchable(service.title+' '+service.meta+' '+service.keywords).includes(term))):[]
+ if(certificatesOpen)return <CertificateGallery onBack={()=>setCertificatesOpen(false)}/>
  if(marketOpen)return <BilimMarket initialSector={directorySector} onBack={()=>setMarketOpen(false)} onProfile={()=>{setMarketOpen(false);onSchoolRanking()}}/>
  if(cabinetOpen)return <PersonalCabinet onBack={()=>setCabinetOpen(false)} onProfile={onSchoolRanking} onCertificate={openCertificate} onRanking={onRanking} onPractice={practiceFromCabinet}/>
  if(!sector&&!session&&!result)return <section className="hub-directory">
@@ -338,4 +340,5 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
 
  </div>
 }
+
 

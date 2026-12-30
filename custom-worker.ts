@@ -10,7 +10,7 @@ import { pisaOwner, pisaRankedApi } from './lib/pisa-ranked';
 import { schoolRankingApi, recordEducationActivity, ensureSchoolRanking, getEducationMember, rankingDay, type RankRole, type Member } from './lib/school-ranking';
 import { schoolsCatalog, weekInfo } from './lib/olympiad-shared';
 import { telegramAlphabet, preserveQuestion } from './lib/uzbek-alphabet';
-import { olympiadApi, olympiadVerify, runOlympiadAwards } from './lib/olympiad-api';
+import { olympiadApi, olympiadVerify, runOlympiadAwards, listOlympiadAwards } from './lib/olympiad-api';
 import { dailyAnnouncement, DAILY_ANNOUNCEMENTS, ANNOUNCE_START_HOUR, ANNOUNCE_END_HOUR, ANNOUNCE_BATCH } from './lib/daily-announcements';
 import { technicalCompetitionBank } from './lib/technical-competition';
 import { expandBank, randomSample } from './lib/bank-expansion';
@@ -1178,6 +1178,7 @@ async function handleStart(env: Env, message: TelegramMessage) {
   await ensureAccessTables(env);
   const certificatePayload=message.text?.trim().split(/\s+/)[1]??''
   if(/^verify_[a-f0-9]{32}$/i.test(certificatePayload)){await verifySpecialCertificate(env,message.chat.id,certificatePayload.slice(7).toLowerCase());return}
+  if(/^cert_[a-f0-9]{32}$/i.test(certificatePayload)){await resendSpecialCertificate(env,message.chat.id,certificatePayload.slice(5).toLowerCase());return}
   if(certificatePayload==='certificates'){await listSpecialCertificates(env,message.chat.id,1);return}
   if(certificatePayload==='certificate'){
     await claimSpecialCertificates(env,message.chat.id);
@@ -2204,6 +2205,21 @@ async function verifySpecialCertificate(env:Env,chatId:number,code:string){
  const owner=String(chatId)===row.user_id
  const info=owner?await env.DB.prepare('SELECT name,detail,role,region,district,school FROM special_certificate_issued_details WHERE id=?').bind(code).first<CertificateMember>():null
  await sendMessage(env,chatId,'✅ <b>Bilim AI sertifikati tasdiqlandi</b>\n'+certEscape(row.subject)+'\nNatija: '+row.correct+'/'+row.total+' · '+(Math.floor(row.correct/row.total*1000)/10).toFixed(1)+'%\nSana: '+row.issued_date+'\nKod: <code>'+row.id+'</code>'+(info?'\n'+certEscape(info.name)+' · '+certEscape(info.school):'\nShaxsiy ma’lumotlar faqat egasiga ko‘rsatiladi.')+'\nBu platformaning ichki rag‘batlantiruvchi sertifikati.')
+}
+async function personalCertificatesApi(request:Request,env:Env){
+ const auth=await authenticateMiniAppUser(request,env)
+ const headers={'Cache-Control':'private, no-store'}
+ if(!auth?.access.phoneVerified)return Response.json({error:'Telegram orqali telefon raqamingizni tasdiqlang.'},{status:401,headers})
+ const id=String(auth.user.id),url=new URL(request.url),page=Math.max(1,Math.min(100,Math.floor(Number(url.searchParams.get('page'))||1))),size=12
+ if(url.searchParams.get('kind')==='olympiad')return Response.json(await listOlympiadAwards(env.DB,id,page,size),{headers})
+ await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
+ await backfillAppAwards(env,id)
+ const rows=(await env.DB.prepare(`SELECT c.id,c.subject,c.correct,c.total,c.issued_date,
+  EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id) issued,
+  d.name,d.school,d.region,d.district,d.detail,d.role
+  FROM special_certificates c LEFT JOIN special_certificate_issued_details d ON d.id=c.id
+  WHERE c.user_id=? AND ${specialSourceValid} ORDER BY c.issued_date DESC,c.id DESC LIMIT ? OFFSET ?`).bind(id,size+1,(page-1)*size).all<{id:string;subject:string;correct:number;total:number;issued_date:string;issued:number;name:string|null;school:string|null;region:string|null;district:string|null;detail:string|null;role:string|null}>()).results??[]
+ return Response.json({items:rows.slice(0,size).map(r=>({id:r.id,kind:'achievement',subject:r.subject,correct:r.correct,total:r.total,date:r.issued_date,issued:!!r.issued,preview:!!r.issued&&!!r.name,name:r.issued?r.name:null,school:r.issued?r.school:null,region:r.issued?r.region:null,district:r.issued?r.district:null,detail:r.issued?r.detail:null,role:r.issued?r.role:null})),hasNext:rows.length>size},{headers})
 }
 async function listSpecialCertificates(env:Env,chatId:number,page:number){
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
@@ -5756,6 +5772,9 @@ export default {
         if(!authenticated?.access.phoneVerified)return json({error:"AI uchun Telegram orqali telefon raqamingizni tasdiqlang."},401)
         return await aiApi(request,env,String(authenticated.user.id),bankPractice)
       } catch { return json({error:"AI xizmati vaqtincha mavjud emas."},503) }
+    }
+    if(request.method==="GET" && url.pathname==="/api/my-certificates"){
+      try{return await personalCertificatesApi(request,env)}catch(error){console.error('Personal certificates request failed',error);return Response.json({error:'Sertifikatlarni yuklab bo‘lmadi.'},{status:503,headers:{'Cache-Control':'private, no-store'}})}
     }
     if(request.method==="POST" && url.pathname==="/api/ranked-practice"){
       try{return await rankedPracticeApi(request,env)}catch(error){console.error('Ranked practice error',error);return Response.json({success:false,error:'Natijani saqlab bo‘lmadi'},{status:503})}
