@@ -711,7 +711,8 @@ async function ensureAnnouncements(env:Env){
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_announcement_subscriptions (chat_id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('private','group')),enabled INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,last_attempt_day TEXT,next_attempt_at INTEGER NOT NULL DEFAULT 0,last_sent_day TEXT)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS bot_announcement_queue ON bot_announcement_subscriptions(enabled,last_attempt_day,next_attempt_at,updated_at)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_announcement_dispatch (id INTEGER PRIMARY KEY CHECK(id=1),paused_until INTEGER NOT NULL DEFAULT 0,official_check_day TEXT)")
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_announcement_dispatch (id INTEGER PRIMARY KEY CHECK(id=1),paused_until INTEGER NOT NULL DEFAULT 0,official_check_day TEXT)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_feature_announcement_delivery (campaign TEXT NOT NULL,chat_id TEXT NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(campaign,chat_id))")
   ]);
 }
 async function setAnnouncementSubscription(env:Env,chatId:number,kind:'private'|'group',enabled:boolean){
@@ -746,13 +747,21 @@ async function sendVerifiedWelcomeAnnouncement(env:Env,chatId:number){
   const sent=await sendMessage(env,chatId,announcementText(date,'private')+'\n\n🔔 Istasangiz, har kunlik musobaqa e’lonlariga obuna bo‘ling.',{inline_keyboard:[[{text:'🚀 Botni ochish',web_app:{url:MINI_APP_URL}}],...growthButtons(),announcementOptInRow()]});
   if(sent!==null)await env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_sent_day=? WHERE chat_id=? AND last_attempt_day=?').bind(date,String(chatId),date).run();
 }
+// One-time product update, delivered in place of the recipient's normal daily
+// announcement. Never enroll a chat automatically or add a second daily message.
+const FEATURE_CAMPAIGN='certificates-market-20261230'
+const featureWindow=(date:string)=>date>='2026-12-30'&&date<'2027-01-04'
+const FEATURE_MESSAGE='🎉 <b>BILIM AI — IKKITA YANGILIK!</b>\n\n🎓 <b>Sertifikat va diplomlaringiz bir joyda!</b>\nBot ilovasidagi «Sertifikatlarim» bo‘limiga kiring. Testda 70% dan yuqori natija bilan olingan sertifikatlarni kichik rasmlarda ko‘ring, kattalashtiring va PDFni bot orqali oling. Olimpiada diplomlari ham alohida saqlanadi.\n\n🛍 <b>Bilim Market — ijodingizni qadrlang!</b>\nMaktab, MTT va texnikum yo‘nalishlarida o‘zingiz yaratgan qo‘l mehnati mahsulotlari, ijodiy ishlar va loyihalarni joylashtiring. Narxni so‘mda belgilang yoki auksion orqali takliflar qabul qiling. Savdo uchun telefon raqamingizni tasdiqlang.\n\n🚀 Yangiliklarni sinab ko‘ring: https://t.me/topmenejerbot'
+function featureAnnouncementText(kind:'private'|'group'){
+ return FEATURE_MESSAGE+(kind==='group'?'\n\nE’lonlarni o‘chirish: admin /elon_ochir.':'\n\nE’lonlar ixtiyoriy: istalgan vaqtda o‘chirishingiz mumkin.')
+}
 type AnnouncementRecipient={chat_id:string;kind:'private'|'group'};
-async function postDailyAnnouncement(env:Env,row:AnnouncementRecipient,date:string){
+async function postDailyAnnouncement(env:Env,row:AnnouncementRecipient,date:string,feature=false){
   // Do not retry network-ambiguous sends; Telegram may already have accepted them.
   try {
     const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
       method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-      body:JSON.stringify(telegramAlphabet({chat_id:row.chat_id,text:announcementText(date,row.kind),parse_mode:'HTML',disable_web_page_preview:true,disable_notification:row.kind==='group',reply_markup:announcementKeyboard(row.kind)}))
+      body:JSON.stringify(telegramAlphabet({chat_id:row.chat_id,text:feature?featureAnnouncementText(row.kind):announcementText(date,row.kind),parse_mode:'HTML',disable_web_page_preview:true,disable_notification:row.kind==='group',reply_markup:announcementKeyboard(row.kind)}))
     });
     const body=await response.json() as {ok?:boolean;error_code?:number;description?:string;parameters?:{retry_after?:number}};
     if(body.ok===true)return {state:'sent' as const};
@@ -765,7 +774,8 @@ async function announcementHealth(env:Env){
   try{
     await ensureAnnouncements(env);
     const row=await env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN enabled=1 THEN 1 ELSE 0 END),0) AS subscribed,COALESCE(SUM(CASE WHEN last_sent_day=? THEN 1 ELSE 0 END),0) AS deliveredToday FROM bot_announcement_subscriptions s WHERE ${VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL}`).bind(getTashkentParts().date).first<{subscribed:number;deliveredToday:number}>();
-    return {subscribed:row?.subscribed??0,deliveredToday:row?.deliveredToday??0,startHour:ANNOUNCE_START_HOUR,endHour:ANNOUNCE_END_HOUR,templates:14};
+    const feature=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN state='sent' AND kind='private' THEN 1 ELSE 0 END),0) privateSent,COALESCE(SUM(CASE WHEN state='sent' AND kind='group' THEN 1 ELSE 0 END),0) groupSent,COALESCE(SUM(CASE WHEN state IN ('unknown','claimed') THEN 1 ELSE 0 END),0) uncertain FROM bot_feature_announcement_delivery WHERE campaign=?").bind(FEATURE_CAMPAIGN).first<{privateSent:number;groupSent:number;uncertain:number}>();
+    return {subscribed:row?.subscribed??0,deliveredToday:row?.deliveredToday??0,startHour:ANNOUNCE_START_HOUR,endHour:ANNOUNCE_END_HOUR,templates:14,feature:{id:FEATURE_CAMPAIGN,privateSent:feature?.privateSent??0,groupSent:feature?.groupSent??0,uncertain:feature?.uncertain??0}};
   }catch{return null}
 }
 async function runDailyAnnouncements(env:Env){
@@ -801,9 +811,13 @@ async function runDailyAnnouncements(env:Env){
       if(busyGroups.has(row.chat_id)){writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+600000,row.chat_id,date));continue;}
       sendable.push(row);
     }
-    const results=await Promise.all(sendable.map(async row=>({row,result:await postDailyAnnouncement(env,row,date)})));
+    // Atomically reserve a feature announcement before performing a Telegram send.
+    // Unknown outcomes are terminal to prevent duplicate delivery.
+    const featureClaims=featureWindow(date)&&sendable.length?await env.DB.batch(sendable.map(row=>env.DB.prepare("INSERT OR IGNORE INTO bot_feature_announcement_delivery(campaign,chat_id,kind,state,updated_at) VALUES(?,?,?,'claimed',?)").bind(FEATURE_CAMPAIGN,row.chat_id,row.kind,Date.now()))):[]
+    const results=await Promise.all(sendable.map(async (row,index)=>{const feature=!!featureClaims[index]?.meta.changes;return {row,feature,result:await postDailyAnnouncement(env,row,date,feature)}}));
     let delay=0;
-    for(const {row,result} of results){
+    for(const {row,result,feature} of results){
+      if(feature){if(result.state==='retry')writes.push(env.DB.prepare('DELETE FROM bot_feature_announcement_delivery WHERE campaign=? AND chat_id=?').bind(FEATURE_CAMPAIGN,row.chat_id));else writes.push(env.DB.prepare('UPDATE bot_feature_announcement_delivery SET state=?,updated_at=? WHERE campaign=? AND chat_id=?').bind(result.state,Date.now(),FEATURE_CAMPAIGN,row.chat_id))}
       if(result.state==='sent')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_sent_day=? WHERE chat_id=? AND last_attempt_day=?').bind(date,row.chat_id,date));
       if(result.state==='disabled')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET enabled=0 WHERE chat_id=? AND last_attempt_day=?').bind(row.chat_id,date));
       if(result.state==='retry'){delay=Math.max(delay,result.delay);writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+result.delay,row.chat_id,date))}
@@ -1163,7 +1177,7 @@ async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: num
     return;
   }
   await sendMessage(env, chatId,
-    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.\n📚 Platforma bo‘limlari: /imkoniyatlar.\n\n🏆 Yangilik: botni guruhga qo‘shib bepul musobaqa o‘tkazing! Botni admin qiling, guruhda /start bosing. Batafsil: /guruh."+countLine,
+    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.\n📚 Platforma bo‘limlari: /imkoniyatlar.\n\n🏆 Yangilik: botni guruhga qo‘shib bepul musobaqa o‘tkazing! Botni admin qiling, guruhda /start bosing. Batafsil: /guruh.\n\n🎓 Sertifikat va diplomlar: «Sertifikatlarim» bo‘limida.\n🛍 Ijodiy ishlaringizni «Bilim Market»da narx yoki auksion orqali joylashtiring."+countLine,
     accessKeyboard());
 }
 
