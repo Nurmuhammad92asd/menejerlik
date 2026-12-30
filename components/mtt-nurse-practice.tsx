@@ -1,5 +1,6 @@
 'use client'
 import {useState,useRef,useLayoutEffect} from 'react'
+import {useHistory} from '@/hooks/use-history'
 import {usePracticeDraft} from '@/lib/practice-draft'
 import PracticeDraftCard from '@/components/practice-draft-card'
 
@@ -26,10 +27,11 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
   const [finished, setFinished] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [label, setLabel] = useState('')
-  const attemptId=useRef(''),started=useRef(0)
+  const attemptId=useRef(''),started=useRef(0),locked=useRef(false),history=useHistory()
+  const [saving,setSaving]=useState(false),[notice,setNotice]=useState('')
   const {draft,ready:draftReady,saved,save:saveDraft,clear:clearDraft}=usePracticeDraft<NurseQuestion,{label:string}>('mtt-nurse')
   useLayoutEffect(()=>{if(!draftReady||!questions.length||finished)return;const selections:Record<number,number>={};questions.forEach((q,i)=>{if(answers[q.id]!==undefined)selections[i]=answers[q.id]});saveDraft({questions,answers:selections,index,selection:{label},attemptId:attemptId.current,elapsedSec:Math.max(0,Math.round((Date.now()-started.current)/1000)),retry:false,savedAt:Date.now()})},[draftReady,questions,answers,index,label,finished,saveDraft])
-  function resumeDraft(){if(!draft)return;const converted:Record<string,number>={};draft.questions.forEach((q,i)=>{if(draft.answers[i]!==undefined)converted[q.id]=draft.answers[i]});setQuestions(draft.questions);setAnswers(converted);setIndex(draft.index);setLabel(typeof draft.selection?.label==='string'?draft.selection.label:'Saqlangan mashq');setFinished(false);setShowAll(false);attemptId.current=draft.attemptId;started.current=Date.now()-draft.elapsedSec*1000}
+  function resumeDraft(){if(!draft)return;const converted:Record<string,number>={};draft.questions.forEach((q,i)=>{if(draft.answers[i]!==undefined)converted[q.id]=draft.answers[i]});setQuestions(draft.questions);setAnswers(converted);setIndex(draft.index);setLabel(typeof draft.selection?.label==='string'?draft.selection.label:'Saqlangan mashq');setFinished(false);setShowAll(false);attemptId.current=draft.attemptId;locked.current=false;setNotice('');started.current=Date.now()-draft.elapsedSec*1000}
   const total = questions.length
   const answered = questions.filter(q => answers[q.id] !== undefined).length
   const correct = questions.filter(q => answers[q.id] === q.answer).length
@@ -37,17 +39,19 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
   const current = questions[index]
   const start = (items: NurseQuestion[], name: string) => {
     if(!draftReady)return;if(items.length&&draft&&!finished&&!questions.length&&!confirm('Saqlangan test o‘rniga yangisini boshlaysizmi?'))return;
-    attemptId.current=crypto.randomUUID();started.current=Date.now();setQuestions(items); setAnswers({}); setIndex(0); setFinished(false); setShowAll(false); setLabel(name)
+    attemptId.current=crypto.randomUUID();started.current=Date.now();locked.current=false;setNotice('');setQuestions(items); setAnswers({}); setIndex(0); setFinished(false); setShowAll(false); setLabel(name)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const reset = () => start([], '')
-  const submit = () => {
+  const submit = async () => {
+    if(locked.current||!total)return;
     if (answered < total && !window.confirm(`${total - answered} ta javobsiz savol bor. Yakunlaysizmi?`)) return
-    clearDraft(attemptId.current);setFinished(true); window.scrollTo({ top: 0, behavior: 'smooth' })
+    locked.current=true;setSaving(true);setFinished(true);window.scrollTo({top:0,behavior:'smooth'});if(label==='Xatolar ustida ishlash'){clearDraft(attemptId.current);setNotice('Takrorlash shaxsiy mashq; test tarixiga qo‘shilmaydi.');setSaving(false);return}try{await history.addAttempt({id:attemptId.current,categoryId:'Hamshira · '+label+' (AI kaliti)',direction:'mtt-nurse',correct,total,durationSec:Math.max(0,Math.round((Date.now()-started.current)/1000)),at:Date.now()});clearDraft(attemptId.current);setNotice('Shaxsiy tarixga saqlandi. Umumiy reytingga qo‘shilmaydi.')}catch{setNotice('Tarixga saqlanmadi. Saqlangan testni qayta ochib urinishingiz mumkin.')}finally{setSaving(false)}
   }
 
   return <section className="inner-flow pb-8">
     <button type="button" className={secondary + ' w-fit'} onClick={() => {
+      if(saving)return;
       if (!total || finished || window.confirm(saved===false?'Saqlash imkoni bo‘lmadi. Testdan chiqasizmi?':'Testni saqlab chiqasizmi? Keyin davom ettirish mumkin.')) onBack()
     }}>← Maktabgacha ta’lim</button>
     <div className="brand-hero p-5">
@@ -77,8 +81,8 @@ export default function MttNursePractice({ onBack }: { onBack: () => void }) {
         <div className="grid grid-cols-3 gap-2 text-center">
           {[['To‘g‘ri', correct], ['Xato', answered - correct], ['Javobsiz', total - answered]].map(([name, value]) => <div key={name} className="rounded-xl bg-muted p-3"><b className="block text-xl">{value}</b><span className="text-xs">{name}</span></div>)}
         </div>
-        <button type="button" className={action + ' w-full'} onClick={reset}>Variantlar ro‘yxati</button>
-        {!!missed.length && <button type="button" className={secondary + ' w-full'} onClick={() => start(missed, 'Xatolar ustida ishlash')}>Xatolarni qayta ishlash ({missed.length})</button>}
+        <p role="status" className="text-sm text-muted-foreground">{saving?'Saqlanmoqda…':notice}</p><button type="button" disabled={saving} className={action + ' w-full'} onClick={reset}>Variantlar ro‘yxati</button>
+        {!!missed.length && <button type="button" className={secondary + ' w-full'} disabled={saving} onClick={() => start(missed, 'Xatolar ustida ishlash')}>Xatolarni qayta ishlash ({missed.length})</button>}
       </div>
       <div className="flex items-center justify-between gap-2"><h2 className="font-bold">Javoblar tahlili</h2><button type="button" className={secondary} onClick={() => setShowAll(v => !v)}>{showAll ? 'Faqat xatolar' : 'Barcha savollar'}</button></div>
       {!showAll && !missed.length && <p className={card}>Barcha javoblar AI kalitiga mos.</p>}

@@ -1,0 +1,16 @@
+import type {Attempt} from '@/hooks/use-history'
+export const DIRECTIONS:Record<string,string>={student:'O‘quvchilar',teacher:'Maktab o‘qituvchilari',school:'Maktab direktorlari',preschool:'MTT boshqaruvi','mtt-teacher':'MTT pedagoglari','mtt-nurse':'MTT hamshiralari (AI kaliti)',technical:'Texnikum',matematika:'Matematika',english:'Ingliz tili',other:'Boshqa mashqlar'}
+export type Period='all'|'7'|'30'
+export function directionOf(a:Attempt){return a.direction&&Object.hasOwn(DIRECTIONS,a.direction)?a.direction:'other'}
+const percent=(correct:number,total:number)=>total?Math.round(100*correct/total):null
+export function cabinetSummary(attempts:readonly Attempt[],period:Period,direction:string,now=Date.now()){
+ const unique=new Map<string,Attempt>()
+ for(const a of attempts){if(!a||typeof a.id!=='string'||typeof a.categoryId!=='string'||!Number.isFinite(a.at)||a.at<=0||a.at>now||!Number.isInteger(a.total)||a.total<=0||!Number.isInteger(a.correct)||a.correct<0||a.correct>a.total)continue;if(!unique.has(a.id)||unique.get(a.id)!.at<a.at)unique.set(a.id,a)}
+ const list=[...unique.values()].sort((a,b)=>b.at-a.at)
+ const history=list.filter(a=>(period==='all'||a.at>=now-Number(period)*86400000)&&(direction==='all'||directionOf(a)===direction))
+ const groups=new Map<string,{key:string;label:string;count:number;correct:number;total:number}>()
+ const topics=new Map<string,{key:string;label:string;direction:string;score:number;at:number}>()
+ let total=0,correct=0,best:number|null=null
+ for(const a of history){const d=directionOf(a),g=groups.get(d)??{key:d,label:DIRECTIONS[d],count:0,correct:0,total:0};g.count++;g.correct+=a.correct;g.total+=a.total;groups.set(d,g);total+=a.total;correct+=a.correct;const score=percent(a.correct,a.total)!;best=Math.max(best??0,score);const key=d+'\0'+a.categoryId;if(!topics.has(key))topics.set(key,{key,label:a.categoryId,direction:d,score,at:a.at})}
+ return {history,available:[...new Set(list.map(directionOf))],count:history.length,accuracy:percent(correct,total),best,correct,total,groups:[...groups.values()].map(g=>({...g,accuracy:percent(g.correct,g.total)})).sort((a,b)=>b.count-a.count),focus:[...topics.values()].filter(t=>t.score<80&&t.direction!=='mtt-nurse'&&t.direction!=='other').sort((a,b)=>a.score-b.score||b.at-a.at).slice(0,3)}
+}
