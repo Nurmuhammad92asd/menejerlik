@@ -456,7 +456,8 @@ async function telegramRequest<T = unknown>(
   env: Env,
   method: string,
   body: Record<string, unknown> = {},
-  preserveText=false
+  preserveText=false,
+  acceptNotModified=false
 ): Promise<T | null> {
   if (
     !env.TELEGRAM_BOT_TOKEN
@@ -494,6 +495,7 @@ async function telegramRequest<T = unknown>(
       };
 
     if (!data.ok) {
+      if(acceptNotModified&&method==='editMessageText'&&data.description?.toLowerCase().includes('message is not modified'))return true as unknown as T;
       console.error(
         `Telegram API xatosi: ${method}`,
         data.description
@@ -1590,7 +1592,7 @@ async function groupAdmin(env: Env, chatId: number, userId: number) {
   return isAdmin(member?.status)
 }
 function readAttestationSelection(raw:string|null|undefined){try{const values=JSON.parse(raw??'[]');if(!Array.isArray(values))return null;const id=values.find(x=>typeof x==='string'&&x.startsWith('attestation-'));return id?attestationTrack(id.slice(12))??null:null}catch{return null}}
-function groupMenuView(token:string,raw:string,screen:string,settings=false){
+function groupMenuView(token:string,raw:string,screen:string,settings=false,savedDirection:string|null=null){
   const selected=parseGroupDirections(raw),grade=parseGroupGrade(raw),student=readSchoolSelection(raw),att=readAttestationSelection(raw)
   const button=(text:string,action:string)=>({text,callback_data:'gtest:'+token+':'+action})
   const back=(action='root')=>[button('⬅️ Orqaga',action)]
@@ -1616,21 +1618,28 @@ function groupMenuView(token:string,raw:string,screen:string,settings=false){
       ...(['director-exam','school'] as GroupDirection[]).map(s=>[button((selected.includes(s)?'✅ ':'')+GROUP_DIRECTIONS[s],'director-toggle-'+s)]),...(selected.some(s=>s==='director-exam'||s==='school')?confirm():[]),back('school')])
   }
   if(screen==='academy')return make('🇬🇧 <b>English Academy</b>\nBosqichni tanlang:',[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>button(l.title,'eng-'+l.code))),back('school')])
-  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi. Saqlang, so‘ng administrator menyusidagi /guruh_sinov buyrug‘i bilan boshlang.',[...confirm(),back(att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
-  return make('📚 <b>Test kimlar uchun?</b>\nYo‘nalishni tanlang:',[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings?[[button('⏸ Saqlangan testni o‘chirish','stop')]]:[])])
+  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi. Saqlang, so‘ng faqat administrator /guruh_sinov buyrug‘i bilan boshlaydi.',[...confirm(),back(att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
+  const savedStudent=readSchoolSelection(savedDirection),savedAtt=readAttestationSelection(savedDirection),savedGrade=parseGroupGrade(savedDirection),savedLabel=savedAtt?'Attestatsiya · '+savedAtt.title:savedStudent?schoolSelectionLabel(savedStudent):parseGroupDirections(savedDirection).map(s=>groupDirectionLabel(s,savedGrade)).join(', ')
+  return make('📚 <b>Guruh testlari · Admin boshqaruvi</b>\nYo‘nalishni tanlang.'+(savedLabel?'\n\nSaqlangan: '+savedLabel+'\nAdmin uchun: /guruh_sinov — boshlash.':''),[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings&&savedLabel?[[button('⏸ Saqlangan testni o‘chirish','stop')]]:[])])
 }
 async function groupMenu(env:Env,chatId:number,settings=false){
   await ensureGroupSettings(env)
   const token=crypto.randomUUID().replace(/-/g,'').slice(0,12),raw='[]'
   await env.DB.prepare(`INSERT INTO group_test_drafts(chat_id,token,directions,updated_at) VALUES(?,?,?,?)
     ON CONFLICT(chat_id) DO UPDATE SET token=excluded.token,directions=excluded.directions,updated_at=excluded.updated_at`).bind(String(chatId),token,raw,Date.now()).run()
-  const menu=groupMenuView(token,raw,'root',settings)
+  const saved=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(chatId)).first<{direction:string}>()
+  const menu=groupMenuView(token,raw,'root',settings,saved?.direction??null)
+  await showGroupAdminPanel(env,chatId,menu)
+}
+async function showGroupAdminPanel(env:Env,chatId:number,menu:{text:string;keyboard:unknown}){
+  await ensureGroupQuietPolicy(env)
   const previous=await env.DB.prepare('SELECT menu_id,menu_at FROM group_quiet_policy WHERE chat_id=?').bind(String(chatId)).first<{menu_id:number|null;menu_at:number}>()
   const now=Date.now()
-  if(previous?.menu_id&&now-previous.menu_at<120000){
-    const edited=await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:previous.menu_id,text:menu.text,parse_mode:'HTML',reply_markup:menu.keyboard})
+  if(previous?.menu_id&&now-previous.menu_at<600000){
+    const edited=await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:previous.menu_id,text:menu.text,parse_mode:'HTML',reply_markup:menu.keyboard},false,true)
     if(edited){await env.DB.prepare('UPDATE group_quiet_policy SET menu_at=? WHERE chat_id=?').bind(now,String(chatId)).run();return}
   }
+  if(previous?.menu_id)await clearGroupQuestionButtons(env,String(chatId),previous.menu_id)
   const sent=await telegramRequest<{message_id:number}>(env,'sendMessage',{chat_id:chatId,text:menu.text,parse_mode:'HTML',reply_markup:menu.keyboard,disable_notification:true})
   if(sent?.message_id)await env.DB.prepare('INSERT INTO group_quiet_policy(chat_id,menu_id,menu_at) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET menu_id=excluded.menu_id,menu_at=excluded.menu_at').bind(String(chatId),sent.message_id,now).run()
 }
@@ -2503,7 +2512,7 @@ export class GroupQuizClock extends DurableObject<Env> {
     if(upcoming.length)await this.ctx.storage.setAlarm(Math.max(Date.now()+1000,Math.min(...upcoming)))
   }
 }
-async function startSavedGroupQuiz(env:Env,chatId:number){
+async function startSavedGroupQuiz(env:Env,chatId:number,menuMessageId?:number){
   await ensureGroupSettings(env)
   const row=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(String(chatId)).first<{direction:string}>()
   if(!row)return 'Avval /guruh_test orqali yo‘nalishlarni tanlab saqlang.'
@@ -2512,7 +2521,10 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   if(existing){
     await wakeGroupQuizClock(env,String(chatId))
     if(existing.status==='paused'){
-      await sendMessage(env,chatId,'⏸ Yakunlanmagan test bor. Davom ettiring yoki to‘xtating.',{inline_keyboard:[[{text:'▶️ Davom ettirish',callback_data:'gresume:'+existing.id}]]})
+      const text='⏸ Yakunlanmagan test bor. Administrator davom ettirishi yoki /stop orqali to‘xtatishi mumkin.'
+      const reply_markup={inline_keyboard:[[{text:'▶️ Davom ettirish',callback_data:'gresume:'+existing.id}]]}
+      if(menuMessageId)await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:menuMessageId,text,reply_markup})
+      else await telegramRequest(env,'sendMessage',{chat_id:chatId,text,reply_markup,disable_notification:true})
       return '✅ Mavjud pauzadagi test.'
     }
     return '⚠️ Yakunlanmagan test bor. Oldin joriy testni yakunlang yoki /stop orqali to‘xtating, keyin yangi test boshlang.'
@@ -2541,12 +2553,31 @@ async function startSavedGroupQuiz(env:Env,chatId:number){
   }
   return 'Test boshlanmadi: faol musobaqa yoki sozlama o‘zgargan bo‘lishi mumkin. /start orqali qayta tekshiring.'
 }
+const GROUP_RATING_PERIODS=['day','week','month','year','all'] as const
+type GroupRatingPeriod=typeof GROUP_RATING_PERIODS[number]
+const groupRatingPeriods:Record<GroupRatingPeriod,string>={day:'Bugun',week:'Shu hafta',month:'Shu oy',year:'Shu yil',all:'Barcha vaqt'}
+function groupRatingSince(period:GroupRatingPeriod,now=Date.now()){
+ if(period==='all')return '0000-01-01'
+ const d=new Date(now+5*3600000);d.setUTCHours(0,0,0,0)
+ if(period==='week')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7)
+ else if(period==='month')d.setUTCDate(1)
+ else if(period==='year')d.setUTCMonth(0,1)
+ return d.toISOString().slice(0,10)
+}
 function groupRatingView(screen='root'){
   const b=(text:string,id:string)=>({text,callback_data:'grating:'+id})
-  if(screen==='teacher-tracks'||screen==='mtt-tracks'){const area=screen==='teacher-tracks'?'school':'preschool',tracks=ATTESTATION_TRACKS.filter(t=>t.area===area);return {text:'🏆 <b>Attestatsiya reytingi</b>\nYo‘nalishni tanlang.',keyboard:{inline_keyboard:[...Array.from({length:Math.ceil(tracks.length/2)},(_,i)=>tracks.slice(i*2,i*2+2).map(t=>b(t.title,'att-'+t.code))),[b('Umumiy reyting',area==='school'?'teachers':'mtt-pedagogues')],[b('⬅️ Orqaga','root')]]}}}
-  if(screen==='levels')return {text:'🏆 <b>English Academy reytingi</b>\nDarajani tanlang.',keyboard:{inline_keyboard:[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>b(l.title,'level-'+l.code))),[b('Umumiy English Academy','english')],[b('⬅️ Orqaga','root')]]}}
-  if(screen==='grades')return {text:'🏆 <b>O‘quvchilar reytingi</b>\nSinfni tanlang.',keyboard:{inline_keyboard:[...Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{const n=row*3+i+1;return b(n+'-sinf','grade-'+n)})),[b('⬅️ Orqaga','root')]]}}
-  return {text:'🏆 <b>Guruh reytingi</b>\nFaqat shu guruhda yakunlangan musobaqalar. Yo‘nalishni tanlang.',keyboard:{inline_keyboard:[[b('🎒 O‘quvchilar','grades')],[b('🎓 Maktab direktorlari','directors')],[b('👩‍🏫 O‘qituvchilar','teacher-tracks')],[b('🧸 MTT direktorlari','preschool')],[b('👩‍🏫 MTT pedagoglari','mtt-tracks')],[b('🏛 Texnikum rahbarlari','technical')],[b('🇬🇧 English Academy','levels')]]}}
+  const make=(text:string,rows:{text:string;callback_data:string}[][])=>({text,keyboard:{inline_keyboard:rows}})
+  if(screen==='school-menu')return make('🏫 <b>Maktab reytingi</b>\nYo‘nalishni tanlang.',[[b('🎒 O‘quvchilar','grades')],[b('👩‍🏫 O‘qituvchilar','teacher-tracks')],[b('🎓 Direktorlar','directors')],[b('🇬🇧 English Academy','levels')],[b('⬅️ Orqaga','root')]])
+  if(screen==='mtt-menu')return make('🧸 <b>MTT reytingi</b>\nYo‘nalishni tanlang.',[[b('🎓 Direktorlar','preschool')],[b('👩‍🏫 Pedagoglar','mtt-tracks')],[b('⬅️ Orqaga','root')]])
+  if(screen==='teacher-tracks'||screen==='mtt-tracks'){const area=screen==='teacher-tracks'?'school':'preschool',tracks=ATTESTATION_TRACKS.filter(t=>t.area===area);return make('🏆 <b>Attestatsiya reytingi</b>\nYo‘nalishni tanlang.',[...Array.from({length:Math.ceil(tracks.length/2)},(_,i)=>tracks.slice(i*2,i*2+2).map(t=>b(t.title,'att-'+t.code))),[b('Umumiy reyting',area==='school'?'teachers':'mtt-pedagogues')],[b('⬅️ Orqaga',area==='school'?'school-menu':'mtt-menu')]])}
+  if(screen==='levels')return make('🏆 <b>English Academy reytingi</b>\nDarajani tanlang.',[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>b(l.title,'level-'+l.code))),[b('Umumiy English Academy','english')],[b('⬅️ Orqaga','school-menu')]])
+  if(screen==='grades')return make('🏆 <b>O‘quvchilar reytingi</b>\nSinfni tanlang.',[...Array.from({length:4},(_,row)=>Array.from({length:Math.min(3,11-row*3)},(_,i)=>{const n=row*3+i+1;return b(n+'-sinf','grade-'+n)})),[b('Barcha sinflar','students')],[b('⬅️ Orqaga','school-menu')]])
+  return make('🏆 <b>Guruh reytingi</b>\nFaqat shu guruhda yakunlangan musobaqalar.',[[b('🏫 Maktab','school-menu')],[b('🧸 Maktabgacha ta’lim','mtt-menu')],[b('🏛 Texnikum','technical')]])
+}
+function groupRatingResultKeyboard(id:string,period:GroupRatingPeriod){
+ const b=(p:GroupRatingPeriod)=>({text:(p===period?'✅ ':'')+groupRatingPeriods[p],callback_data:'grating:'+id+':'+p})
+ const back=id==='technical'?'root':id==='preschool'?'mtt-menu':id==='mtt-pedagogues'||(/^att-7[1-5]$/.test(id))?'mtt-tracks':id==='teachers'||id.startsWith('att-')?'teacher-tracks':id.startsWith('grade-')||id==='students'?'grades':id.startsWith('level-')||id==='english'?'levels':'school-menu'
+ return {inline_keyboard:[[b('day'),b('week')],[b('month'),b('year')],[b('all')],[{text:'⬅️ Orqaga',callback_data:'grating:'+back}]]}
 }
 function groupRatingCategory(id:string):{title:string;grades:number[]}|null{
   const attMatch=id.match(/^att-(\d+)$/);if(attMatch){const t=attestationTrack(Number(attMatch[1]));return t?{title:t.title+' · Attestatsiya',grades:[t.code]}:null}
@@ -2554,21 +2585,25 @@ function groupRatingCategory(id:string):{title:string;grades:number[]}|null{
   if(level)return {title:'English Academy · '+getEnglishLevel(Number(level[1]))!.title,grades:[Number(level[1])]}
   const n=id.match(/^grade-([1-9]|10|11)$/)
   if(n)return {title:n[1]+'-sinf o‘quvchilari',grades:[Number(n[1]),30+Number(n[1])]}
-  return ({directors:{title:'Maktab direktorlari',grades:[0]},teachers:{title:'O‘qituvchilar',grades:ATTESTATION_TRACKS.filter(t=>t.area==='school').map(t=>t.code)},'mtt-pedagogues':{title:'MTT pedagoglari',grades:ATTESTATION_TRACKS.filter(t=>t.area==='preschool').map(t=>t.code)},preschool:{title:'MTT direktorlari',grades:[20]},technical:{title:'Texnikum rahbarlari',grades:[21]},english:{title:'English Academy',grades:[12,13,14,15,16,17,18,19]}} as Record<string,{title:string;grades:number[]}>)[id]??null
+  return ({students:{title:'Barcha sinf o‘quvchilari',grades:Array.from({length:11},(_,i)=>i+1).concat(Array.from({length:11},(_,i)=>i+31))},directors:{title:'Maktab direktorlari',grades:[0]},teachers:{title:'O‘qituvchilar',grades:ATTESTATION_TRACKS.filter(t=>t.area==='school').map(t=>t.code)},'mtt-pedagogues':{title:'MTT pedagoglari',grades:ATTESTATION_TRACKS.filter(t=>t.area==='preschool').map(t=>t.code)},preschool:{title:'MTT direktorlari',grades:[20]},technical:{title:'Texnikum rahbarlari',grades:[21]},english:{title:'English Academy',grades:[12,13,14,15,16,17,18,19]}} as Record<string,{title:string;grades:number[]}>)[id]??null
 }
-async function groupRating(env:Env,chatId:number,id:string){
+async function groupRating(env:Env,chatId:number,id:string,period:GroupRatingPeriod='all'){
   const category=groupRatingCategory(id)
   if(!category)return null
   await ensureGroupSettings(env);await ensureGroupMath(env)
-  const args=category.grades.map(()=>'?').join(',')
-  const rows=(await env.DB.prepare(`SELECT v.user_id,MAX(v.display_name) AS display_name,COUNT(DISTINCT r.id) AS rounds,COUNT(*) AS answered,
-    SUM(CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END) AS correct
+  const args=category.grades.map(()=>'?').join(','),since=groupRatingSince(period),short=category.grades.includes(21)
+  const rows=(await env.DB.prepare(`WITH votes AS (
+    SELECT 't:'||r.id round_id,v.user_id,v.display_name,CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END correct
     FROM group_math_rounds r JOIN group_quiz_votes v ON v.round_id=r.id JOIN group_math_items q ON q.round_id=v.round_id AND q.position=v.position
-    WHERE r.chat_id=? AND r.status='closed' AND q.message_id IS NOT NULL AND r.grade IN (${args})
-    GROUP BY v.user_id ORDER BY correct DESC,answered DESC,v.user_id ASC LIMIT 10`).bind(String(chatId),...category.grades).all<{display_name:string;rounds:number;answered:number;correct:number}>()).results??[]
+    WHERE r.chat_id=? AND r.status='closed' AND q.message_id IS NOT NULL AND r.grade IN (${args}) AND r.quiz_date>=?
+    ${short?`UNION ALL SELECT 's:'||r.id,v.user_id,v.display_name,CASE WHEN v.choice=q.answer THEN 1 ELSE 0 END
+      FROM group_quiz_rounds r JOIN group_quiz_votes v ON v.round_id=r.id JOIN group_quiz_questions q ON q.round_id=v.round_id AND q.position=v.position
+      WHERE r.chat_id=? AND r.status='closed' AND q.message_id IS NOT NULL AND r.quiz_date>=?`:''}
+    ) SELECT user_id,MAX(display_name) display_name,COUNT(DISTINCT round_id) rounds,COUNT(*) answered,SUM(correct) correct
+    FROM votes GROUP BY user_id ORDER BY correct DESC,answered DESC,user_id ASC LIMIT 10`).bind(String(chatId),...category.grades,since,...(short?[String(chatId),since]:[])).all<{display_name:string;rounds:number;answered:number;correct:number}>()).results??[]
   const medals=['🥇','🥈','🥉']
-  const lines=rows.map((r,i)=>(medals[i]??(i+1)+'.')+' '+r.display_name+' — '+r.correct+' ball · '+r.rounds+' test')
-  return '🏆 '+category.title+' — guruh reytingi\n\n'+(lines.length?lines.join('\n'):'Hozircha yakunlangan test natijasi yo‘q.')+'\n\nHar bir to‘g‘ri javob — 1 ball. Faqat yakunlangan musobaqalar.'
+  const lines=rows.map((r,i)=>(medals[i]??(i+1)+'.')+' '+String(r.display_name??'Ishtirokchi').replace(/[\r\n\t]+/g,' ').slice(0,80)+' — '+r.correct+' ball · '+r.rounds+' test')
+  return '🏆 '+category.title+' — guruh reytingi\n'+groupRatingPeriods[period]+'\n\n'+(lines.length?lines.join('\n'):'Hozircha yakunlangan test natijasi yo‘q.')+'\n\nHar bir to‘g‘ri javob — 1 ball. Faqat yakunlangan musobaqalar.'
 }
 
 async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
@@ -2588,16 +2623,17 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
   if(update.poll){await recordNativePollState(env,update.poll);return true}
   const cb=update.callback_query
   if(cb?.data?.startsWith('grating:')&&cb.message&&isGroup(cb.message.chat)){
-    const id=cb.data.slice(8),chatId=cb.message.chat.id
+    const [id,periodRaw='all']=cb.data.slice(8).split(':'),chatId=cb.message.chat.id
+    const period=GROUP_RATING_PERIODS.includes(periodRaw as GroupRatingPeriod)?periodRaw as GroupRatingPeriod:'all'
     if(cb.from.is_bot||!await groupAdmin(env,chatId,cb.from.id)){await answerCallback(env,cb.id);return true}
-    if(id==='root'||id==='grades'||id==='levels'||id==='teacher-tracks'||id==='mtt-tracks'){
+    if(['root','school-menu','mtt-menu','grades','levels','teacher-tracks','mtt-tracks'].includes(id)){
       const view=groupRatingView(id)
       await answerCallback(env,cb.id,'Reyting')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:view.text,parse_mode:'HTML',reply_markup:view.keyboard})
     }else{
-      const result=await groupRating(env,chatId,id)
+      const result=await groupRating(env,chatId,id,period)
       await answerCallback(env,cb.id,result?'Reyting':'Noto‘g‘ri yo‘nalish')
-      if(result)await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:{inline_keyboard:[[{text:'⬅️ Boshqa reyting',callback_data:'grating:root'}]]}})
+      if(result)await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:groupRatingResultKeyboard(id,period)})
     }
     return true
   }
@@ -2632,8 +2668,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       return true
     }
     await answerCallback(env,cb.id,'Musobaqa tekshirilmoqda...')
-    const result=await startSavedGroupQuiz(env,chatId)
-    if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
+    const result=await startSavedGroupQuiz(env,chatId,cb.message.message_id)
+    if(!result.startsWith('✅'))await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:{inline_keyboard:[[{text:'Sozlamalar',callback_data:'gmenu'}]]}})
     return true
   }
   if(cb?.data?.startsWith('mga:')){await groupMathAnswer(env,cb);return true}
@@ -2654,8 +2690,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     const selected=parseGroupDirections(draft.directions),grade=parseGroupGrade(draft.directions),student=readSchoolSelection(draft.directions),att=readAttestationSelection(draft.directions)
     if(selection==='saved'){
       await answerCallback(env,cb.id,'Test tekshirilmoqda...')
-      const result=await startSavedGroupQuiz(env,chatId)
-      if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
+      const result=await startSavedGroupQuiz(env,chatId,cb.message.message_id)
+      if(!result.startsWith('✅')){const saved=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(key).first<{direction:string}>();const view=groupMenuView(token,draft.directions,'root',true,saved?.direction??null);await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:certEscape(result)+'\n\n'+view.text,parse_mode:'HTML',reply_markup:view.keyboard})}
       return true
     }
     if(selection==='save'||selection==='save-start'){
@@ -2678,8 +2714,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(att?'• Attestatsiya · '+att.title:student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nAdministrator /guruh_sinov buyrug‘i bilan boshlaydi. Avtomatik 09:00 test uchun /avto_yoq.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[]}})
       if(selection==='save-start'){
-        const result=await startSavedGroupQuiz(env,chatId)
-        if(!result.startsWith('✅'))await sendMessage(env,chatId,result)
+        const result=await startSavedGroupQuiz(env,chatId,cb.message.message_id)
+        if(!result.startsWith('✅'))await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ Test saqlandi.\n\n'+result,reply_markup:{inline_keyboard:[[{text:'Sozlamalar',callback_data:'gmenu'}]]}})
       }
     }else if(selection==='stop'){
       // Disabling future daily tests must never cancel a running or paused contest.
@@ -2697,7 +2733,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!next){await answerCallback(env,cb.id,'Menyu eskirgan. /start orqali yangisini oching.');return true}
       const changed=await env.DB.prepare('UPDATE group_test_drafts SET directions=?,updated_at=? WHERE chat_id=? AND token=? AND directions=?').bind(next.raw,Date.now(),key,token,draft.directions).run()
       if(!changed.meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi. Qayta bosing.');return true}
-      const view=groupMenuView(token,next.raw,next.screen)
+      const saved=next.screen==='root'?await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(key).first<{direction:string}>():null
+      const view=groupMenuView(token,next.raw,next.screen,false,saved?.direction??null)
       await answerCallback(env,cb.id,'Tanlov yangilandi')
       await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:view.text,parse_mode:'HTML',reply_markup:view.keyboard})
     }
@@ -2716,7 +2753,7 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(!anonymousAdmin&&(!msg.from||msg.from.is_bot||msg.sender_chat))return true
     // Non-admin commands are silently ignored, including /start and /reyting.
     if(!anonymousAdmin&&(!msg.from||!await groupAdmin(env,msg.chat.id,msg.from.id)))return true
-    if(command[1].toLowerCase()==='reyting'){const view=groupRatingView();await sendMessage(env,msg.chat.id,view.text,view.keyboard);return true}
+    if(command[1].toLowerCase()==='reyting'){const view=groupRatingView();await showGroupAdminPanel(env,msg.chat.id,view);return true}
     if(command[1].toLowerCase()==='guruh_yordam'){
       await sendMessage(env,msg.chat.id,'📚 <b>Guruh testlari</b>\n/start — yo‘nalish, sinf va fanlar (admin)\n/reyting — guruh reytinglari (admin)\n/stop — joriy testni to‘xtatish (admin)\n/guruh_test — test sozlamalari (admin)\n/guruh_sinov — saqlangan testni boshlash (admin)\n/elon_yoq — kunlik e’lonlarni yoqish (admin)\n/elon_ochir — e’lonlarni o‘chirish (admin)\n/avto_yoq — 09:00 dagi avtomatik testni yoqish\n/avto_ochir — avtomatik testni o‘chirish\n/jim — barcha avtomatik guruh xabarlarini o‘chirish\n\n30 savol, har biriga 60 soniya. Hech kim javob bermasa test pauza bo‘ladi.',groupStartKeyboard())
       return true
