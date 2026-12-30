@@ -28,6 +28,7 @@ export type SlideData = {
   content?: string
   bullets?: string[]
   imageUrl?: string // Slaydga tushadigan rasm (URL)
+  foreignData?: {country:string;flag?:string;text:string}[]
   
   // Jadval ma'lumotlari (faqat 'comparison' va 'action_plan' uchun ishlatiladi)
   tableData?: {

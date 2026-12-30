@@ -1,104 +1,30 @@
-// components/slides/slide-viewer.tsx
 'use client'
-import { useState } from 'react'
-import { Download } from 'lucide-react' // 🎨 Yuklab olish ikonkasi
-import type { PresentationData } from './slide-types'
-import { PALETTES } from './slide-types' // 🎨 50 ta palitra
-import { TitleSlide, ContentSlide } from './slide-renderer'
-
-export default function SlideViewer({ data, onBack }: { data: PresentationData, onBack: () => void }) {
-  const [current, setCurrent] = useState(0)
-  // Standart dizayn - birinchi palitra
-  const [activeDesign, setActiveDesign] = useState(PALETTES[0])
-  // 🎨 Yuklab olish holati
-  const [isDownloading, setIsDownloading] = useState(false)
-  
-  const slide = data.slides[current]
-
-  // 🎨 PPTX YUKLAB OLISH FUNKSIYASI
-  const handleDownloadPPTX = async () => {
-    setIsDownloading(true)
-    try {
-      const res = await fetch('/api/download-pptx', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slides: data.slides, topic: data.topic })
-      })
-      
-      if (!res.ok) throw new Error("Yuklab olishda xatolik")
-      
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${data.topic || 'Taqdimot'}.pptx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-    } catch (error) {
-      alert("Faylni yuklab olishda xatolik yuz berdi")
-    } finally {
-      setIsDownloading(false)
-    }
-  }
-
-  return (
-    <section className="flex flex-col gap-4 h-[90vh] p-4 bg-muted">
-      {/* Header */}
-      <div className="flex justify-between items-center bg-card p-3 rounded-xl shadow-sm">
-        <button onClick={onBack} className="text-sm font-bold text-primary">← Yangi yaratish</button>
-        
-        <p className="text-sm font-bold">{data.topic}</p>
-        
-        {/* 🎨 O'NG TOMON: Hisoblagich va Yuklab olish tugmasi */}
-        <div className="flex items-center gap-3">
-          <div className="bg-muted px-3 py-1 rounded-full text-xs font-bold">{current + 1} / {data.slides.length}</div>
-          
-          <button 
-            onClick={handleDownloadPPTX} 
-            disabled={isDownloading}
-            className="flex items-center gap-1.5 bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-green-700 disabled:opacity-50 transition-colors"
-          >
-            <Download size={14} />
-            {isDownloading ? "Yuklanmoqda..." : "PPTX yuklash"}
-          </button>
-        </div>
-      </div>
-
-      {/* 🎨 DIZAYN TANLASH QISMI (50 ta rang) */}
-      <div className="bg-card p-2 rounded-xl shadow-sm">
-        <p className="text-xs font-bold text-slate-400 mb-2 px-2 uppercase tracking-wider">Dizaynni tanlang:</p>
-        <div className="flex gap-2 overflow-x-auto pb-2 px-2 custom-scrollbar">
-          {PALETTES.map((opt, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveDesign(opt)}
-              className={`shrink-0 w-10 h-10 rounded-full border-4 transition-all flex items-center justify-center ${
-                activeDesign.name === opt.name ? 'border-blue-600 scale-110 shadow-md' : 'border-transparent hover:scale-105'
-              }`}
-              style={{ backgroundColor: opt.primary }}
-              title={opt.name}
-            >
-              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: opt.accent }} />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Slayd ekrani */}
-      <div className="flex-1 overflow-hidden rounded-2xl shadow-md bg-card aspect-video mx-auto w-full max-w-5xl">
-        {slide.type === 'title' ? (
-          <TitleSlide data={{ ...data, design: activeDesign }} />
-        ) : (
-          <ContentSlide slide={slide} design={activeDesign} />
-        )}
-      </div>
-
-      {/* Navigatsiya */}
-      <div className="flex justify-center gap-4">
-        <button onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0} className="rounded-xl border bg-card px-6 py-2 font-bold disabled:opacity-50">← Oldingi</button>
-        <button onClick={() => setCurrent(c => Math.min(data.slides.length - 1, c + 1))} disabled={current === data.slides.length - 1} className="rounded-xl bg-teal-700 px-6 py-2 font-bold text-white disabled:opacity-50">Keyingi →</button>
-      </div>
-    </section>
-  )
+import {useState} from 'react'
+import {ArrowLeft,ChevronLeft,ChevronRight,Download,LoaderCircle,Check,AlertTriangle} from 'lucide-react'
+import type {PresentationData} from './slide-types'
+import {PALETTES} from './slide-types'
+import {resolveSlidePalette} from './slide-palette'
+import {TitleSlide,ContentSlide} from './slide-renderer'
+export default function SlideViewer({data,onBack}:{data:PresentationData;onBack:()=>void}){
+ const [current,setCurrent]=useState(0)
+ const [activeDesign,setActiveDesign]=useState(()=>PALETTES.find(p=>p.primary===data.design?.primary&&p.secondary===data.design?.secondary&&p.accent===data.design?.accent)??PALETTES[0])
+ const [isDownloading,setIsDownloading]=useState(false),[error,setError]=useState('')
+ const slide=data.slides[current],design=resolveSlidePalette(activeDesign)
+ async function download(){
+  if(isDownloading||!slide)return
+  setIsDownloading(true);setError('')
+  try{
+   const res=await fetch('/api/download-pptx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slides:data.slides,topic:data.topic,author:data.author,group:data.group,city:data.city,year:data.year,design:activeDesign})})
+   if(!res.ok)throw Error('PPTX faylini yuklab bo‘lmadi.')
+   const url=URL.createObjectURL(await res.blob()),a=document.createElement('a')
+   a.href=url;a.download=(data.topic||'Taqdimot')+'.pptx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }catch(e){setError(e instanceof Error?e.message:'Faylni yuklab bo‘lmadi.')}finally{setIsDownloading(false)}
+ }
+ if(!slide)return <div className="platform-card p-4"><p>Slaydlar topilmadi.</p><button onClick={onBack} className="platform-secondary mt-3">Orqaga</button></div>
+ return <section className="inner-flow">
+  <header className="platform-card p-4 space-y-3"><button type="button" onClick={onBack} className="platform-link flex items-center gap-2 text-sm"><ArrowLeft size={18}/>Yangi taqdimot</button><h1 className="font-bold text-lg break-words">{data.topic}</h1><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{current+1} / {data.slides.length} slayd</span><button type="button" onClick={download} disabled={isDownloading} aria-busy={isDownloading} className="platform-action text-sm">{isDownloading?<LoaderCircle size={18} className="animate-spin"/>:<Download size={18}/>} {isDownloading?'Yuklanmoqda…':'PPTX yuklash'}</button></div>{error&&<div role="alert" className="tool-alert" data-tone="rose"><AlertTriangle size={18}/><span>{error}</span></div>}</header>
+  <section className="platform-card p-4 space-y-2"><h2 className="font-semibold">Dizayn</h2><p className="text-sm text-muted-foreground" aria-live="polite">{activeDesign.name}</p><div className="slide-palette-list" aria-label="Rang palitrasi">{PALETTES.map(opt=><button type="button" key={opt.name} aria-label={opt.name} aria-pressed={activeDesign.name===opt.name} onClick={()=>setActiveDesign(opt)} className="slide-palette-swatch" style={{backgroundColor:opt.primary,color:resolveSlidePalette(opt).onPrimary}}><span style={{backgroundColor:opt.accent}}/>{activeDesign.name===opt.name&&<Check size={18} aria-hidden="true"/>}</button>)}</div></section>
+  <div className="slide-preview" style={{background:design.secondary}}>{slide.type==='title'?<TitleSlide data={{...data,design:activeDesign}}/>:<ContentSlide slide={slide} design={activeDesign}/>}</div>
+  <div className="platform-card p-3 space-y-3"><div className="flex justify-between gap-2"><button type="button" onClick={()=>setCurrent(c=>Math.max(0,c-1))} disabled={current===0} className="platform-secondary flex items-center gap-1 flex-1"><ChevronLeft size={18}/>Oldingi</button><button type="button" onClick={()=>setCurrent(c=>Math.min(data.slides.length-1,c+1))} disabled={current===data.slides.length-1} className="platform-action flex-1">Keyingi<ChevronRight size={18}/></button></div><div className="slide-page-list" aria-label="Slaydni tanlash">{data.slides.map((s,i)=><button type="button" key={s.id??i} aria-label={(i+1)+'-slayd'} aria-current={i===current?'page':undefined} className="slide-page-number" onClick={()=>setCurrent(i)}>{i+1}</button>)}</div></div>
+ </section>
 }

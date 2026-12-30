@@ -1,6 +1,8 @@
 // components/slides/slide-creator.tsx
 'use client'
 
+import {LoaderCircle,Sparkles,AlertTriangle} from 'lucide-react'
+import {IconBadge,serviceVisual} from '@/components/learning-icons'
 import { useState } from 'react'
 import type { PresentationData } from './slide-types'
 import SlideViewer from './slide-viewer'
@@ -11,12 +13,15 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
   const [group, setGroup] = useState('')
   
   const [isGenerating, setIsGenerating] = useState(false)
+  const [error,setError]=useState('')
   const [presentation, setPresentation] = useState<PresentationData | null>(null)
 
   // 🧠 AI orqali yaratish
   const handleGenerate = async () => {
-    if (!topic || !author || !group) {
-      alert("Iltimos, mavzu, ism va guruhni to'ldiring!")
+    if(isGenerating)return
+    setError('')
+    if (!topic.trim() || !author.trim() || !group.trim()) {
+      setError("Iltimos, mavzu, ism va guruhni to‘ldiring!")
       return
     }
     
@@ -25,7 +30,7 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
       const res = await fetch('/api/generate-slides', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, author, group })
+        body: JSON.stringify({ topic:topic.trim(), author:author.trim(), group:group.trim() })
       })
       
       if (!res.ok) {
@@ -34,9 +39,10 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
       }
       
       const data = await res.json()
+      if(!Array.isArray(data.slides)||!data.slides.length)throw Error('Slaydlar topilmadi. Qayta urinib ko‘ring.')
       setPresentation(data)
-    } catch (error: any) {
-      alert("Xatolik yuz berdi: " + error.message)
+    } catch (error: unknown) {
+      setError(error instanceof Error?error.message:'Taqdimotni tayyorlab bo‘lmadi.')
     } finally {
       setIsGenerating(false)
     }
@@ -44,16 +50,7 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
 
   // Slayd tayyor bo'lsa ko'rsatish
   if (presentation) {
-    return (
-      <div className="flex flex-col gap-4">
-        <div className="flex justify-center gap-4 py-4">
-          <button onClick={() => setPresentation(null)} className="rounded-xl border px-8 py-3 text-sm font-bold text-foreground hover:bg-muted transition">
-            ← Yangi slayd yaratish
-          </button>
-        </div>
-        <SlideViewer data={presentation} onBack={() => setPresentation(null)} />
-      </div>
-    )
+    return <SlideViewer data={presentation} onBack={() => setPresentation(null)} />
   }
 
   // Forma qismi
@@ -62,33 +59,34 @@ export default function SlideCreator({ onBack }: { onBack: () => void }) {
       <button onClick={onBack} className="mb-6 text-sm font-bold text-primary">← Orqaga</button>
 
       <div className="platform-card p-5 sm:p-8">
-        <h1 className="text-2xl font-bold mb-2">Taqdimot yaratish</h1>
+        <div className="flex items-center gap-3 mb-3"><IconBadge visual={serviceVisual('Taqdimot yaratish')} large/><h1 className="text-2xl font-bold">Taqdimot yaratish</h1></div>
         <p className="text-sm text-muted-foreground mb-8">
           Mavzuni kiriting, Sun'iy Intellekt sizga 12 ta professional slaydni tayyorlab beradi.
         </p>
 
-        <div className="space-y-5">
+        <form className="space-y-5" onSubmit={e=>{e.preventDefault();void handleGenerate()}}>{error&&<div role="alert" className="tool-alert" data-tone="rose"><AlertTriangle size={18}/><span>{error}</span></div>}
           <div>
-            <label className="text-sm font-bold mb-2 block">Mavzu nomi</label>
-            <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Maktab maslahatchisini baholash diagnostika qilish" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
+            <label htmlFor="slide-topic" className="text-sm font-bold mb-2 block">Mavzu nomi</label>
+            <input id="slide-topic" required type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Maktab maslahatchisini baholash diagnostika qilish" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
           </div>
           <div>
-            <label className="text-sm font-bold mb-2 block">Muallif (Ism-familiya)</label>
-            <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Masalan: TALATBEKOV NURMUHAMMAD" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
+            <label htmlFor="slide-author" className="text-sm font-bold mb-2 block">Muallif (Ism-familiya)</label>
+            <input id="slide-author" required type="text" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Masalan: TALATBEKOV NURMUHAMMAD" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
           </div>
           <div>
-            <label className="text-sm font-bold mb-2 block">Guruh / Kurs</label>
-            <input type="text" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Masalan: Menejerlik 2-kurs" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
+            <label htmlFor="slide-group" className="text-sm font-bold mb-2 block">Guruh / Kurs</label>
+            <input id="slide-group" required type="text" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Masalan: Menejerlik 2-kurs" className="w-full rounded-xl border p-3 outline-none focus:border-primary" />
           </div>
 
           <button
-            onClick={handleGenerate}
-            disabled={!topic || !author || !group || isGenerating}
+            type="submit"
+            aria-busy={isGenerating}
+            disabled={!topic.trim() || !author.trim() || !group.trim() || isGenerating}
             className="w-full platform-action mt-4 text-sm"
           >
-            {isGenerating ? '⏳ Sun\'iy intellekt yozmoqda...' : '✨ Slaydni yaratish'}
+            {isGenerating?<LoaderCircle className="animate-spin" size={18}/>:<Sparkles size={18}/>} {isGenerating ? 'Taqdimot tayyorlanmoqda…' : 'Slaydni yaratish'}
           </button>
-        </div>
+        </form>
       </div>
     </section>
   )

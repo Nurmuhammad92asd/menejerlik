@@ -1,5 +1,8 @@
 'use client'
 
+import {Bot,MessageCircle,ClipboardList,CalendarDays,Send,AlertTriangle,Check,X,LoaderCircle} from 'lucide-react'
+import {IconBadge,serviceVisual} from '@/components/learning-icons'
+import {QuizProgress,QuizOutcome} from '@/components/quiz-ui'
 import { useEffect, useState, type FormEvent } from 'react'
 import { getInitData } from '@/lib/telegram'
 
@@ -7,7 +10,7 @@ type Question = {question:string;options:string[];answer:number;explanation:stri
 type Practice = {id?:string;day?:string;subject:string;questions:Question[];source?:'bank'}
 type Status = {configured:boolean;bankAvailable?:boolean;aiTestAvailable?:boolean;admin?:boolean;userLimit:number;globalLimit:number;remaining:number;maxUserLimit?:number;maxGlobalLimit?:number;automated:boolean;dailyBatches:number;subjects:string[];practice:Practice[];report?:{recommendations:string[]}|null}
 const card='platform-card rounded-2xl border border-border bg-card text-card-foreground p-4'
-const btn='rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-40'
+const btn='platform-action disabled:opacity-40'
 const field='w-full rounded-xl border border-input bg-background p-3'
 export function AIAssistant({onBack}:{onBack:()=>void}){
   const [status,setStatus]=useState<Status|null>(null)
@@ -40,35 +43,35 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
   }
   const q=practice?.questions[index],done=practice&&index>=practice.questions.length
   const score=practice?.questions.filter((q,i)=>answers[i]===q.answer).length??0
-  return <main className="app-screen min-h-screen bg-background text-foreground px-4 py-5">
+  return <section className="inner-flow">
     <div className="mx-auto max-w-2xl space-y-4">
       <button className="text-sm font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>practice?setPractice(null):onBack()}>← Orqaga</button>
-      <header className="rounded-2xl bg-primary p-5 text-primary-foreground"><h1 className="text-2xl font-bold">Menejerlik AI</h1><p className="mt-1 text-sm opacity-90">Shaxsiy yordamchi va yangi mashq testlari</p></header>
-      {error&&<p role="alert" className="rounded-xl bg-red-100 text-red-800 p-3">{error}</p>}
+      <header className="brand-hero p-5"><div className="flex items-center gap-3"><IconBadge visual={serviceVisual('AI yordamchi')} large/><div className="min-w-0"><h1 className="text-2xl font-bold">Bilim AI yordamchi</h1><p className="mt-1 text-sm hero-muted">Savollar, izohlar va mashq testlari</p></div></div></header>
+      {error&&<div role="alert" className="tool-alert" data-tone="rose"><AlertTriangle size={18}/><span>{error}</span></div>}
       {practice ? <section className={card+' space-y-4'}>
         <h2 className="font-bold">{practice.subject}</h2>
-        <p className="text-sm text-slate-500">{practice.source==='bank'?'Tayyor test bankidan tanlangan. AI tomonidan yaratilmagan.':'AI mashqi · rasmiy imtihon reytingiga qo‘shilmaydi.'}</p>
-        {done?<><p className="text-2xl font-bold">Natija: {score}/{practice.questions.length}</p><p className="text-sm text-muted-foreground">To‘g‘ri: {score} · Xato: {practice.questions.length-score}</p>
+        <p className="text-sm text-muted-foreground">{practice.source==='bank'?'Tayyor test bankidan tanlangan. AI tomonidan yaratilmagan.':'AI mashqi · rasmiy imtihon reytingiga qo‘shilmaydi.'}</p>
+        {done?<><p className="text-2xl font-bold">Natija: {score}/{practice.questions.length}</p><QuizOutcome total={practice.questions.length} answered={Object.keys(answers).length} correct={score}/>
           {practice.questions.some((q,i)=>answers[i]!==q.answer)&&<section className="space-y-2"><h3 className="font-semibold">Xatolar tahlili</h3>{practice.questions.map((q,i)=>answers[i]!==q.answer&&<details key={i} className="rounded-xl border border-border p-3"><summary className="font-medium cursor-pointer">{i+1}. {q.question}</summary><p className="mt-2 text-sm">Siz: {q.options[answers[i]]??'Javobsiz'}</p><p className="text-sm font-semibold">To‘g‘ri: {q.options[q.answer]}</p><p className="text-sm text-muted-foreground">{q.explanation}</p></details>)}</section>}<button className={btn+' w-full'} onClick={()=>setPractice(null)}>Mashqni yakunlash</button></>:q&&<>
-          <p className="text-sm font-medium">{index+1} / {practice.questions.length}</p>
+          <QuizProgress index={index} total={practice.questions.length} answered={Object.keys(answers).length}/>
           <p className="font-semibold whitespace-pre-line">{q.question}</p>
-          {q.options.map((option,i)=><button key={i} type="button" disabled={answers[index]!==undefined} onClick={()=>setAnswers(old=>({...old,[index]:i}))} className={'block w-full rounded-xl border px-3 py-3 text-left '+(answers[index]!==undefined&&i===q.answer?'border-emerald-500 bg-emerald-100 text-emerald-900':answers[index]===i?'border-red-400 bg-red-100 text-red-900':'border-slate-300 dark:border-slate-700')}>{String.fromCharCode(65+i)}. {option}</button>)}
+          {q.options.map((option,i)=><button key={i} type="button" disabled={answers[index]!==undefined} onClick={()=>setAnswers(old=>({...old,[index]:i}))} aria-pressed={answers[index]===i} className={'quiz-answer-option w-full '+(answers[index]!==undefined&&i===q.answer?'quiz-answer-correct':answers[index]===i?'quiz-answer-wrong':'')}><span className="flex items-start gap-3"><span className="inner-option-letter">{String.fromCharCode(65+i)}</span><span className="flex-1 min-w-0 whitespace-pre-line">{option}</span>{answers[index]!==undefined&&i===q.answer?<Check size={20} aria-label="To‘g‘ri"/>:answers[index]===i?<X size={20} aria-label="Xato"/>:null}</span></button>)}
           {answers[index]!==undefined&&<div className="rounded-xl bg-slate-100 dark:bg-slate-800 p-3 text-sm">{q.explanation}</div>}
           <button className={btn+' w-full'} disabled={answers[index]===undefined} onClick={()=>setIndex(Math.min(index+1,practice.questions.length))}>{index+1===practice.questions.length?'Natijani ko‘rish':'Keyingi savol'}</button>
         </>}
       </section>:<>
         {status&&!status.configured&&<p className={card+' text-sm'}>AI suhbat provayderi hali ulanmagan. Tayyor savollar bankidan bepul mashq qilishingiz mumkin; API kaliti talab qilinmaydi.</p>}
         <section className={card+' space-y-3'}>
-          <h2 className="font-bold">Kunlik AI mashqlari</h2>
-          <p className="text-sm text-slate-500">AI yaratgan mashqlar xatolardan xoli bo‘lishi kafolatlanmaydi. Rasmiy testlar va reytingdan alohida.</p>
+          <h2 className="tool-heading"><IconBadge visual={{Icon:CalendarDays,tone:'violet'}}/>Kunlik AI mashqlari</h2>
+          <p className="text-sm text-muted-foreground">AI yaratgan mashqlar xatolardan xoli bo‘lishi kafolatlanmaydi. Rasmiy testlar va reytingdan alohida.</p>
           {status?.automated&&<p className="text-xs text-muted-foreground">Avtomatik: kuniga {status.dailyBatches} tagacha to‘plam.</p>}
           {!!status?.practice.length&&<input className={field} value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Fan yoki sinfni qidiring" aria-label="Mashqlarni qidirish" />}
-          {status?.practice.length?status.practice.filter(p=>p.subject.toLowerCase().includes(filter.toLowerCase())).map(p=><button key={p.id??p.day} className={field+' text-left'} onClick={()=>start(p)}><strong>{p.subject}</strong><span className="block text-sm text-slate-500">{p.day} · {p.questions.length} savol</span></button>):<p className="text-sm text-slate-500">Hozircha avtomatik mashqlar mavjud emas.</p>}
+          {status?.practice.length?status.practice.filter(p=>p.subject.toLowerCase().includes(filter.toLowerCase())).map(p=><button key={p.id??p.day} className={field+' text-left'} onClick={()=>start(p)}><strong>{p.subject}</strong><span className="block text-sm text-muted-foreground">{p.day} · {p.questions.length} savol</span></button>):<p className="text-sm text-muted-foreground">Hozircha avtomatik mashqlar mavjud emas.</p>}
         </section>
         <form className={card+' space-y-3'} onSubmit={submit}>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={mode==='chat'?btn:field} onClick={()=>setMode('chat')}>AI yordamchi</button>
-            <button type="button" className={mode==='test'?btn:field} onClick={()=>setMode('test')}>{status?.aiTestAvailable?'Test yaratish':'Test banki'}</button>
+            <button type="button" className="tool-mode" aria-pressed={mode==='chat'} onClick={()=>setMode('chat')}><IconBadge visual={{Icon:MessageCircle,tone:'violet'}}/>AI yordamchi</button>
+            <button type="button" className="tool-mode" aria-pressed={mode==='test'} onClick={()=>setMode('test')}><IconBadge visual={{Icon:ClipboardList,tone:'technical'}}/>{status?.aiTestAvailable?'Test yaratish':'Test banki'}</button>
           </div>
           {status?.configured&&<p className="text-sm text-muted-foreground">Bugungi AI so‘rovlari: {status.remaining} / {status.userLimit} qoldi. Maxfiy ma’lumot yubormang.</p>}
           {mode==='chat'?<label className="block text-sm font-medium">Savolingiz<textarea value={question} onChange={e=>setQuestion(e.target.value)} rows={4} maxLength={2000} required className={field+' mt-1'}/></label>:<>
@@ -77,9 +80,9 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
             <label className="block text-sm font-medium">Mavzu (ixtiyoriy)<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} maxLength={150} placeholder="Masalan, kasrlar"/></label>
             <div className="grid grid-cols-2 gap-2"><label className="text-sm font-medium">Savollar soni<select className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}>{[10,20,30].map(n=><option key={n} value={n}>{n} ta</option>)}</select></label><label className="text-sm font-medium">Daraja<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="oson">Oson</option><option value="o‘rta">O‘rta</option><option value="murakkab">Murakkab</option></select></label></div>
           </>}
-          <button className={btn+' w-full'} disabled={busy||!status||(mode==='chat'&&(!status.configured||status.remaining===0))||(mode==='test'&&!status.bankAvailable&&!status.configured)}>{busy?'Tayyorlanmoqda…':mode==='chat'?'Savol berish':status?.aiTestAvailable&&status.remaining>0?count+' ta test yaratish':'Bankdan '+count+' tagacha savol olish'}</button>
+          <button className={btn+' w-full'} aria-busy={busy} disabled={busy||!status||(mode==='chat'&&(!status.configured||status.remaining===0))||(mode==='test'&&!status.bankAvailable&&!status.configured)}> {busy?<LoaderCircle className="animate-spin" size={18} aria-hidden="true"/>:mode==='chat'?<Send size={18} aria-hidden="true"/>:<ClipboardList size={18} aria-hidden="true"/>}{busy?'Tayyorlanmoqda…':mode==='chat'?'Savol berish':status?.aiTestAvailable&&status.remaining>0?count+' ta test yaratish':'Bankdan '+count+' tagacha savol olish'}</button>
         </form>
-        {answer&&<article className={card+' whitespace-pre-wrap leading-relaxed'}>{answer}</article>}
+        {answer&&<article className={card+' space-y-3'} aria-live="polite"><h2 className="tool-heading"><IconBadge visual={{Icon:Bot,tone:'violet'}}/>AI javobi</h2><p className="whitespace-pre-wrap break-words leading-relaxed">{answer}</p></article>}
         {status?.admin&&<form className={card+' space-y-3'} onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError('');try{await call({mode:'limits',userLimit:Number(userLimit),globalLimit:Number(globalLimit)});setStatus(await call())}catch(e){setError(e instanceof Error?e.message:'Saqlanmadi.')}finally{setBusy(false)}}}>
           <h2 className="font-bold">Administrator: AI limitlari</h2>
           <label className="block text-sm">Bir foydalanuvchi uchun kunlik so‘rov<input className={field} type="number" min={0} max={status.maxUserLimit} required value={userLimit} onChange={e=>setUserLimit(e.target.value)}/></label>
@@ -87,8 +90,8 @@ export function AIAssistant({onBack}:{onBack:()=>void}){
           <button className={btn+' w-full'} disabled={busy}>Limitlarni saqlash</button>
           <p className="text-xs text-muted-foreground">0 — AI so‘rovlarini vaqtincha to‘xtatish. Tayyor testlar ishlashda davom etadi.</p>
         </form>}
-        {status?.report&&<section className={card+' space-y-2'}><h2 className="font-bold">Administrator: AI takomillashtirish tavsiyalari</h2>{status.report.recommendations.map((r,i)=><p key={i} className="text-sm">• {r}</p>)}<p className="text-xs text-slate-500">Kod va deploy avtomatik o‘zgartirilmaydi.</p></section>}
+        {status?.report&&<section className={card+' space-y-2'}><h2 className="font-bold">Administrator: AI takomillashtirish tavsiyalari</h2>{status.report.recommendations.map((r,i)=><p key={i} className="text-sm">• {r}</p>)}<p className="text-xs text-muted-foreground">Kod va deploy avtomatik o‘zgartirilmaydi.</p></section>}
       </>}
     </div>
-  </main>
+  </section>
 }
