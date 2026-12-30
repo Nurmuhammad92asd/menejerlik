@@ -747,8 +747,7 @@ async function sendVerifiedWelcomeAnnouncement(env:Env,chatId:number){
   const sent=await sendMessage(env,chatId,announcementText(date,'private')+'\n\n🔔 Istasangiz, har kunlik musobaqa e’lonlariga obuna bo‘ling.',{inline_keyboard:[[{text:'🚀 Botni ochish',web_app:{url:MINI_APP_URL}}],...growthButtons(),announcementOptInRow()]});
   if(sent!==null)await env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_sent_day=? WHERE chat_id=? AND last_attempt_day=?').bind(date,String(chatId),date).run();
 }
-// One-time product update, delivered in place of the recipient's normal daily
-// announcement. Never enroll a chat automatically or add a second daily message.
+// One-time product update. Never enroll a chat automatically or repeat the update.
 const FEATURE_CAMPAIGN='certificates-market-20261230'
 const featureWindow=(date:string)=>date>='2026-12-30'&&date<'2027-01-04'
 const FEATURE_MESSAGE='🎉 <b>BILIM AI — IKKITA YANGILIK!</b>\n\n🎓 <b>Sertifikat va diplomlaringiz bir joyda!</b>\nBot ilovasidagi «Sertifikatlarim» bo‘limiga kiring. Testda 70% dan yuqori natija bilan olingan sertifikatlarni kichik rasmlarda ko‘ring, kattalashtiring va PDFni bot orqali oling. Olimpiada diplomlari ham alohida saqlanadi.\n\n🛍 <b>Bilim Market — ijodingizni qadrlang!</b>\nMaktab, MTT va texnikum yo‘nalishlarida o‘zingiz yaratgan qo‘l mehnati mahsulotlari, ijodiy ishlar va loyihalarni joylashtiring. Narxni so‘mda belgilang yoki auksion orqali takliflar qabul qiling. Savdo uchun telefon raqamingizni tasdiqlang.\n\n🚀 Yangiliklarni sinab ko‘ring: https://t.me/topmenejerbot'
@@ -777,6 +776,36 @@ async function announcementHealth(env:Env){
     const feature=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN state='sent' AND kind='private' THEN 1 ELSE 0 END),0) privateSent,COALESCE(SUM(CASE WHEN state='sent' AND kind='group' THEN 1 ELSE 0 END),0) groupSent,COALESCE(SUM(CASE WHEN state IN ('unknown','claimed') THEN 1 ELSE 0 END),0) uncertain FROM bot_feature_announcement_delivery WHERE campaign=?").bind(FEATURE_CAMPAIGN).first<{privateSent:number;groupSent:number;uncertain:number}>();
     return {subscribed:row?.subscribed??0,deliveredToday:row?.deliveredToday??0,startHour:ANNOUNCE_START_HOUR,endHour:ANNOUNCE_END_HOUR,templates:14,feature:{id:FEATURE_CAMPAIGN,privateSent:feature?.privateSent??0,groupSent:feature?.groupSent??0,uncertain:feature?.uncertain??0}};
   }catch{return null}
+}
+// A requested one-off update is distinct from daily promotions. Existing consent,
+ // quiet hours, busy-group policy, and Telegram rate limits still apply.
+async function runFeatureAnnouncements(env:Env){
+ if(!env.TELEGRAM_BOT_TOKEN)return
+ const {date,hour,minute}=getTashkentParts()
+ if(!featureWindow(date)||hour<ANNOUNCE_START_HOUR||hour>=ANNOUNCE_END_HOUR||minute===0)return
+ await ensureAnnouncements(env)
+ const now=Date.now()
+ const rows=(await env.DB.prepare(`SELECT s.chat_id,s.kind FROM bot_announcement_subscriptions s
+ WHERE s.enabled=1 AND s.next_attempt_at<=? AND ${VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL}
+ AND NOT EXISTS(SELECT 1 FROM bot_feature_announcement_delivery d WHERE d.campaign=? AND d.chat_id=s.chat_id)
+ AND NOT EXISTS(SELECT 1 FROM bot_announcement_dispatch p WHERE p.id=1 AND p.paused_until>?)
+ AND (s.kind='private' OR NOT EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.chat_id=s.chat_id AND r.status IN ('open','paused','closing')) AND NOT EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.chat_id=s.chat_id AND r.status IN ('sending','open','closing')))
+ ORDER BY s.updated_at,s.chat_id LIMIT 8`).bind(now,FEATURE_CAMPAIGN,now).all<AnnouncementRecipient>()).results??[]
+ for(const row of rows){
+  const claim=await env.DB.prepare(`INSERT OR IGNORE INTO bot_feature_announcement_delivery(campaign,chat_id,kind,state,updated_at)
+   SELECT ?,s.chat_id,s.kind,'claimed',? FROM bot_announcement_subscriptions s WHERE s.chat_id=? AND s.enabled=1 AND ${VERIFIED_ANNOUNCEMENT_RECIPIENT_SQL}`).bind(FEATURE_CAMPAIGN,Date.now(),row.chat_id).run()
+  if(!claim.meta.changes)continue
+  const result=await postDailyAnnouncement(env,row,date,true)
+  if(result.state==='retry'){
+   await env.DB.batch([env.DB.prepare('DELETE FROM bot_feature_announcement_delivery WHERE campaign=? AND chat_id=?').bind(FEATURE_CAMPAIGN,row.chat_id),env.DB.prepare('UPDATE bot_announcement_subscriptions SET next_attempt_at=? WHERE chat_id=?').bind(Date.now()+result.delay,row.chat_id),env.DB.prepare('INSERT INTO bot_announcement_dispatch(id,paused_until) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET paused_until=MAX(paused_until,excluded.paused_until)').bind(Date.now()+result.delay)])
+   break
+  }
+  const writes=[env.DB.prepare('UPDATE bot_feature_announcement_delivery SET state=?,updated_at=? WHERE campaign=? AND chat_id=?').bind(result.state,Date.now(),FEATURE_CAMPAIGN,row.chat_id)]
+  if(result.state==='sent')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=?,last_sent_day=? WHERE chat_id=?').bind(date,date,row.chat_id))
+  if(result.state==='disabled')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET enabled=0 WHERE chat_id=?').bind(row.chat_id))
+  if(result.state==='unknown')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=? WHERE chat_id=?').bind(date,row.chat_id))
+  await env.DB.batch(writes)
+ }
 }
 async function runDailyAnnouncements(env:Env){
   if(!env.TELEGRAM_BOT_TOKEN)return;
@@ -811,13 +840,9 @@ async function runDailyAnnouncements(env:Env){
       if(busyGroups.has(row.chat_id)){writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+600000,row.chat_id,date));continue;}
       sendable.push(row);
     }
-    // Atomically reserve a feature announcement before performing a Telegram send.
-    // Unknown outcomes are terminal to prevent duplicate delivery.
-    const featureClaims=featureWindow(date)&&sendable.length?await env.DB.batch(sendable.map(row=>env.DB.prepare("INSERT OR IGNORE INTO bot_feature_announcement_delivery(campaign,chat_id,kind,state,updated_at) VALUES(?,?,?,'claimed',?)").bind(FEATURE_CAMPAIGN,row.chat_id,row.kind,Date.now()))):[]
-    const results=await Promise.all(sendable.map(async (row,index)=>{const feature=!!featureClaims[index]?.meta.changes;return {row,feature,result:await postDailyAnnouncement(env,row,date,feature)}}));
+    const results=await Promise.all(sendable.map(async row=>({row,result:await postDailyAnnouncement(env,row,date)})));
     let delay=0;
-    for(const {row,result,feature} of results){
-      if(feature){if(result.state==='retry')writes.push(env.DB.prepare('DELETE FROM bot_feature_announcement_delivery WHERE campaign=? AND chat_id=?').bind(FEATURE_CAMPAIGN,row.chat_id));else writes.push(env.DB.prepare('UPDATE bot_feature_announcement_delivery SET state=?,updated_at=? WHERE campaign=? AND chat_id=?').bind(result.state,Date.now(),FEATURE_CAMPAIGN,row.chat_id))}
+    for(const {row,result} of results){
       if(result.state==='sent')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_sent_day=? WHERE chat_id=? AND last_attempt_day=?').bind(date,row.chat_id,date));
       if(result.state==='disabled')writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET enabled=0 WHERE chat_id=? AND last_attempt_day=?').bind(row.chat_id,date));
       if(result.state==='retry'){delay=Math.max(delay,result.delay);writes.push(env.DB.prepare('UPDATE bot_announcement_subscriptions SET last_attempt_day=NULL,next_attempt_at=? WHERE chat_id=? AND last_attempt_day=?').bind(Date.now()+result.delay,row.chat_id,date))}
@@ -5826,7 +5851,7 @@ export default {
       ctx.waitUntil(runTimedGroupClock(env));
       ctx.waitUntil(runSpecialCertificates(env).catch(error=>console.error('Special certificate dispatch failed',error)));
       ctx.waitUntil(runOlympiadAwards(env.DB,env.TELEGRAM_BOT_TOKEN).catch(error=>console.error('Olympiad award dispatch failed',error)));
-      if(minute!==0)ctx.waitUntil(runDailyAnnouncements(env).catch(error=>console.error('Announcement dispatch failed',error)));
+      if(minute!==0)ctx.waitUntil((async()=>{try{await runFeatureAnnouncements(env)}catch(error){console.error('Feature announcement failed',error)}await runDailyAnnouncements(env)})().catch(error=>console.error('Announcement dispatch failed',error)));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
       if (minute === 0) {
         ctx.waitUntil(runBilimHourlyChannel(env,_controller.scheduledTime).catch(error=>console.error('Bilim hourly channel dispatch failed',error)));
