@@ -307,6 +307,7 @@ export function MenejerlikApp() {
   const [rankingOrigin,setRankingOrigin]=useState<'home'|'ranking'|'student-academy'>('home')
   const [attestationOrigin,setAttestationOrigin]=useState<'home'|'roles'>('roles')
   const [homeRequest,setHomeRequest]=useState(0)
+  const [directorySector,setDirectorySector]=useState<'school'|'preschool'|'technical'|null>(null)
 
   const [navigation, setNavigation] =
     useState<NavigationState>(
@@ -420,6 +421,7 @@ export function MenejerlikApp() {
 
   const goHome = () => {
     if(screen==='home')setHomeRequest(n=>n+1)
+    else setDirectorySector(null)
     setScreen('home')
     setNavigation(INITIAL_NAVIGATION)
     setQuizSession(null)
@@ -1082,7 +1084,7 @@ export function MenejerlikApp() {
 
       case 'slides':
       case 'student-academy':
-        goHome()
+        setScreen('home');scrollToTop()
         return
 
       case 'ai':
@@ -1098,7 +1100,7 @@ export function MenejerlikApp() {
       case 'legacy-home':
       case 'ranking':
       case 'education':
-        goHome()
+        setScreen('home');scrollToTop()
         return
 
       case 'roles':
@@ -1269,8 +1271,8 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (<MenejerlikHub homeRequest={homeRequest} onTeacher={()=>openAttestation('school')} onMttTeacher={()=>openAttestation('preschool')} onNurse={()=>{setNavigation({...INITIAL_NAVIGATION,educationType:'preschool'});setScreen('mtt-nurse');scrollToTop()}} onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={openSchoolRanking} />)}
-        {screen === 'school-ranking' && <SchoolRankingScreen onBack={goBack} />}
+        {screen === 'home' && (<MenejerlikHub homeRequest={homeRequest} directorySector={directorySector} onDirectorySectorChange={setDirectorySector} onTeacher={()=>openAttestation('school')} onMttTeacher={()=>openAttestation('preschool')} onNurse={()=>{setNavigation({...INITIAL_NAVIGATION,educationType:'preschool'});setScreen('mtt-nurse');scrollToTop()}} onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={openSchoolRanking} />)}
+        {screen === 'school-ranking' && <SchoolRankingScreen onBack={goBack} sector={directorySector} />}
         {screen === 'olympiad' && <OlympiadScreen onBack={goBack} />}
         {screen === 'legacy-home' && (
           <HomeScreen
@@ -1351,7 +1353,7 @@ export function MenejerlikApp() {
         ================================================= */}
 
         {screen === 'ranking' && (
-          <RankingScreen onBack={goBack} onSchoolRanking={openSchoolRanking} />
+          <RankingScreen onBack={goBack} onSchoolRanking={openSchoolRanking} sector={directorySector} />
         )}
 
         {/* =================================================

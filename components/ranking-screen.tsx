@@ -70,6 +70,7 @@ type RankingResponse = {
 type Props = {
   onBack: () => void
   onSchoolRanking?: () => void
+  sector?: 'school'|'preschool'|'technical'|null
 }
 
 const LEVEL_NAMES: Record<number, string> = {
@@ -84,6 +85,7 @@ const LEVEL_NAMES: Record<number, string> = {
 export function RankingScreen({
   onBack,
   onSchoolRanking,
+  sector,
 }: Props) {
   const [data, setData] =
     useState<RankingResponse | null>(null)
@@ -98,7 +100,8 @@ export function RankingScreen({
     useState<string | null>(null)
 
   const [period,setPeriod]=useState('all')
-  const [direction,setDirection]=useState('all')
+  const [direction,setDirection]=useState(sector==='school'?'student':sector==='preschool'?'mtt-teacher':sector==='technical'?'technical':'all')
+  const directionOptions=[['all','Barcha yo‘nalishlar'],['student','O‘quvchilar'],['teacher','O‘qituvchilar'],['mtt-teacher','MTT pedagoglari'],['english','English Academy'],['school','Maktab boshqaruvi'],['director-exam','Direktor imtihoni'],['preschool','MTT boshqaruvi'],['technical','Texnikum'],['matematika','Matematika']].filter(([id])=>!sector||(sector==='school'?['student','teacher','english','school','director-exam','matematika'].includes(id):sector==='preschool'?['mtt-teacher','preschool'].includes(id):id==='technical'))
   const [page,setPage]=useState(1)
   const requestSeq=useRef(0)
   const loadRanking = useCallback(
@@ -191,7 +194,7 @@ export function RankingScreen({
             </p>
 
             <h1 className="text-xl font-bold tracking-tight">
-              BILIM AI umumiy reytingi
+              {sector==='school'?'Maktab reytingi':sector==='preschool'?'MTT reytingi':sector==='technical'?'Texnikum reytingi':'BILIM AI umumiy reytingi'}
             </h1>
           </div>
 
@@ -226,7 +229,7 @@ export function RankingScreen({
       <div className="space-y-3 rounded-2xl border bg-card p-3">
         <label className="block text-sm font-semibold">Yo‘nalish
           <select className="mt-1 block w-full rounded-xl border bg-background p-2.5" value={direction} onChange={e=>{setData(null);setPage(1);setDirection(e.target.value)}}>
-            <option value="all">Barcha yo‘nalishlar</option><option value="student">O‘quvchilar</option><option value="teacher">O‘qituvchilar</option><option value="mtt-teacher">MTT pedagoglari</option><option value="english">English Academy</option><option value="school">Maktab boshqaruvi</option><option value="director-exam">Direktor imtihoni</option><option value="preschool">Maktabgacha ta’lim</option><option value="technical">Texnikum</option><option value="matematika">Matematika</option>
+            {directionOptions.map(([id,label])=><option value={id} key={id}>{label}</option>)}
           </select>
         </label>
         <div className="grid grid-cols-4 gap-1" aria-label="Reyting davri">
