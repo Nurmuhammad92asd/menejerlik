@@ -1,0 +1,1 @@
+export const HISTORY_DIRECTIONS={student:'O‘quvchilar',president:'Prezident maktabi',logic:'Mantiq va IQ',olympiad:'Olimpiada mashqlari',teacher:'Maktab o‘qituvchilari',school:'Maktab direktorlari',preschool:'MTT boshqaruvi','mtt-teacher':'MTT pedagoglari',technical:'Texnikum',matematika:'Matematika',english:'Ingliz tili',other:'Boshqa sinovlar'} as const

@@ -48,6 +48,7 @@ import {
 } from '@/lib/quiz-data'
 
 import { useHistory } from '@/hooks/use-history'
+import {pendingRankedCount,retryRankedAttempts} from '@/lib/ranked-practice-sync'
 import {
   useBackButton,
   useTelegram,
@@ -333,6 +334,19 @@ export function MenejerlikApp() {
   ] = useState(false)
 
   const history = useHistory()
+
+  // Only retry authenticated queued answers; never send or create new tests.
+  // A quiet background check recovers from network loss even outside the home screen.
+  useEffect(()=>{
+    let last=0
+    const flush=()=>{if(document.visibilityState!=='visible'||navigator.onLine===false||!pendingRankedCount()||Date.now()-last<15000)return;last=Date.now();void retryRankedAttempts().catch(()=>{})}
+    flush()
+    window.addEventListener('online',flush)
+    document.addEventListener('visibilitychange',flush)
+    const timer=window.setInterval(flush,60000)
+    return()=>{window.removeEventListener('online',flush);document.removeEventListener('visibilitychange',flush);window.clearInterval(timer)}
+  },[isTelegram])
+
 
   /* =======================================================
      TELEGRAM INITIALIZATION

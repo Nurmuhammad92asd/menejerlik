@@ -103,7 +103,7 @@ export function RankingScreen({
 
   const [period,setPeriod]=useState('all')
   const [direction,setDirection]=useState(sector==='school'?'student':sector==='preschool'?'mtt-teacher':sector==='technical'?'technical':'all')
-  const directionOptions=[['all','Barcha yo‘nalishlar'],['student','O‘quvchilar'],['teacher','O‘qituvchilar'],['mtt-teacher','MTT pedagoglari'],['english','English Academy'],['school','Maktab boshqaruvi'],['director-exam','Direktor imtihoni'],['preschool','MTT boshqaruvi'],['technical','Texnikum'],['matematika','Matematika']].filter(([id])=>!sector||(sector==='school'?['student','teacher','english','school','director-exam','matematika'].includes(id):sector==='preschool'?['mtt-teacher','preschool'].includes(id):id==='technical'))
+  const directionOptions=[['all','Barcha yo‘nalishlar'],['student','O‘quvchilar'],['teacher','O‘qituvchilar'],['mtt-teacher','MTT pedagoglari'],['english','English Academy'],['school','Maktab boshqaruvi'],['director-exam','Direktor imtihoni'],['preschool','MTT boshqaruvi'],['technical','Texnikum'],['matematika','Matematika'],['president','Prezident maktabi'],['logic','Mantiq va IQ'],['olympiad','Olimpiada mashqlari']].filter(([id])=>!sector||(sector==='school'?['student','teacher','english','school','director-exam','matematika','president','logic','olympiad'].includes(id):sector==='preschool'?['mtt-teacher','preschool'].includes(id):id==='technical'))
   const [page,setPage]=useState(1)
   const requestSeq=useRef(0)
   const loadRanking = useCallback(

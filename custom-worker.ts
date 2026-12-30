@@ -1,3 +1,4 @@
+import { personalHistory } from './lib/personal-history';
 import {presidentSubmission,presidentAwardLabel} from './lib/president-ranked'
 import { CHALLENGE_TYPES, CHALLENGE_LEVELS, challengeKinds, challengeLevels, readChallenge, challengeJson, challengeCode, challengeFromCode, challengeLabel, selectChallenge, type ChallengeKind, type ChallengeLevel } from './lib/group-challenges';
 import { marketApi } from './lib/market-api';
@@ -2250,15 +2251,20 @@ async function personalCertificatesApi(request:Request,env:Env){
  const headers={'Cache-Control':'private, no-store'}
  if(!auth?.access.phoneVerified)return Response.json({error:'Telegram orqali telefon raqamingizni tasdiqlang.'},{status:401,headers})
  const id=String(auth.user.id),url=new URL(request.url),page=Math.max(1,Math.min(100,Math.floor(Number(url.searchParams.get('page'))||1))),size=12
- if(url.searchParams.get('kind')==='olympiad')return Response.json(await listOlympiadAwards(env.DB,id,page,size),{headers})
+ const sort=url.searchParams.get('sort')==='best'?'best':'recent'
+ if(url.searchParams.get('kind')==='olympiad')return Response.json(await listOlympiadAwards(env.DB,id,page,size,sort),{headers})
+ const status=url.searchParams.get('status')??'all',query=(url.searchParams.get('q')??'').slice(0,80).toLocaleLowerCase('uz').replace(/[‘’ʻʼ'`´]/g,'').trim()
+ const issuedSQL="EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id)"
+ const normalized="replace(replace(replace(replace(lower(c.subject),char(39),''),'‘',''),'’',''),'ʻ','')"
+ const order=sort==='best'?'c.correct*1.0/c.total DESC,c.issued_date DESC,c.id DESC':'c.issued_date DESC,c.id DESC'
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
  await backfillAppAwards(env,id)
  const rows=(await env.DB.prepare(`SELECT c.id,c.subject,c.correct,c.total,c.issued_date,
   EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id) issued,
-  d.name,d.school,d.region,d.district,d.detail,d.role
+  d.name,d.school,d.region,d.district,d.detail,d.role,COUNT(*) OVER() matched_count
   FROM special_certificates c LEFT JOIN special_certificate_issued_details d ON d.id=c.id
-  WHERE c.user_id=? AND ${specialSourceValid} ORDER BY c.issued_date DESC,c.id DESC LIMIT ? OFFSET ?`).bind(id,size+1,(page-1)*size).all<{id:string;subject:string;correct:number;total:number;issued_date:string;issued:number;name:string|null;school:string|null;region:string|null;district:string|null;detail:string|null;role:string|null}>()).results??[]
- return Response.json({items:rows.slice(0,size).map(r=>({id:r.id,kind:'achievement',subject:r.subject,correct:r.correct,total:r.total,date:r.issued_date,issued:!!r.issued,preview:!!r.issued&&!!r.name,name:r.issued?r.name:null,school:r.issued?r.school:null,region:r.issued?r.region:null,district:r.issued?r.district:null,detail:r.issued?r.detail:null,role:r.issued?r.role:null})),hasNext:rows.length>size},{headers})
+  WHERE c.user_id=? AND ${specialSourceValid} AND (?='' OR instr(${normalized},?)>0) AND (?='all' OR (?='issued' AND ${issuedSQL}) OR (?='pending' AND NOT ${issuedSQL})) ORDER BY ${order} LIMIT ? OFFSET ?`).bind(id,query,query,status==='issued'||status==='pending'?status:'all',status,status,size+1,(page-1)*size).all<{id:string;subject:string;correct:number;total:number;issued_date:string;issued:number;name:string|null;school:string|null;region:string|null;district:string|null;detail:string|null;role:string|null;matched_count:number}>()).results??[]
+ return Response.json({items:rows.slice(0,size).map(r=>({id:r.id,kind:'achievement',subject:r.subject,correct:r.correct,total:r.total,date:r.issued_date,issued:!!r.issued,preview:!!r.issued&&!!r.name,name:r.issued?r.name:null,school:r.issued?r.school:null,region:r.issued?r.region:null,district:r.issued?r.district:null,detail:r.issued?r.detail:null,role:r.issued?r.role:null})),total:rows[0]?.matched_count??0,hasNext:rows.length>size},{headers})
 }
 async function listSpecialCertificates(env:Env,chatId:number,page:number){
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
@@ -5744,6 +5750,14 @@ export default {
 
     if(url.pathname==="/api/olympiad/verify"&&request.method==="GET"){
       try{return await olympiadVerify(request,env.DB)}catch{return json({error:"Tekshiruv vaqtincha mavjud emas"},503)}
+    }
+    if(url.pathname==="/api/my-history"&&request.method==="GET"){
+      try{
+        const auth=await authenticateMiniAppUser(request,env)
+        if(!auth?.access.phoneVerified)return Response.json({error:'Telegram orqali telefon raqamingizni tasdiqlang.'},{status:401,headers:{'Cache-Control':'private, no-store'}})
+        await ensureGroupSettings(env);await ensureGroupMath(env)
+        return await personalHistory(request,env.DB,String(auth.user.id),appAwardLabel,timedGroupLabel)
+      }catch(error){console.error('Personal history request failed',error);return Response.json({error:'Shaxsiy natijalarni yuklab bo‘lmadi.'},{status:503,headers:{'Cache-Control':'private, no-store'}})}
     }
     if(url.pathname==="/api/ranking"&&request.method==="GET"){
       try{

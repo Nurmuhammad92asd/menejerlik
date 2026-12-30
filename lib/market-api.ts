@@ -33,17 +33,27 @@ export async function marketApi(req:Request,db:D1Database,actor:Actor|null){
  const owner=actor.owner
  if(req.method==='GET'){
   const view=url.searchParams.get('view')??'market',sector=url.searchParams.get('sector'),page=Math.max(1,Math.min(100,Number.parseInt(url.searchParams.get('page')??'1',10)||1)),limit=12
+  if(!['market','mine','favorites','admin'].includes(view))return fail('Noto‘g‘ri bo‘lim.',400)
   if(view==='admin'&&!actor.admin)return fail('Ruxsat yo‘q.',403)
   const cond=view==='admin'?"status='pending'":view==='mine'?"(owner=? OR highest_buyer=? OR EXISTS(SELECT 1 FROM market_offers o WHERE o.item_id=market_items.id AND o.buyer=?))":view==='favorites'?"status='active' AND EXISTS(SELECT 1 FROM market_favorites f WHERE f.item_id=market_items.id AND f.owner=?)":"status='active'"
   const params:unknown[]=view==='mine'?[owner,owner,owner]:view==='favorites'?[owner]:[]
-  const filter=sectorValid(sector)?' AND sector=?':''
+  let filter=sectorValid(sector)?' AND sector=?':''
   if(filter)params.push(sector)
-  const cols="id,sector,category,title,description,mode,status,price,current_price,bid_count,ends_at,created_at,region,district,institution,delivery,owner,highest_buyer,CASE WHEN image IS NULL THEN 0 ELSE 1 END has_image, image"
-  const rows=await db.prepare("SELECT "+cols+", EXISTS(SELECT 1 FROM market_favorites f WHERE f.item_id=market_items.id AND f.owner=?) is_favorite, EXISTS(SELECT 1 FROM market_offers o WHERE o.item_id=market_items.id AND o.buyer=?) interested FROM market_items WHERE "+cond+filter+" ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(owner,owner,...params,limit+1,(page-1)*limit).all<Row&Record<string,unknown>>()
-  const items=(rows.results??[]).slice(0,limit).map(({owner:seller,highest_buyer,image,...row})=>({...row,mine:seller===owner,leading:highest_buyer===owner,interested:Boolean(row.interested),is_favorite:Boolean(row.is_favorite),preview:image}))
-  const ranks=await db.prepare("SELECT sector,region,district,institution,COUNT(*) projects,SUM(CASE WHEN status='reserved' THEN 1 ELSE 0 END) reservations FROM market_items WHERE approved_at IS NOT NULL AND status IN ('active','reserved','closed') "+(sectorValid(sector)?"AND sector=? ":"")+"GROUP BY sector,region,district,institution ORDER BY projects DESC,institution ASC LIMIT 15").bind(...(sectorValid(sector)?[sector]:[])).all()
+  const mode=url.searchParams.get('mode'),category=url.searchParams.get('category'),sort=url.searchParams.get('sort')??'newest'
+  if(modeValid(mode)){filter+=' AND mode=?';params.push(mode)}
+  if(category&&Object.values(MARKET_CATEGORIES).some(c=>c.includes(category))){filter+=' AND category=?';params.push(category)}
+  // Normalize common Uzbek apostrophes; instr() treats user input literally.
+  const query=(url.searchParams.get('q')??'').slice(0,100).toLocaleLowerCase('uz').replace(/[‘’ʻʼ'`´]/g,'').replace(/ö/g,'o').replace(/ğ/g,'g').replace(/ş/g,'sh').replace(/ç/g,'ch').trim()
+  const terms=query.split(/\s+/).filter(Boolean).slice(0,6)
+  const normalized="replace(replace(replace(replace(replace(lower(title||' '||category||' '||description||' '||institution||' '||region||' '||district),char(39),''),'‘',''),'’',''),'ʻ',''),'ʼ','')"
+  for(const term of terms){filter+=' AND instr('+normalized+',?)>0';params.push(term)}
+  const order=sort==='price-asc'?'current_price ASC,created_at DESC,id':sort==='price-desc'?'current_price DESC,created_at DESC,id':sort==='ending'?'CASE WHEN ends_at IS NULL THEN 1 ELSE 0 END,ends_at ASC,created_at DESC,id':'created_at DESC,id'
+  const cols="id,sector,category,title,description,mode,status,price,current_price,bid_count,ends_at,created_at,region,district,institution,delivery,owner,highest_buyer,CASE WHEN image IS NULL THEN 0 ELSE 1 END has_image, image,COUNT(*) OVER() matched_count"
+  const rows=await db.prepare("SELECT "+cols+", EXISTS(SELECT 1 FROM market_favorites f WHERE f.item_id=market_items.id AND f.owner=?) is_favorite, EXISTS(SELECT 1 FROM market_offers o WHERE o.item_id=market_items.id AND o.buyer=?) interested FROM market_items WHERE "+cond+filter+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(owner,owner,...params,limit+1,(page-1)*limit).all<Row&Record<string,unknown>>()
+  const items=(rows.results??[]).slice(0,limit).map(({owner:seller,highest_buyer,image,matched_count,...row})=>({...row,mine:seller===owner,leading:highest_buyer===owner,interested:Boolean(row.interested),is_favorite:Boolean(row.is_favorite),preview:image}))
+  const ranks=view==='market'?await db.prepare("SELECT sector,region,district,institution,COUNT(*) projects,SUM(CASE WHEN status='reserved' THEN 1 ELSE 0 END) reservations FROM market_items WHERE approved_at IS NOT NULL AND status IN ('active','reserved','closed') "+(sectorValid(sector)?"AND sector=? ":"")+"GROUP BY sector,region,district,institution ORDER BY projects DESC,institution ASC LIMIT 15").bind(...(sectorValid(sector)?[sector]:[])).all():{results:[]}
   const member=actor.member?.active?{sector:scope(actor.member.role),region:actor.member.region,district:actor.member.district,institution:actor.member.school}:null
-  return response({items,hasMore:(rows.results??[]).length>limit,admin:actor.admin,member,ranks:ranks.results??[],paymentEnabled:false})
+  return response({items,total:Number(rows.results?.[0]?.matched_count??0),hasMore:(rows.results??[]).length>limit,admin:actor.admin,member,ranks:ranks.results??[],paymentEnabled:false})
  }
  if(req.method!=='POST')return fail('Usul mavjud emas.',405)
  const length=Number(req.headers.get('content-length')??0);if(length>180000)return fail('Fayl juda katta.',413)
