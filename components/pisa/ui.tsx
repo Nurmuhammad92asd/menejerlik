@@ -1,82 +1,14 @@
-// components/pisa/ui.tsx
 'use client'
-
-export function BackButton({ onClick, text }: { onClick: () => void; text: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group flex w-fit items-center gap-2 text-[12px] font-bold text-muted-foreground transition hover:text-primary"
-    >
-      <span className="transition-transform group-hover:-translate-x-1">←</span>
-      {text}
-    </button>
-  )
-}
-
-export function HeroStat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
-      <p className="text-base font-bold">{value}</p>
-      <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-white/50">
-        {label}
-      </p>
-    </div>
-  )
-}
-
-export function SkillBar({
-  icon,
-  title,
-  value,
-  gradient,
-}: {
-  icon: string
-  title: string
-  value: number
-  gradient: string
-}) {
-  return (
-    <div>
-      <div className="flex items-center gap-2">
-        <span className="text-base">{icon}</span>
-        <span className="flex-1 text-[11px] font-bold">{title}</span>
-        <span className="text-xs font-bold">{value}%</span>
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-700`}
-          style={{ width: `${value}%` }}
-        />
-      </div>
-    </div>
-  )
-}
-
-export function Badge({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center rounded-full border bg-muted/60 px-2.5 py-1.5 text-[11px] font-bold text-muted-foreground">
-      {children}
-    </span>
-  )
-}
-
-export function LiveStatInline({
-  icon,
-  value,
-  label,
-}: {
-  icon: string
-  value: string
-  label: string
-}) {
-  return (
-    <div className="rounded-[19px] border bg-card p-3 text-center shadow-sm">
-      <div className="text-sm">{icon}</div>
-      <div className="mt-1 text-sm font-bold">{value}</div>
-      <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-    </div>
-  )
-}
+import type {ReactNode} from 'react'
+import {ArrowLeft,Calculator,BookOpenText,FlaskConical,BrainCircuit,Globe2,ArrowUpRight,Check,CheckCircle2,XCircle,ChevronRight} from 'lucide-react'
+import type {Domain} from './types'
+export const domainIcons={mathematics:Calculator,reading:BookOpenText,science:FlaskConical,'problem-solving':BrainCircuit}
+export function DomainIcon({domain,size=24}:{domain:Domain|null;size?:number}){const Icon=domain?domainIcons[domain]:Globe2;return <span className="pisa-icon" data-domain={domain??'mixed'}><Icon size={size} strokeWidth={1.8}/></span>}
+export function BackButton({onClick,text}:{onClick:()=>void;text:string}){return <button type="button" onClick={onClick} className="pisa-back"><ArrowLeft size={18}/>{text}</button>}
+export function HeroStat({value,label}:{value:string;label:string}){return <div className="pisa-hero-stat"><strong>{value}</strong><span>{label}</span></div>}
+export function SkillBar({title,value,domain,detail}:{title:string;value:number|null;domain:Domain;detail?:string}){return <div className="pisa-skill" data-domain={domain}><div><span>{title}</span><strong>{value===null?'—':value+'%'}</strong></div><div role="progressbar" aria-label={title} aria-valuenow={value??0} aria-valuemin={0} aria-valuemax={100} className="pisa-track"><span style={{width:(value??0)+'%'}}/></div>{detail&&<small>{detail}</small>}</div>}
+export function Badge({children}:{children:ReactNode}){return <span className="pisa-tag">{children}</span>}
+export function LiveStatInline({icon,value,label}:{icon:ReactNode;value:string;label:string}){return <div className="pisa-stat"><span className="pisa-stat-icon">{icon}</span><strong>{value}</strong><small>{label}</small></div>}
+export function SectionTitle({title,detail}:{title:string;detail?:string}){return <div className="pisa-section-title"><h2>{title}</h2>{detail&&<small>{detail}</small>}</div>}
+export function AnswerOption({index,text,active,correct,wrong,disabled,onClick}:{index:number;text:string;active:boolean;correct?:boolean;wrong?:boolean;disabled?:boolean;onClick:()=>void}){return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="pisa-option" data-state={correct?'correct':wrong?'wrong':active?'selected':'normal'}><span className="pisa-option-letter">{correct?<Check size={19}/>:wrong?<XCircle size={19}/>:String.fromCharCode(65+index)}</span><span className="pisa-option-text">{text}</span>{active&&!disabled&&<CheckCircle2 size={19} className="pisa-option-check"/>}</button>}
+export function ActionRow({title,subtitle,icon,onClick}:{title:string;subtitle:string;icon:ReactNode;onClick:()=>void}){return <button type="button" className="pisa-action-row" onClick={onClick}><span className="pisa-action-icon">{icon}</span><span><b>{title}</b><small>{subtitle}</small></span><ChevronRight size={20}/></button>}

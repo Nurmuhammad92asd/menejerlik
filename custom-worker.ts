@@ -5814,7 +5814,7 @@ export default {
         const info=owner&&request.method==='POST'?await request.clone().json().catch(()=>null) as {action?:string}|null:null;
         const result=await pisaRankedApi(request,env.DB,owner);
         if(owner&&result.ok&&info?.action==='finish'){
-          try{const score=await result.clone().json() as {total?:number};if((score.total??0)>=10)await recordEducationActivity(env.DB,owner,Date.now(),{role:'student'});}catch(error){console.error('Education activity recording failed',error)}
+          try{const score=await result.clone().json() as {total?:number;answered?:number};if((score.total??0)>0&&score.answered===score.total)await recordEducationActivity(env.DB,owner,Date.now(),{role:'student'});}catch(error){console.error('Education activity recording failed',error)}
         }
         return result;
       }catch(error){console.error("PISA ranking request failed",error);return json({error:"PISA reytingi vaqtincha mavjud emas."},503)}

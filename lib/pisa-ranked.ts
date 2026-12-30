@@ -34,19 +34,23 @@ export function rankAnswers(session:Session, input:unknown, now:number){
   const next=nextDifficulty(difficulty,right,streak); difficulty=next.difficulty;streak=next.streak
   best=Math.max(best,q.difficulty,difficulty) as Difficulty
  }
- return {xp,correct,total,bestLevel:best}
+ return {xp,correct,total,answered:input.length,bestLevel:best}
 }
 export async function pisaRankedApi(request:Request, db:D1Database, owner:string|null){
  await ensure(db)
  if(request.method==='GET'){
-  const raw=Number(new URL(request.url).searchParams.get('limit')??50)
-  const limit=Number.isInteger(raw)?Math.max(1,Math.min(raw,100)):50
-  const rows=await db.prepare(`SELECT owner, SUM(xp) AS totalXp, MAX(best_level) AS bestLevel,
-   COUNT(*) AS totalSessions, SUM(correct) AS totalCorrect, SUM(total) AS totalQuestions, MAX(submitted_at) AS updatedAt
-   FROM pisa_ranked_sessions WHERE submitted_at IS NOT NULL GROUP BY owner
-   ORDER BY totalXp DESC,bestLevel DESC,totalCorrect DESC,owner ASC LIMIT ?`).bind(limit).all<Record<string,unknown>>()
-  const leaderboard=(rows.results??[]).map(({owner,...row})=>({userId:String(owner),username:null,...row}))
-  return response({leaderboard,myId:owner})
+  const params=new URL(request.url).searchParams,raw=Number(params.get('limit')??50),rawPage=Number(params.get('page')??1)
+  const limit=Number.isInteger(raw)?Math.max(1,Math.min(raw,100)):50,page=Number.isInteger(rawPage)?Math.max(1,Math.min(rawPage,10000)):1
+  const start=(page-1)*limit+1,end=page*limit
+  const rows=await db.prepare(`WITH totals AS (SELECT owner,SUM(xp) totalXp,MAX(best_level) bestLevel,
+   COUNT(*) totalSessions,SUM(correct) totalCorrect,SUM(total) totalQuestions,MAX(submitted_at) updatedAt
+   FROM pisa_ranked_sessions WHERE submitted_at IS NOT NULL GROUP BY owner), ranked AS (
+   SELECT *,ROW_NUMBER() OVER(ORDER BY totalXp DESC,bestLevel DESC,totalCorrect DESC,owner ASC) rank,COUNT(*) OVER() population FROM totals)
+   SELECT * FROM ranked WHERE rank BETWEEN ? AND ? OR owner=? OR rank=1 ORDER BY rank`).bind(start,end,owner??'').all<Record<string,unknown>>()
+  const list:Record<string,unknown>[]=rows.results??[],format=({owner,population,...row}:Record<string,unknown>)=>({userId:String(owner),username:null,...row})
+  const me=owner?list.find(r=>r.owner===owner):undefined,totalUsers=Number(list[0]?.population??0)
+  const leaderboard=list.filter(r=>Number(r.rank)>=start&&Number(r.rank)<=end).map(format)
+  return response({leaderboard,myId:owner,me:me?format(me):null,totalUsers,page,totalPages:Math.max(1,Math.ceil(totalUsers/limit))})
  }
  if(request.method!=='POST')return err('Usul ruxsat etilmagan.',405)
  if(!owner)return err('Botda telefon raqamingizni tasdiqlang.',401)
@@ -78,3 +82,4 @@ export async function pisaRankedApi(request:Request, db:D1Database, owner:string
  }
  return err('Amal topilmadi.')
 }
+

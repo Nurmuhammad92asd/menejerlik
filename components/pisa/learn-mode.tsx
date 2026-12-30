@@ -1,143 +1,27 @@
-// components/pisa/learn-mode.tsx
 'use client'
-
-import { useState } from 'react'
-import type { Domain, Lesson, LessonStep } from './types'
-import { DOMAIN_META } from './data'
-import { LESSONS } from './lessons'
-import { BackButton } from './ui'
-
-export default function LearnMode({
-  domain, onComplete, onStartTest, onBack,
-}: {
-  domain: Domain
-  onComplete: (lessonId: string, xp: number) => void
-  onStartTest: () => void
-  onBack: () => void
-}) {
-  const [active, setActive] = useState<Lesson | null>(null)
-  const [stepIdx, setStepIdx] = useState(0)
-  const meta = DOMAIN_META[domain]
-  const lessons = LESSONS.filter(l => l.domain === domain)
-
-  if (!active) {
-    return (
-      <section className="flex flex-col gap-5">
-        <BackButton onClick={onBack} text="PISA Academy" />
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-700 to-cyan-600 p-6 text-white brand-hero">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-200">LEARN MODE</p>
-          <h1 className="mt-2 text-3xl font-bold">{meta.icon} {meta.title}</h1>
-          <p className="mt-2 text-[12px] text-white/70">Avval o'rganing, keyin sinab ko'ring.</p>
-        </div>
-        <div className="grid gap-3">
-          {lessons.map(lesson => (
-            <button key={lesson.id} onClick={() => { setActive(lesson); setStepIdx(0) }} className="group flex items-center gap-4 rounded-2xl border bg-card p-5 text-left transition hover:shadow-sm">
-              <div className="flex size-14 items-center justify-center rounded-[19px] bg-gradient-to-br from-indigo-500 to-blue-600 text-2xl text-white">{lesson.icon}</div>
-              <div className="flex-1">
-                <h3 className="text-sm font-bold">{lesson.title}</h3>
-                <p className="text-[11px] text-muted-foreground">{lesson.subtitle}</p>
-                <p className="mt-1 text-[11px] font-bold text-primary">+{lesson.xp} XP</p>
-              </div>
-              <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
-            </button>
-          ))}
-        </div>
-        <button onClick={onStartTest} className="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 px-5 py-4 text-sm font-bold text-white shadow-lg">
-          🎯 Testni boshlash
-        </button>
-      </section>
-    )
-  }
-
-  const step = active.steps[stepIdx]
-  const isLast = stepIdx === active.steps.length - 1
-  const progress = Math.round(((stepIdx + 1) / active.steps.length) * 100)
-
-  return (
-    <section className="flex flex-col gap-5">
-      <BackButton onClick={() => setActive(null)} text="Darslar" />
-      <div className="rounded-2xl border bg-card p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-bold">{active.title}</p>
-          <p className="text-xs font-bold text-muted-foreground">{stepIdx + 1}/{active.steps.length}</p>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-gradient-to-r from-teal-700 to-emerald-800 transition-all" style={{ width: `${progress}%` }} />
-        </div>
-      </div>
-      <StepView
-        key={active.id+":"+stepIdx}
-        step={step}
-        onNext={() => {
-          if (isLast) { onComplete(active.id, active.xp); setActive(null) }
-          else setStepIdx(i => i + 1)
-        }}
-      />
-    </section>
-  )
+import {useState} from 'react'
+import {ArrowRight,BookOpen,CheckCircle2,ChevronRight,GraduationCap,Lightbulb,Play,Target,XCircle,Zap} from 'lucide-react'
+import type {Domain,Lesson,LessonStep} from './types'
+import {DOMAIN_META,DIFFICULTY_META} from './data'
+import {LESSONS} from './lessons'
+import {BackButton,DomainIcon,AnswerOption,SectionTitle} from './ui'
+export default function LearnMode({domain,onComplete,onStartTest,onBack,completedLessons=[]}:{domain:Domain;onComplete:(id:string,xp:number)=>void;onStartTest:()=>void;onBack:()=>void;completedLessons?:string[]}){
+ const [active,setActive]=useState<Lesson|null>(null),[stepIdx,setStepIdx]=useState(0)
+ const [justCompleted,setJustCompleted]=useState('')
+ const lessons=LESSONS.filter(l=>l.domain===domain),done=lessons.filter(l=>completedLessons.includes(l.id)).length
+ if(!active)return <section className="pisa-flow"><BackButton onClick={onBack} text="PISA akademiyasi"/><header className="pisa-learn-hero" data-domain={domain}><DomainIcon domain={domain} size={32}/><div><p>O‘QUV DASTURI</p><h1>{DOMAIN_META[domain].title}</h1><span>{DOMAIN_META[domain].description}</span></div></header>
+ <div className="pisa-card"><SectionTitle title="Darslar" detail={done+'/'+lessons.length+' yakunlangan'}/><div className="pisa-track"><span style={{width:(lessons.length?done/lessons.length*100:0)+'%'}}/></div></div>
+ {justCompleted&&<div role="status" className="pisa-feedback" data-tone="correct"><CheckCircle2 size={23}/><div><b>Dars yakunlandi</b><p>{justCompleted}</p></div></div>}
+ <div className="pisa-lesson-list">{lessons.map(lesson=>{const completed=completedLessons.includes(lesson.id);return <button key={lesson.id} type="button" className="pisa-lesson-row" onClick={()=>{setActive(lesson);setStepIdx(0);setJustCompleted('');window.scrollTo({top:0,behavior:'auto'})}}><span className="pisa-lesson-icon">{completed?<CheckCircle2 size={25}/>:<BookOpen size={25}/>}</span><span><b>{lesson.title}</b><small>{lesson.subtitle}</small><span className="pisa-lesson-meta">{lesson.steps.length} qadam · {DIFFICULTY_META[lesson.difficulty]?.label??lesson.difficulty+'-daraja'} · {completed?'Tugatilgan':'+'+lesson.xp+' XP'}</span></span><ChevronRight size={21}/></button>})}</div>
+ {!lessons.length&&<div className="pisa-card pisa-empty">Bu yo‘nalishda dars mavjud emas.</div>}
+ <button className="pisa-btn pisa-btn-primary pisa-large" onClick={onStartTest}><Target size={20}/> Bilimni testda sinash <ArrowRight size={18}/></button></section>
+ const step=active.steps[stepIdx],last=stepIdx===active.steps.length-1
+ return <section className="pisa-flow"><BackButton onClick={()=>setActive(null)} text="Darslar"/><div className="pisa-card"><div className="pisa-progress-title"><div><small>Dars</small><h2>{active.title}</h2></div><strong>{stepIdx+1}<span>/{active.steps.length}</span></strong></div><div className="pisa-track"><span style={{width:(100*(stepIdx+1)/active.steps.length)+'%'}}/></div></div><StepView key={active.id+':'+stepIdx} step={step} last={last} onNext={()=>{if(last){onComplete(active.id,active.xp);setJustCompleted(active.title);setActive(null)}else setStepIdx(i=>i+1);window.scrollTo({top:0,behavior:'auto'})}}/>{stepIdx>0&&<button className="pisa-btn pisa-btn-secondary" onClick={()=>setStepIdx(n=>n-1)}>Oldingi qadam</button>}</section>
 }
-
-function StepView({ step, onNext }: { step: LessonStep; onNext: () => void }) {
-  const [selected, setSelected] = useState<number | null>(null)
-  const [checked, setChecked] = useState(false)
-
-  if (step.type === 'concept') {
-    return (
-      <div className="rounded-2xl border bg-card p-6 shadow-sm">
-        <div className="text-4xl">{step.emoji}</div>
-        <h2 className="mt-3 text-xl font-bold">{step.title}</h2>
-        <p className="mt-3 text-[13px] leading-7 text-slate-700 dark:text-slate-300">{step.body}</p>
-        <button onClick={onNext} className="mt-6 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white">Tushundim →</button>
-      </div>
-    )
-  }
-
-  if (step.type === 'example') {
-    return (
-      <div className="rounded-2xl border bg-card p-6 shadow-sm">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">MISOL</p>
-        <p className="mt-2 text-sm font-bold">{step.problem}</p>
-        <ol className="mt-4 space-y-2">
-          {step.steps.map((s, i) => (
-            <li key={i} className="rounded-xl bg-muted/60 p-3 text-[12px] leading-6">{s}</li>
-          ))}
-        </ol>
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[12px] font-bold text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/20">
-          ✓ Javob: {step.answer}
-        </div>
-        <button onClick={onNext} className="mt-6 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white">Keyingi →</button>
-      </div>
-    )
-  }
-
-  const isCorrect = checked && selected === step.correct
-  return (
-    <div className="rounded-2xl border bg-card p-6 shadow-sm">
-      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">TEKSHIRISH</p>
-      <p className="mt-2 text-sm font-bold">{step.question}</p>
-      <div className="mt-4 space-y-2">
-        {step.options.map((opt, i) => (
-          <button key={i} type="button" aria-pressed={selected===i} onClick={() => !checked && setSelected(i)} disabled={checked}
-            className={`w-full rounded-xl border p-3 text-left text-[12px] font-semibold ${
-              checked && i === step.correct ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
-              : checked && i === selected ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
-              : selected === i ? 'border-primary bg-accent dark:bg-accent'
-              : 'hover:bg-muted/40'
-            }`}>
-            {selected===i&&!checked?"✓ ":""}{opt}
-          </button>
-        ))}
-      </div>
-      {!checked ? (
-        <button onClick={() => setChecked(true)} disabled={selected === null} className="mt-4 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white disabled:opacity-40">Tekshirish</button>
-      ) : (
-        <>
-          <div className={`mt-4 rounded-xl border p-3 text-[12px] ${isCorrect ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20' : 'border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20'}`}>
-            {isCorrect ? '✓ To\'g\'ri!' : '✗ Xato.'} {step.explanation}
-          </div>
-          <button onClick={onNext} className="mt-4 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 py-4 text-sm font-bold text-white">{isCorrect ? 'Davom etish →' : 'Tushundim →'}</button>
-        </>
-      )}
-    </div>
-  )
+function StepView({step,last,onNext}:{step:LessonStep;last:boolean;onNext:()=>void}){
+ const [selected,setSelected]=useState<number|null>(null),[checked,setChecked]=useState(false)
+ const next=<button type="button" className="pisa-btn pisa-btn-primary pisa-large" onClick={onNext}>{last?'Darsni yakunlash':'Davom etish'}<ArrowRight size={19}/></button>
+ if(step.type==='concept')return <article className="pisa-card pisa-lesson-content"><span className="pisa-icon"><GraduationCap size={26}/></span><h1>{step.title}</h1><p>{step.body}</p>{next}</article>
+ if(step.type==='example')return <article className="pisa-card pisa-lesson-content"><span className="pisa-icon"><Lightbulb size={25}/></span><h1>Amaliy misol</h1><div className="pisa-stimulus"><p>{step.problem}</p></div><ol className="pisa-example-steps">{step.steps.map((s,i)=><li key={i}><span>{i+1}</span><p>{s}</p></li>)}</ol><div className="pisa-feedback" data-tone="correct"><CheckCircle2 size={23}/><div><b>Javob</b><p>{step.answer}</p></div></div>{next}</article>
+ return <article className="pisa-card pisa-lesson-content"><span className="pisa-icon"><Target size={25}/></span><h1>Bilimingizni tekshiring</h1><p className="pisa-question-text">{step.question}</p><div className="pisa-options">{step.options.map((o,i)=><AnswerOption key={i} index={i} text={o} active={selected===i} disabled={checked} correct={checked&&i===step.correct} wrong={checked&&i===selected&&i!==step.correct} onClick={()=>setSelected(i)}/>)}</div>{checked?<><div className="pisa-feedback" data-tone={selected===step.correct?'correct':'wrong'}>{selected===step.correct?<CheckCircle2 size={23}/>:<XCircle size={23}/>}<div><b>{selected===step.correct?'To‘g‘ri!':'Tushuntirish'}</b><p>{step.explanation}</p></div></div>{next}</>:<button className="pisa-btn pisa-btn-primary pisa-large" disabled={selected===null} onClick={()=>setChecked(true)}>Javobni tekshirish <ArrowRight size={19}/></button>}</article>
 }

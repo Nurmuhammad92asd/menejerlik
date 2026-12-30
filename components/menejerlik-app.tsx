@@ -333,6 +333,7 @@ export function MenejerlikApp() {
     setIsClosingConfirmation,
   ] = useState(false)
 
+  const [pisaTestActive,setPisaTestActive]=useState(false)
   const history = useHistory()
 
   // Only retry authenticated queued answers; never send or create new tests.
@@ -1195,7 +1196,7 @@ export function MenejerlikApp() {
 
   useEffect(() => {
     const shouldConfirm =
-      screen === 'quiz'
+      screen === 'quiz' || (screen === 'pisa' && pisaTestActive)
 
     setIsClosingConfirmation(shouldConfirm)
 
@@ -1215,7 +1216,7 @@ export function MenejerlikApp() {
         // ignore
       }
     }
-  }, [screen])
+  }, [screen,pisaTestActive])
 
   /* =======================================================
      ACTIVE CATEGORIES
@@ -1269,14 +1270,14 @@ export function MenejerlikApp() {
     <main className="app-shell" data-institution={directorySector??(screen==='home'?undefined:navigation.educationType??undefined)}>
       <header className="app-header">
         <div className="app-header-inner">
-          <button type="button" onClick={()=>{if(screen==='quiz'&&!confirm('Sinovni yakunlamasdan bosh sahifaga chiqasizmi?'))return;goHome()}} className="flex min-w-0 items-center gap-3 text-left" aria-label="Bilim AI bosh sahifasi">
+          <button type="button" onClick={()=>{if((screen==='quiz'||(screen==='pisa'&&pisaTestActive))&&!confirm('Sinovni yakunlamasdan bosh sahifaga chiqasizmi?'))return;goHome()}} className="flex min-w-0 items-center gap-3 text-left" aria-label="Bilim AI bosh sahifasi">
             <span className="brand-mark"><GraduationCap size={24} strokeWidth={1.8}/></span>
             <span className="min-w-0">
               <span className="app-brand-title block font-bold tracking-tight leading-tight">Bilim AI</span>
               <span className="app-brand-subtitle block text-xs text-muted-foreground">Ta’lim platformasi</span>
             </span>
           </button>
-          {screen!=='home'?<button type="button" className="app-home-button" aria-label="Bosh sahifa" onClick={()=>{if(screen==='quiz'&&!confirm('Sinovni tark etasizmi?'))return;goHome()}}><House size={19}/><span>Bosh sahifa</span></button>:isTelegram?<span className="app-connection flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>:null}
+          {screen!=='home'?<button type="button" className="app-home-button" aria-label="Bosh sahifa" onClick={()=>{if((screen==='quiz'||(screen==='pisa'&&pisaTestActive))&&!confirm('Sinovni tark etasizmi?'))return;goHome()}}><House size={19}/><span>Bosh sahifa</span></button>:isTelegram?<span className="app-connection flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>:null}
         </div>
       </header>
       <div className="app-content">
@@ -1326,7 +1327,7 @@ export function MenejerlikApp() {
         ================================================= */}
 
         {screen === 'pisa' && (
-          <PisaAcademy onBack={goBack} />
+          <PisaAcademy onBack={goBack} onTestActiveChange={setPisaTestActive} />
         )}
 
         {/* =================================================

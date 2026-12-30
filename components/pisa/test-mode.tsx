@@ -1,12 +1,12 @@
 // components/pisa/test-mode.tsx
 'use client'
-import {QuizProgress,QuizTimer} from '@/components/quiz-ui'
+import {ArrowLeft,ArrowRight,Clock3,Flame,Lightbulb,CheckCircle2,XCircle,Target,Zap,BookOpen,ShieldCheck} from 'lucide-react'
 
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Domain, Difficulty, AnswerRecord } from './types'
 import { DOMAIN_META, DIFFICULTY_META } from './data'
 import { pickQuestion, pickRankedQuestion, nextDifficulty, xpForAnswer, TEST_LENGTH, INITIAL_DIFFICULTY, MAX_DIFFICULTY } from './engine'
-import { Badge, LiveStatInline } from './ui'
+import { Badge, LiveStatInline, DomainIcon, AnswerOption } from './ui'
 
 export type TestResult = {
   answers: AnswerRecord[]
@@ -18,17 +18,19 @@ export type TestResult = {
 }
 
 export default function TestMode({
-  pool, domain, initialLevel, onFinish, onExit, rankedSeed,
+  pool, domain, initialLevel, onFinish, onExit, rankedSeed, targetLength=TEST_LENGTH, durationSeconds=900,
 }: {
   pool: Question[]
   domain: Domain | null
   initialLevel: Difficulty
   rankedSeed?:string
+  targetLength?:number
+  durationSeconds?:number
   onFinish: (r: TestResult) => void
   onExit: () => void
 }) {
-  const target = Math.min(TEST_LENGTH, pool.length)
-  const [difficulty, setDifficulty] = useState<Difficulty>(Math.min(MAX_DIFFICULTY, Math.max(INITIAL_DIFFICULTY, initialLevel)) as Difficulty)
+  const target = Math.min(rankedSeed?TEST_LENGTH:targetLength, pool.length)
+  const [difficulty, setDifficulty] = useState<Difficulty>(Math.min(MAX_DIFFICULTY, Math.max(rankedSeed?INITIAL_DIFFICULTY:1, initialLevel)) as Difficulty)
   const [current, setCurrent] = useState<Question | null>(() => rankedSeed?pickRankedQuestion(pool,difficulty,[],rankedSeed):pickQuestion(pool, difficulty, []))
   const [qNumber, setQNumber] = useState(1)
   const [selected, setSelected] = useState<number | null>(null)
@@ -37,8 +39,8 @@ export default function TestMode({
   const [showExplanation, setShowExplanation] = useState(false)
   const [lastResult, setLastResult] = useState<boolean | null>(null)
   const [showHint, setShowHint] = useState(false)
-  const [timeLeft, setTimeLeft] = useState(15 * 60)
-  const deadline = useRef(Date.now() + 15 * 60_000)
+  const [timeLeft, setTimeLeft] = useState(durationSeconds)
+  const deadline = useRef(Date.now() + durationSeconds*1000)
   const records = useRef<AnswerRecord[]>([])
   const review = useRef<{question: Question; selected: number}[]>([])
   const xp = useRef(0)
@@ -95,128 +97,23 @@ export default function TestMode({
     locked.current=false
     setCurrent(next);setQNumber(records.current.length+1);setSelected(null)
     setLastResult(null);setShowExplanation(false);setShowHint(false)
+    window.scrollTo({top:0,behavior:'auto'})
   }
 
-  if (!current) return <div className="p-6 text-center"><p>Bu yo‘nalishda savol topilmadi.</p><button type="button" onClick={()=>{finished.current=true;onExit()}} className="platform-secondary mt-3">Orqaga</button></div>
-
-  const meta = DOMAIN_META[current.domain]
-
-  return (
-    <section className="flex flex-col gap-5">
-      {/* HEADER */}
-      <div className="flex items-center justify-between">
-        <button onClick={()=>{finished.current=true;onExit()}} className="group flex items-center gap-2 text-[11px] font-bold text-muted-foreground hover:text-primary">
-          <span className="transition-transform group-hover:-translate-x-1">←</span> Chiqish
-        </button>
-        <div className="flex items-center gap-2">
-          <QuizTimer remaining={timeLeft} total={15*60} warningAt={60} urgentAt={30}/>
-        </div>
-      </div>
-
-      {/* PROGRESS */}
-      <div className="rounded-2xl border bg-card p-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">{rankedSeed?"PISA · REYTING":"PISA · MUSTAQIL MASHQ"}</p>
-            <p className="mt-1 text-xs font-bold">Murakkablik: <span className={DIFFICULTY_META[difficulty].color}>{difficulty}/8</span></p>
-          </div>
-          <div className="text-right">
-            <p className="text-[11px] font-bold uppercase text-muted-foreground">STREAK</p>
-            <p className="text-lg font-bold">🔥 {streak}</p>
-          </div>
-        </div>
-        <div className="mt-4"><QuizProgress index={qNumber-1} total={target} answered={records.current.length}/></div>
-      </div>
-
-      {/* QUESTION */}
-      <div className="rounded-2xl border bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap gap-2">
-          <Badge>{meta.icon} {meta.short}</Badge>
-          <Badge>{current.category}</Badge>
-          <Badge>🌍 {current.context}</Badge>
-          <Badge>L{current.difficulty}</Badge>
-        </div>
-
-        {current.stimulus && (
-          <div className="mt-5 rounded-2xl border bg-slate-50 p-5 dark:bg-white/5">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-white text-sm shadow-sm dark:bg-white/10">📄</span>
-              <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Vaziyat / dalil</span>
-            </div>
-            <p className="text-[12px] leading-6 text-slate-700 dark:text-slate-300">{current.stimulus}</p>
-          </div>
-        )}
-
-        <h1 className="mt-6 text-[19px] font-bold leading-7 tracking-tight">{current.question}</h1>
-
-        <div className="mt-6 flex flex-col gap-2.5">
-          {current.options.map((option, index) => {
-            const active = selected === index
-            const isCorrect = showExplanation && index === current.correct
-            const isWrong = showExplanation && active && !isCorrect
-            return (
-              <button key={`${current.id}-${index}`} type="button" aria-pressed={active} disabled={showExplanation} onClick={() => setSelected(index)}
-                className={`group flex items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
-                  isCorrect ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
-                  : isWrong ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
-                  : active ? 'border-primary bg-accent ring-2 ring-blue-500/10 dark:bg-accent'
-                  : 'bg-card hover:-translate-y-0.5 hover:bg-muted/40 hover:shadow-md'
-                }`}>
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
-                  isCorrect ? 'bg-emerald-600 text-white'
-                  : isWrong ? 'bg-red-600 text-white'
-                  : active ? 'bg-teal-700 text-white'
-                  : 'bg-muted text-muted-foreground group-hover:bg-accent group-hover:text-primary'
-                }`}>
-                  {isCorrect ? '✓' : isWrong ? '×' : String.fromCharCode(65 + index)}
-                </span>
-                <span className="flex-1 text-[12px] font-semibold leading-5">{option}</span>
-                {!showExplanation && active && <span className="text-primary">●</span>}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* HINT */}
-        {!showExplanation && current.hint && (
-          <div className="mt-4">
-            {!showHint ? (
-              <button onClick={() => setShowHint(true)} className="w-full rounded-xl border border-dashed py-3 text-[11px] font-bold text-muted-foreground transition hover:bg-muted/40">
-                💡 Yordam kerakmi? (XP kamayadi)
-              </button>
-            ) : (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900/30 dark:bg-amber-950/20">
-                💡 <strong>Yordam:</strong> {current.hint}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* EXPLANATION */}
-        {showExplanation && lastResult !== null && (
-          <div className={`mt-5 rounded-2xl border p-4 ${lastResult ? 'border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20' : 'border-red-200 bg-red-50 dark:bg-red-950/20'}`}>
-            <div className="flex gap-3">
-              <span className="text-xl">{lastResult ? '🎉' : '💡'}</span>
-              <div>
-                <p className="text-sm font-bold">{lastResult ? "To'g'ri javob!" : 'Bu safar xato.'}</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{current.explanation}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <button type="button" disabled={selected === null && !showExplanation} onClick={showExplanation?nextQuestion:handleAnswer}
-          className="mt-5 w-full rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 px-5 py-4 text-sm font-bold text-white shadow-lg transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
-          {showExplanation?(qNumber>=target?'Natijani ko‘rish →':'Keyingi savol →'):'Javobni tekshirish →'}
-        </button>
-      </div>
-
-      {/* LIVE STATS */}
-      <div className="grid grid-cols-3 gap-2">
-        <LiveStatInline icon="🔥" value={`${streak}`} label="Streak" />
-        <LiveStatInline icon="⭐" value={`+${sessionXp}`} label="Session XP" />
-        <LiveStatInline icon="🎯" value={`${difficulty}/8`} label="Daraja" />
-      </div>
-    </section>
-  )
+  if (!current) return <div className="pisa-card pisa-empty"><p>Bu yo‘nalishda savol topilmadi.</p><button type="button" onClick={()=>{finished.current=true;onExit()}} className="pisa-btn pisa-btn-secondary">Orqaga</button></div>
+  const meta=DOMAIN_META[current.domain]
+  const answered=records.current.length,correct=records.current.filter(a=>a.correct).length
+  const leave=()=>{if(confirm('Sinovni yakunlamasdan chiqasizmi? Ushbu urinish reytingga yozilmaydi.')){finished.current=true;onExit()}}
+  return <section className="pisa-flow">
+    <div className="pisa-test-top"><button className="pisa-back" onClick={leave}><ArrowLeft size={18}/> Chiqish</button><span className="pisa-test-mode">{rankedSeed?<ShieldCheck size={16}/>:<BookOpen size={16}/>} {rankedSeed?'Reytingli sinov':'Mustaqil mashq'}</span><div className="pisa-clock" data-urgent={timeLeft<=60}><Clock3 size={18}/>{Math.floor(timeLeft/60)}:{String(timeLeft%60).padStart(2,'0')}</div></div>
+    <div className="pisa-card pisa-test-progress"><div className="pisa-progress-title"><div><small>Savol</small><strong>{qNumber}<span> / {target}</span></strong></div><div><small>Hozirgi daraja</small><strong>{current.difficulty}<span> / 8</span></strong></div></div>
+    <div className="pisa-track" role="progressbar" aria-label="Javob berilgan savollar" aria-valuenow={answered} aria-valuemax={target} aria-valuemin={0}><span style={{width:(100*answered/target)+'%'}}/></div><div className="pisa-question-dots" aria-label="Savollar holati">{Array.from({length:target},(_,i)=><span key={i} data-state={i<answered?(records.current[i]?.correct?'correct':'wrong'):i===qNumber-1?'current':'empty'}/>)}</div><div className="pisa-progress-foot"><span>{answered} ta javob berildi</span><span>{correct} ta to‘g‘ri</span></div></div>
+    <article className="pisa-card pisa-question-card" data-domain={current.domain}><div className="pisa-question-meta"><DomainIcon domain={current.domain} size={21}/><div><b>{meta.title}</b><small>{current.category} · {current.context}</small></div><Badge>{DIFFICULTY_META[current.difficulty].label}</Badge></div>
+    {current.stimulus&&<div className="pisa-stimulus"><div><BookOpen size={18}/><b>Vaziyat va dalillar</b></div><p>{current.stimulus}</p></div>}
+    <h1>{current.question}</h1><div className="pisa-options">{current.options.map((option,index)=><AnswerOption key={current.id+'-'+index} index={index} text={option} active={selected===index} disabled={showExplanation} correct={showExplanation&&index===current.correct} wrong={showExplanation&&selected===index&&index!==current.correct} onClick={()=>setSelected(index)}/>)}</div>
+    {!showExplanation&&current.hint&&(showHint?<div className="pisa-feedback" data-tone="hint"><Lightbulb size={21}/><div><b>Yordam</b><p>{current.hint}</p></div></div>:<button className="pisa-hint" type="button" onClick={()=>setShowHint(true)}><Lightbulb size={18}/> Yordam olish <small>XP kamayadi</small></button>)}
+    {showExplanation&&lastResult!==null&&<div className="pisa-feedback" role="status" data-tone={lastResult?'correct':'wrong'}>{lastResult?<CheckCircle2 size={24}/>:<XCircle size={24}/>}<div><b>{lastResult?'To‘g‘ri javob!':'Javobni tahlil qilamiz'}</b><p>{current.explanation}</p>{!lastResult&&<p><strong>To‘g‘ri javob:</strong> {current.options[current.correct]}</p>}</div></div>}
+    <button type="button" className="pisa-btn pisa-btn-primary pisa-large" disabled={selected===null&&!showExplanation} onClick={showExplanation?nextQuestion:handleAnswer}>{showExplanation?(qNumber>=target?'Natijani ko‘rish':'Keyingi savol'):'Javobni tekshirish'}<ArrowRight size={20}/></button></article>
+    <div className="pisa-live-stats"><LiveStatInline icon={<Flame size={19}/>} value={String(streak)} label="Moslashuv ketma-ketligi"/><LiveStatInline icon={<Zap size={19}/>} value={'+'+sessionXp} label="XP"/><LiveStatInline icon={<Target size={19}/>} value={difficulty+'/8'} label="Keyingi daraja"/></div>
+  </section>
 }

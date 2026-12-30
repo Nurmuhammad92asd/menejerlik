@@ -1,172 +1,21 @@
-// components/pisa/dashboard.tsx
 'use client'
-import {IconBadge,academyVisual,subjectVisual} from '@/components/learning-icons'
-import {metricVisuals} from '@/components/achievement-ui'
-
-import type { Domain, SkillState, Difficulty } from './types'
-import { DOMAIN_META, DIFFICULTY_META } from './data'
-import { BackButton, HeroStat, SkillBar } from './ui'
-
-export default function Dashboard({
-  onBack,
-  onLearn,
-  onTest,
-  onLeaderboard,
-  skills,
-  totalXp,
-  bestLevel,
-}: {
-  onBack: () => void
-  onLearn: (d: Domain) => void
-  onTest: (d: Domain | null) => void
-  onLeaderboard: () => void
-  skills: SkillState
-  totalXp: number
-  bestLevel: Difficulty
-}) {
-  return (
-    <section className="flex flex-col gap-6">
-      <BackButton onClick={onBack} text="O'quvchi Akademiyasi" />
-
-      {/* HERO */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#04142d] via-[#083b6b] to-[#087db5] p-6 text-white shadow-md shadow-blue-900/20 brand-hero">
-        <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-cyan-300/10 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-20 size-64 rounded-full bg-blue-400/10 blur-2xl" />
-        <div className="relative">
-          <div className="flex items-center justify-between">
-            <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-100">
-              PISA
-            </div>
-            <IconBadge visual={academyVisual('pisa')} large/>
-          </div>
-          <div className="mt-4">
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-200">Amaliy savodxonlik</p>
-            <h1 className="mt-2 text-[31px] font-bold tracking-tight">PISA akademiyasi</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 hero-muted">
-              Avval o'rganing, keyin sinab ko'ring. Tahlil qiling. Dalil toping. Qaror qabul qiling.
-            </p>
-          </div>
-          <div className="mt-6 grid grid-cols-3 gap-2">
-            <HeroStat value={`${bestLevel}/8`} label="Eng yuqori daraja" />
-            <HeroStat value={`${totalXp}`} label="Jami XP" />
-            <HeroStat value={`${skills.mathematics}%`} label="Matematika" />
-          </div>
-        </div>
-      </div>
-
-      {/* DOMAINS */}
-      <div>
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Mashqlar</p>
-            <h2 className="mt-1 text-xl font-bold">Savodxonlik yo'nalishlari</h2>
-          </div>
-          <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground">4 yo'nalish</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(Object.entries(DOMAIN_META) as [Domain, typeof DOMAIN_META[Domain]][]).map(([id, item]) => {
-            const accuracy = skills[id],visual=id==='problem-solving'?academyVisual('logic'):subjectVisual(id==='mathematics'?'math':id)
-            return (
-              <div key={id} data-tone={visual.tone} className="academy-domain-card platform-card p-5">
-                <div className="flex items-center gap-4">
-                  <IconBadge visual={visual} large/>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-bold">{item.title}</h3>
-                      <span className="text-xs font-bold text-muted-foreground">{accuracy}%</span>
-                    </div>
-                    <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div className={`h-full rounded-full bg-gradient-to-r ${item.gradient} transition-all duration-700`} style={{ width: `${accuracy}%` }} />
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <button onClick={() => onLearn(id)} className="platform-action text-sm">
-                    📚 O'rganish
-                  </button>
-                  <button onClick={() => onTest(id)} className="platform-secondary text-sm">
-                    🎯 Test
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-      {/* FULL CHALLENGE */}
-      <button onClick={() => onTest(null)} className="group relative overflow-hidden rounded-2xl brand-hero p-5 text-left text-white shadow-sm shadow-blue-900/20 transition-all hover:-translate-y-1">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-10 -left-10 size-32 rounded-full bg-white/5" />
-        <div className="relative flex items-center gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-[19px] border border-white/10 bg-white/10 text-2xl">🏆</div>
-          <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] hero-muted">Aralash sinov</p>
-            <h2 className="mt-1 text-lg font-bold">Barcha yo‘nalishlar sinovi</h2>
-            <p className="mt-1 text-xs leading-5 text-white/70">4 yo‘nalish · 8 daraja · moslashuvchan test</p>
-          </div>
-          <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
-        </div>
-      </button>
-
-
-      {/* LEADERBOARD — YANGI */}
-      <button
-        onClick={onLeaderboard}
-        className="group relative overflow-hidden platform-card platform-card-button p-5 text-left"
-      >
-        <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-10 -left-10 size-32 rounded-full bg-white/5" />
-        <div className="relative flex items-center gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-[19px] bg-accent text-2xl">
-            🏆
-          </div>
-          <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-              PISA
-            </p>
-            <h2 className="mt-1 text-lg font-bold">Umumiy reyting</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Eng ko'p XP to'plagan o'quvchilar bilan raqobatlashing
-            </p>
-          </div>
-          <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
-        </div>
-      </button>
-
-
-      </div>
-
-      {/*  */}
-      <div className="rounded-2xl border bg-card p-5 shadow-sm">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">SKILL MAP</p>
-            <h2 className="mt-1 text-lg font-bold">Rivojlanish xaritasi</h2>
-          </div>
-          <div className="flex size-10 items-center justify-center rounded-xl bg-accent text-lg dark:bg-accent">📊</div>
-        </div>
-        <div className="mt-6 flex flex-col gap-5">
-          {(Object.entries(DOMAIN_META) as [Domain, typeof DOMAIN_META[Domain]][]).map(([id, item]) => (
-            <SkillBar key={id} icon={item.icon} title={item.short} value={skills[id]} gradient={item.gradient} />
-          ))}
-        </div>
-      </div>
-
-      {/* DISCLAIMER */}
-      <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-5 dark:border-amber-900/20 dark:bg-amber-950/10">
-        <div className="flex gap-3">
-          <div className="text-xl">💡</div>
-          <div>
-            <p className="text-sm font-bold">PISA mashqlari haqida</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Ushbu tizim PISA frameworklaridan ilhomlangan original mashqlar asosida. Bu OECDning rasmiy PISA testi emas.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
+import {ArrowRight,BookOpen,ChartNoAxesCombined,Globe2,GraduationCap,History,Info,Layers3,Target,Trophy,Zap} from 'lucide-react'
+import type {Domain,SkillState,Difficulty} from './types'
+import {DOMAIN_META,QUESTIONS} from './data'
+import {LESSONS} from './lessons'
+import {BackButton,DomainIcon,HeroStat,SkillBar,SectionTitle,ActionRow} from './ui'
+export type SessionSummary={id:string;at:number;domain:Domain|null;correct:number;total:number;xp:number;level:Difficulty;ranked:boolean;domains?:Domain[]}
+const domains=Object.keys(DOMAIN_META) as Domain[]
+const fmt=(n:number)=>new Intl.NumberFormat('uz-UZ').format(n)
+export default function Dashboard({onBack,onLearn,onTest,onLeaderboard,onHistory,skills,totalXp,bestLevel,completedLessons,history}:{onBack:()=>void;onLearn:(d:Domain)=>void;onTest:(d:Domain|null)=>void;onLeaderboard:()=>void;onHistory:()=>void;skills:SkillState;totalXp:number;bestLevel:Difficulty;completedLessons:string[];history:SessionSummary[]}){
+ const lessonCount=LESSONS.filter(l=>completedLessons.includes(l.id)).length
+ const tested=new Set(history.flatMap(h=>h.domains??(h.domain?[h.domain]:[])))
+ const average=history.length?Math.round(100*history.reduce((n,h)=>n+h.correct,0)/Math.max(1,history.reduce((n,h)=>n+h.total,0))):null
+ return <section className="pisa-flow"><BackButton onClick={onBack} text="O‘quvchilar akademiyasi"/>
+ <header className="pisa-hero"><div className="pisa-hero-grid"><div><div className="pisa-brand"><Globe2 size={17}/> PISA AKADEMIYASI</div><h1>Bilimni hayotda<br/>qo‘llashni o‘rganing.</h1><p>Matn, raqam, dalil va real vaziyatlarni tahlil qilish bo‘yicha amaliy mashqlar.</p><button className="pisa-hero-button" onClick={()=>onTest(null)}>Aralash testni boshlash <ArrowRight size={19}/></button></div><div className="pisa-hero-art" aria-hidden="true"><div className="pisa-orbit pisa-orbit-a"/><div className="pisa-orbit pisa-orbit-b"/><Globe2 size={98} strokeWidth={.7}/><span className="pisa-float float-one"><BookOpen size={22}/></span><span className="pisa-float float-two"><Target size={22}/></span><span className="pisa-float float-three"><ChartNoAxesCombined size={22}/></span></div></div><div className="pisa-hero-metrics"><HeroStat value={fmt(totalXp)} label="Qurilmadagi XP"/><HeroStat value={bestLevel+'/8'} label="Mashq darajasi"/><HeroStat value={lessonCount+'/'+LESSONS.length} label="Darslar"/></div></header>
+ <section><SectionTitle title="Savodxonlik yo‘nalishlari" detail={QUESTIONS.length+' ta savol'}/><div className="pisa-domain-grid">{domains.map(d=>{const meta=DOMAIN_META[d],n=QUESTIONS.filter(q=>q.domain===d).length,lessons=LESSONS.filter(l=>l.domain===d),done=lessons.filter(l=>completedLessons.includes(l.id)).length;return <article className="pisa-domain-card" data-domain={d} key={d}><div className="pisa-domain-head"><DomainIcon domain={d}/><span className="pisa-domain-count">{n} savol</span></div><h3>{meta.title}</h3><p>{meta.description}</p><div className="pisa-domain-progress"><div><BookOpen size={15}/><span>{done}/{lessons.length} dars</span></div><div className="pisa-track"><span style={{width:(lessons.length?100*done/lessons.length:0)+'%'}}/></div></div><div className="pisa-domain-actions"><button className="pisa-btn pisa-btn-secondary" onClick={()=>onLearn(d)}><BookOpen size={16}/> O‘rganish</button><button className="pisa-btn pisa-btn-primary" onClick={()=>onTest(d)}>Test <ArrowRight size={16}/></button></div></article>})}</div></section>
+ <div className="pisa-two"><ActionRow title="Respublika PISA reytingi" subtitle="Server tasdiqlagan ballar" icon={<Trophy size={24}/>} onClick={onLeaderboard}/><ActionRow title="Mashqlar tarixi" subtitle={history.length?history.length+' ta so‘nggi natija':'Sinovlaringiz shu yerda'} icon={<History size={24}/>} onClick={onHistory}/></div>
+ <section className="pisa-card"><SectionTitle title="Mening rivojlanishim" detail="Qurilmadagi natijalar"/><div className="pisa-mini-metrics"><div><Target size={19}/><strong>{average===null?'—':average+'%'}</strong><small>So‘nggi aniqlik</small></div><div><Layers3 size={19}/><strong>{history.length}</strong><small>Saqlangan sinov</small></div><div><GraduationCap size={19}/><strong>{lessonCount}</strong><small>Tugatilgan dars</small></div></div><div className="pisa-skills">{domains.map(d=><SkillBar key={d} domain={d} title={DOMAIN_META[d].short} value={skills[d]>0||tested.has(d)?skills[d]:null}/>)}</div><small className="pisa-muted">Natijalar oxirgi bajarilgan mashqlarga asoslanadi.</small></section>
+ <div className="pisa-note"><Info size={19}/><p>Bu PISA uslubidagi mustaqil mashqlar. OECDning rasmiy PISA sinovi yoki sertifikati emas. Muammo yechish qo‘shimcha mashq yo‘nalishidir.</p></div>
+ </section>
 }
