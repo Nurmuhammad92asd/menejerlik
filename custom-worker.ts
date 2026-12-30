@@ -1,3 +1,4 @@
+import {presidentSubmission,presidentAwardLabel} from './lib/president-ranked'
 import { CHALLENGE_TYPES, CHALLENGE_LEVELS, challengeKinds, challengeLevels, readChallenge, challengeJson, challengeCode, challengeFromCode, challengeLabel, selectChallenge, type ChallengeKind, type ChallengeLevel } from './lib/group-challenges';
 import { marketApi } from './lib/market-api';
 import { getPracticeTopics } from './lib/school-topic-bank';
@@ -2087,7 +2088,7 @@ async function creditCertificateHistory(env:Env,id:string){
  const cutoff=rankingDay(Date.now()-6*86400000)
  for(const {day} of dates)if(day.slice(0,10)>=cutoff){const time=Date.parse(day.slice(0,10)+'T00:00:00+05:00');if(Number.isFinite(time)&&time<=Date.now())await recordEducationActivity(env.DB,owner,time)}
  const member=await certMember(env,id)
- if(member?.active){const prefix=member.role==='student'?'student:':member.role==='teacher'?'teacher:':member.role==='mtt-teacher'?'mtt-teacher:':null;if(prefix){const attempts=(await env.DB.prepare("SELECT created_at FROM attempts WHERE telegram_id=? AND id LIKE 'ranked:%' AND category_id LIKE ? AND created_at>=? AND correct>=10 AND total IN (30,50) ORDER BY created_at DESC LIMIT 100").bind(id,prefix+'%',Date.now()-7*86400000).all<{created_at:number}>()).results??[];for(const row of attempts)if(rankingDay(row.created_at)>=cutoff&&row.created_at<=Date.now())await recordEducationActivity(env.DB,owner,row.created_at,{role:member.role})}}
+ if(member?.active){const prefix=member.role==='student'?'student:':member.role==='teacher'?'teacher:':member.role==='mtt-teacher'?'mtt-teacher:':null;if(prefix){const attempts=(await env.DB.prepare("SELECT created_at FROM attempts WHERE telegram_id=? AND id LIKE 'ranked:%' AND (category_id LIKE ? OR (?=1 AND category_id LIKE 'president:%')) AND created_at>=? AND correct>=10 AND total IN (10,30,40,50) ORDER BY created_at DESC LIMIT 100").bind(id,prefix+'%',member.role==='student'?1:0,Date.now()-7*86400000).all<{created_at:number}>()).results??[];for(const row of attempts)if(rankingDay(row.created_at)>=cutoff&&row.created_at<=Date.now())await recordEducationActivity(env.DB,owner,row.created_at,{role:member.role})}}
 }
 async function handleCertDraft(env:Env,message:TelegramMessage,text:string):Promise<boolean>{
  if(!message.from||message.from.is_bot||message.chat.type!=='private'||message.chat.id!==message.from.id)return false
@@ -2156,9 +2157,10 @@ async function ensureSpecialCertificates(env:Env){
 // App awards are based only on authenticated, server-graded ranked attempts.
 const specialSourceValid=`((c.source LIKE 'timed:%' AND EXISTS(SELECT 1 FROM group_math_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed')) OR
  (c.source LIKE 'short:%' AND EXISTS(SELECT 1 FROM group_quiz_rounds r WHERE r.id=substr(c.source,7) AND r.status='closed')) OR
- (c.source LIKE 'app:ranked:%' AND EXISTS(SELECT 1 FROM attempts a WHERE a.id=substr(c.source,5) AND a.telegram_id=c.user_id AND a.correct=c.correct AND a.total=c.total AND a.correct*100>a.total*70 AND a.total IN (30,50))))`
+ (c.source LIKE 'app:ranked:%' AND EXISTS(SELECT 1 FROM attempts a WHERE a.id=substr(c.source,5) AND a.telegram_id=c.user_id AND a.correct=c.correct AND a.total=c.total AND a.correct*100>a.total*70 AND ((a.category_id LIKE 'president:exam:%' AND a.total IN (30,40)) OR (a.category_id LIKE 'president:topic:%' AND a.total=10) OR (a.category_id NOT LIKE 'president:%' AND a.total IN (30,50))))))`
 type AwardAttempt={id:string;category_id:string;topic_id:string|null;correct:number;total:number;created_at:number}
 function appAwardLabel(a:AwardAttempt){
+ if(a.category_id.startsWith('president:'))return presidentAwardLabel(a.category_id,a.total)
  const parts=a.category_id.split(':')
  if(parts[0]==='student'){
   const grade=Number(parts[1]),subjects=(parts[2]??'').split(',') as SchoolSubject[]
@@ -2171,14 +2173,14 @@ function appAwardLabel(a:AwardAttempt){
  return null
 }
 async function queueAppAward(env:Env,id:string,a:AwardAttempt){
- if(!a.id.startsWith('ranked:'+id+':')||![30,50].includes(a.total)||a.correct*100<=a.total*70||a.correct>a.total)return false
+ if(!a.id.startsWith('ranked:'+id+':')||(a.category_id.startsWith('president:')?!presidentAwardLabel(a.category_id,a.total):![30,50].includes(a.total))||a.correct*100<=a.total*70||a.correct>a.total)return false
  const label=appAwardLabel(a);if(!label)return false
  const result=await env.DB.prepare("INSERT OR IGNORE INTO special_certificates(id,source,user_id,name,subject,correct,total,issued_date) SELECT lower(hex(randomblob(16))),?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM special_certificates WHERE source=? AND user_id=?)").bind('app:'+a.id,id,'Ishtirokchi',label,a.correct,a.total,rankingDay(a.created_at),'app:'+a.id,id).run()
  return !!result.meta.changes
 }
 async function backfillAppAwards(env:Env,id:string){
  const rows=(await env.DB.prepare(`SELECT a.id,a.category_id,a.topic_id,a.correct,a.total,a.created_at FROM attempts a
- WHERE a.telegram_id=? AND a.id LIKE 'ranked:%' AND a.total IN (30,50) AND a.correct*100>a.total*70 AND a.correct<=a.total
+ WHERE a.telegram_id=? AND a.id LIKE 'ranked:%' AND ((a.category_id LIKE 'president:exam:%' AND a.total IN (30,40)) OR (a.category_id LIKE 'president:topic:%' AND a.total=10) OR (a.category_id NOT LIKE 'president:%' AND a.total IN (30,50))) AND a.correct*100>a.total*70 AND a.correct<=a.total
  AND NOT EXISTS(SELECT 1 FROM special_certificates c WHERE c.user_id=a.telegram_id AND c.source='app:'||a.id) ORDER BY a.created_at DESC LIMIT 10`).bind(id).all<AwardAttempt>()).results??[]
  for(const row of rows)await queueAppAward(env,id,row)
 }
@@ -2893,17 +2895,22 @@ async function scheduledGroups(env:Env,date:string){
 async function rankedPracticeApi(request:Request,env:Env){
  const auth=await authenticateMiniAppUser(request,env)
  if(!auth?.access.phoneVerified)return Response.json({success:false,error:'Telegram telefon tasdiqlanishi kerak'},{status:401})
- let body:{attemptId?:string;kind?:string;grade?:number;subjects?:SchoolSubject[];topicId?:string|null;track?:string;part?:unknown;answers?:{id:string;option:string|null}[];durationSec?:number}
+ let body:{attemptId?:string;kind?:string;grade?:number;subjects?:SchoolSubject[];topicId?:string|null;track?:string;part?:unknown;paper?:unknown;version?:unknown;answers?:{id:string;option:string|null}[];durationSec?:number}
  try{body=await request.json()}catch{return Response.json({success:false},{status:400})}
- if(!body||typeof body.attemptId!=='string'||!/^[-a-f0-9]{36}$/.test(body.attemptId)||!Array.isArray(body.answers)||![30,50].includes(body.answers.length)||!body.answers.every(a=>a&&typeof a.id==='string'&&(a.option===null||typeof a.option==='string'))||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
- let bank:Question[]=[],category='',topic:string|null=null
+ if(!body||typeof body.attemptId!=='string'||!/^[-a-f0-9]{36}$/.test(body.attemptId)||!Array.isArray(body.answers)||![10,30,40,50].includes(body.answers.length)||!body.answers.every(a=>a&&typeof a.id==='string'&&(a.option===null||typeof a.option==='string'))||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
+ let bank:{id:string;options:string[];answer:number}[]=[],category='',topic:string|null=null
  if(body.kind==='student'){
   const grade=Number(body.grade),subjects=body.subjects
   if(body.answers.length!==30||!Array.isArray(subjects)||!subjects.length||new Set(subjects).size!==subjects.length||!subjects.every(s=>schoolSubjects(grade).includes(s)))return Response.json({success:false},{status:400})
   if(body.topicId){if(subjects.length!==1)return Response.json({success:false},{status:400});const selected=getPracticeTopics(grade,subjects[0]).find(t=>t.id===body.topicId);if(!selected)return Response.json({success:false},{status:400});bank=selected.questions;topic=selected.id}
   else bank=subjects.flatMap(s=>schoolSubjectPool(s,grade))
   category='student:'+grade+':'+subjects.join(',')
+ }else if(body.kind==='president-exam'||body.kind==='president-topic'){
+  const submission=presidentSubmission({...body,kind:body.kind,answers:body.answers})
+  if(!submission)return Response.json({success:false,error:'Prezident maktabi sinovi noto‘g‘ri.'},{status:400})
+  bank=submission.bank;category=submission.category
  }else if(body.kind==='attestation'){
+  if(![30,50].includes(body.answers.length))return Response.json({success:false},{status:400})
   const track=typeof body.track==='string'?attestationTrack(body.track):undefined
   if(!track)return Response.json({success:false},{status:400})
   const trackBank=attestationBank(track.id),requested=body.part
@@ -2924,8 +2931,12 @@ async function rankedPracticeApi(request:Request,env:Env){
  ])
  const saved=await env.DB.prepare('SELECT id,category_id,topic_id,correct,total,score,created_at FROM attempts WHERE id=? AND telegram_id=?').bind(attempt,id).first<AwardAttempt&{score:number}>()
  if(!saved)return Response.json({success:false,error:'Natija topilmadi.'},{status:503})
- if(result[1].meta.changes&&body.answers.filter(a=>a.option!==null).length>=10){try{await recordEducationActivity(env.DB,await pisaOwner(id,env.TELEGRAM_BOT_TOKEN),now,{role:category.startsWith('student:')?'student':category.startsWith('mtt-teacher:')?'mtt-teacher':'teacher'})}catch(error){console.error('Education activity recording failed',error)}}
- if(saved.correct*100>saved.total*70){try{await ensureSpecialCertificates(env);await queueAppAward(env,id,saved)}catch(error){console.error('App certificate queue failed',error)}}
+ if(saved.category_id!==category||saved.total!==total)return Response.json({success:false,error:'Sinov identifikatori band.'},{status:409})
+ if(result[1].meta.changes&&body.answers.filter(a=>a.option!==null).length>=10){try{await recordEducationActivity(env.DB,await pisaOwner(id,env.TELEGRAM_BOT_TOKEN),now,{role:(category.startsWith('student:')||category.startsWith('president:'))?'student':category.startsWith('mtt-teacher:')?'mtt-teacher':'teacher'})}catch(error){console.error('Education activity recording failed',error)}}
+ if(saved.correct*100>saved.total*70){try{
+  await ensureSpecialCertificates(env);await queueAppAward(env,id,saved)
+  if(category.startsWith('president:')&&!await env.DB.prepare('SELECT 1 FROM special_certificates WHERE source=? AND user_id=?').bind('app:'+saved.id,id).first())return Response.json({success:false,error:'Sertifikat navbatini qayta tekshiring.'},{status:503})
+ }catch(error){console.error('App certificate queue failed',error);if(category.startsWith('president:'))return Response.json({success:false},{status:503})}}
  return Response.json({success:true,correct:saved.correct,total:saved.total,score:saved.score})
 }
 

@@ -6,6 +6,7 @@ const THEMES={
  logic:theme('logic','MANTIQ VA IQ','#382463','#a66ad1','#fcf8ff','#e8d9fa','network'),
  olympiad:theme('olympiad','MATEMATIKA OLIMPIADASI','#172d49','#bf8a30','#fffaf0','#f1deb1','ribbon'),
  presidentMath:theme('president-math','PREZIDENT MAKTABIGA TAYYORLOV','#163b48','#d2a059','#fcfaf2','#f4e2ba','geometry'),
+ presidentEnglish:theme('president-english','PREZIDENT MAKTABIGA TAYYORLOV','#23366a','#b47cc9','#faf7ff','#e7d9f5','orbit'),
  presidentThinking:theme('president-thinking','PREZIDENT MAKTABIGA TAYYORLOV','#234254','#51a9bc','#f4fcfd','#ccedf1','orbit'),
  director:theme('director','TA’LIM BOSHQARUVI','#142c46','#b89453','#fffaf0','#eadab7','shield'),
  teacher:theme('teacher','PEDAGOGIK MAHORAT','#59314b','#ba8572','#fff8f5','#f4dfd5','book'),
@@ -25,7 +26,7 @@ const THEMES={
 function norm(text:string){return text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[‘’ʻʼ`´']/g,'').replace(/ö/g,'o').replace(/ğ/g,'g').replace(/ş/g,'sh').replace(/ç/g,'ch')}
 export function certificateTheme(subject:string,role?:string):AwardTheme{
  const s=norm(subject),r=norm(role??'')
- if(s.includes('prezident'))return /fikrlash|mantiq|thinking/.test(s)?THEMES.presidentThinking:THEMES.presidentMath
+ if(s.includes('prezident'))return /ingliz|english/.test(s)?THEMES.presidentEnglish:/fikrlash|mantiq|thinking/.test(s)?THEMES.presidentThinking:THEMES.presidentMath
  if(/olimpiada|olympiad/.test(s))return THEMES.olympiad
  if(/mantiq|iq\b|avvalgi fikrlash/.test(s))return THEMES.logic
  if(/\bmtt\b|maktabgacha|bogcha|tarbiyachi|hamshira/.test(s)||r.startsWith('mtt'))return THEMES.preschool

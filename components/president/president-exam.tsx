@@ -1,7 +1,9 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {buildExam,PAPERS,score,type Paper,type Question,type Version} from './president-exam-bank'
-type Report={paper:Paper;version:Version;questions:Question[];answers:Record<number,number>;timeout:boolean}
+import PresidentAwardNotice from './president-award-notice'
+import type {RankedAttempt} from '@/lib/ranked-practice-sync'
+type Report={paper:Paper;version:Version;questions:Question[];answers:Record<number,number>;timeout:boolean;attempt:RankedAttempt}
 const primary='rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-40'
 const secondary='rounded-xl border bg-card px-4 py-3 text-sm font-bold disabled:opacity-40'
 const labels={math:'10 ta A · 10 ta B · 10 ta C',thinking:'24 ta muammoni yechish · 16 ta tanqidiy fikrlash',english:'8 bo‘lim · grammatika va matnni tushunish'}
@@ -16,16 +18,18 @@ export default function PresidentExam({onBack}:{onBack:()=>void}){
  <div className="rounded-2xl bg-gradient-to-br from-teal-800 to-emerald-600 p-5 text-white"><p className="text-xs font-bold">5-sinfga qabul · 2026–2027 formati</p><h1 className="mt-2 text-2xl font-bold">Sinov imtihoni</h1><p className="mt-2 text-sm">Rasmiy spetsifikatsiya asosida tuzilgan original mashqlar. Bu haqiqiy qabul imtihoni emas.</p></div>
  <div className="rounded-2xl border bg-card p-4"><h2 className="mb-3 font-bold">Test varianti</h2><div className="grid grid-cols-2 gap-2">{([1,2] as const).map(v=><button key={v} aria-pressed={version===v} onClick={()=>setVersion(v)} className={version===v?primary:secondary}>{v}-variant</button>)}</div></div>
  {(Object.keys(PAPERS) as Paper[]).map(p=><article key={p} className="rounded-2xl border bg-card p-4"><h2 className="font-bold">{PAPERS[p].title}</h2><p className="mt-1 text-sm text-muted-foreground">{PAPERS[p].count} savol · {PAPERS[p].minutes} daqiqa · {PAPERS[p].choices} javob varianti</p><p className="mt-2 text-xs text-muted-foreground">{labels[p]}</p>{results[version+p]!==undefined&&<p className="mt-2 text-xs font-bold text-primary">Oxirgi natija: {results[version+p]}/{PAPERS[p].count}</p>}<button onClick={()=>setActive(p)} className={primary+' mt-4 w-full'}>Imtihonni boshlash →</button></article>)}
- <div className="rounded-2xl border bg-card p-4"><h2 className="font-bold">2-bosqich ballari</h2><p className="mt-2 text-xs text-muted-foreground">Fikrlash: har to‘g‘ri javob 2 ball (80 gacha). Ingliz tili: 0,5 ball (20 gacha).</p>{t!==undefined&&e!==undefined?<p className="mt-2 text-2xl font-bold text-primary">{2*t+e/2}/100</p>:<p className="mt-2 text-sm">Bir xil variantdagi ikkala sinovni tugating.</p>}<p className="mt-2 text-xs text-muted-foreground">Natijalar ushbu bo‘lim ochiq turganda saqlanadi. Qabul kafolati emas.</p></div>
+ <div className="rounded-2xl border bg-card p-4"><h2 className="font-bold">2-bosqich ballari</h2><p className="mt-2 text-xs text-muted-foreground">Fikrlash: har to‘g‘ri javob 2 ball (80 gacha). Ingliz tili: 0,5 ball (20 gacha).</p>{t!==undefined&&e!==undefined?<p className="mt-2 text-2xl font-bold text-primary">{2*t+e/2}/100</p>:<p className="mt-2 text-sm">Bir xil variantdagi ikkala sinovni tugating.</p>}<p className="mt-2 text-xs text-muted-foreground">Birlashtirilgan bosqich ballari ushbu bo‘lim ochiq turganda ko‘rinadi. Qabul kafolati emas.</p></div>
  <a href="https://ariza.piima.uz/imtihon-materiallari-spetsifikatsiyasi" target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary underline">Rasmiy imtihon spetsifikatsiyasi ↗</a>
  </section>
 }
 function Session({paper,version,onFinish,onExit}:{paper:Paper;version:Version;onFinish:(r:Report)=>void;onExit:()=>void}){
  const [questions]=useState(()=>buildExam(paper,version)),[deadline]=useState(()=>Date.now()+PAPERS[paper].minutes*60000),[remaining,setRemaining]=useState(PAPERS[paper].minutes*60),[index,setIndex]=useState(0),[answers,setAnswers]=useState<Record<number,number>>({}),[confirm,setConfirm]=useState<'exit'|'finish'|null>(null)
+ const [attemptId]=useState(()=>crypto.randomUUID())
  const latest=useRef(answers),done=useRef(false),callback=useRef(onFinish)
  useEffect(()=>{callback.current=onFinish},[onFinish])
- function finish(timeout:boolean){if(done.current)return;done.current=true;callback.current({paper,version,questions,answers:latest.current,timeout})}
- useEffect(()=>{function tick(){const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));setRemaining(left);if(left===0&&!done.current){done.current=true;callback.current({paper,version,questions,answers:latest.current,timeout:true})}}tick();const timer=window.setInterval(tick,250);return()=>window.clearInterval(timer)},[deadline,paper,version,questions])
+ function makeReport(timeout:boolean):Report{return {paper,version,questions,answers:latest.current,timeout,attempt:{attemptId,kind:'president-exam',paper,version,answers:questions.map((q,i)=>({id:q.id,option:q.options[latest.current[i]]??null})),durationSec:Math.max(0,Math.min(PAPERS[paper].minutes*60,Math.round((Date.now()-deadline+PAPERS[paper].minutes*60000)/1000)))}}}
+ function finish(timeout:boolean){if(done.current)return;done.current=true;callback.current(makeReport(timeout))}
+ useEffect(()=>{function tick(){const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));setRemaining(left);if(left===0&&!done.current){done.current=true;callback.current(makeReport(true))}}tick();const timer=window.setInterval(tick,250);return()=>window.clearInterval(timer)},[deadline,paper,version,questions,attemptId])
  function pick(i:number|null){if(done.current||Date.now()>=deadline)return;const next={...latest.current};if(i===null)delete next[index];else next[index]=i;latest.current=next;setAnswers(next)}
  const q=questions[index],answered=Object.keys(answers).length
  return <section className="flex flex-col gap-4">
@@ -41,6 +45,7 @@ function Review({report,onBack}:{report:Report;onBack:()=>void}){
  const [all,setAll]=useState(false)
  return <section className="flex flex-col gap-4"><button onClick={onBack} className="w-fit text-sm font-bold text-muted-foreground">← Sinov imtihonlari</button>
  <div className="rounded-2xl bg-gradient-to-br from-teal-800 to-emerald-600 p-5 text-white"><p className="text-sm">{timeout?'Vaqt tugadi':'Imtihon yakunlandi'}</p><h1 className="mt-2 text-4xl font-bold">{correct}/{questions.length}</h1><p className="mt-2">{paper==='thinking'?correct*2:paper==='english'?correct/2:correct} ball · {answered-correct} xato · {questions.length-answered} javobsiz</p></div>
+ <PresidentAwardNotice attempt={report.attempt} correct={correct} total={questions.length}/>
  <div className="rounded-xl border bg-card p-4"><h2 className="font-bold">Bo‘limlar bo‘yicha natija</h2>{[...new Set(questions.map(q=>q.topic))].map(t=>{const qs=questions.map((q,i)=>({q,i})).filter(({q})=>q.topic===t),n=qs.filter(({q,i})=>answers[i]===q.correct).length;return <div key={t} className="mt-3"><div className="flex justify-between text-xs"><span>{t}</span><strong>{n}/{qs.length}</strong></div><div className="mt-1 h-2 overflow-hidden rounded bg-muted"><div className="h-full bg-teal-600" style={{width:100*n/qs.length+'%'}}/></div></div>})}</div>
  <div className="grid grid-cols-2 gap-2"><button onClick={()=>setAll(false)} aria-pressed={!all} className={!all?primary:secondary}>Xatolar</button><button onClick={()=>setAll(true)} aria-pressed={all} className={all?primary:secondary}>Barcha savollar</button></div>
  {questions.map((q,i)=>!all&&answers[i]===q.correct?null:<article key={q.id} className="rounded-xl border bg-card p-4"><p className="mb-2 text-xs font-bold text-muted-foreground">{i+1}-savol · {answers[i]===q.correct?'To‘g‘ri':answers[i]===undefined?'Javobsiz':'Xato'}</p><div data-alphabet-preserve={paper==='english'?true:undefined}><p className="whitespace-pre-wrap text-sm font-semibold">{q.question}</p><p className="mt-3 text-sm">Sizning javobingiz: {q.options[answers[i]]??'Belgilanmagan'}</p><p className="mt-1 text-sm font-bold text-emerald-600">To‘g‘ri: {q.options[q.correct]}</p></div><p className="mt-2 text-xs text-muted-foreground">{q.explanation}</p></article>)}

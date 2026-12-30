@@ -1,5 +1,7 @@
 // components/president/president-result.tsx
 'use client'
+import PresidentAwardNotice from './president-award-notice'
+import type {RankedAttempt} from '@/lib/ranked-practice-sync'
 import {QuizOutcome} from '@/components/quiz-ui'
 import {MetricTile,metricVisuals} from '@/components/achievement-ui'
 import {IconBadge} from '@/components/learning-icons'
@@ -10,6 +12,7 @@ export default function PresidentResult({
   total,
   passed,
   xp,
+  attempt,
   onRetry,
   onBack,
 }: {
@@ -18,6 +21,7 @@ export default function PresidentResult({
   total: number
   passed: boolean
   xp: number
+  attempt:RankedAttempt
   onRetry: () => void
   onBack: () => void
 }) {
@@ -58,6 +62,7 @@ export default function PresidentResult({
 
       <QuizOutcome total={total} answered={total} correct={correct}/><MetricTile kind="xp" label="XP" value={'+'+xp}/>
 
+      <PresidentAwardNotice attempt={attempt} correct={correct} total={total}/>
       {passed ? (
         <button
           onClick={onBack}
@@ -83,4 +88,5 @@ export default function PresidentResult({
     </section>
   )
 }
+
 

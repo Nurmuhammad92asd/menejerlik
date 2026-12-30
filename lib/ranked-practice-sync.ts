@@ -2,11 +2,11 @@ import type {AttestationPart} from '@/lib/attestation-practice'
 import {getInitData,getTelegramUser} from '@/lib/telegram'
 
 type Answer={id:string;option:string|null}
-export type RankedAttempt={attemptId:string;answers:Answer[];durationSec:number}&({kind:'student';grade:number|null;subjects:string[];topicId:string|null}|{kind:'attestation';track:string;part?:AttestationPart|null})
+export type RankedAttempt={attemptId:string;answers:Answer[];durationSec:number}&({kind:'student';grade:number|null;subjects:string[];topicId:string|null}|{kind:'attestation';track:string;part?:AttestationPart|null}|{kind:'president-exam';paper:'math'|'thinking'|'english';version:1|2}|{kind:'president-topic';topicId:string})
 export type SyncResult='synced'|'queued'|'failed'|'guest'
 const prefix='bilim-ranked-pending-v1:'
 function key(){const id=getTelegramUser()?.id;return id&&getInitData()?prefix+id:null}
-function read(k:string):RankedAttempt[]{try{const items=JSON.parse(localStorage.getItem(k)??'[]');return Array.isArray(items)?items.filter((a:RankedAttempt)=>a&&typeof a.attemptId==='string'&&['student','attestation'].includes(a.kind)&&Array.isArray(a.answers)):[]}catch{return []}}
+function read(k:string):RankedAttempt[]{try{const items=JSON.parse(localStorage.getItem(k)??'[]');return Array.isArray(items)?items.filter((a:RankedAttempt)=>a&&typeof a.attemptId==='string'&&['student','attestation','president-exam','president-topic'].includes(a.kind)&&Array.isArray(a.answers)):[]}catch{return []}}
 function write(k:string,items:RankedAttempt[]){try{if(items.length)localStorage.setItem(k,JSON.stringify(items));else localStorage.removeItem(k);return true}catch{return false}}
 function add(k:string,attempt:RankedAttempt){const items=read(k);if(items.some(a=>a.attemptId===attempt.attemptId))return true;return write(k,[...items,attempt])}
 function remove(k:string,id:string){write(k,read(k).filter(a=>a.attemptId!==id))}

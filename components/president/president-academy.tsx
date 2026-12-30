@@ -19,6 +19,7 @@ import PresidentExam from './president-exam'
 import PresidentSection from './president-section'
 import PresidentLesson from './president-lesson'
 import PresidentQuiz from './president-quiz'
+import type {RankedAttempt} from '@/lib/ranked-practice-sync'
 import PresidentResult from './president-result'
 
 const STORAGE_KEY = 'menejerlik-president-progress-v1'
@@ -495,6 +496,7 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
     total: number
     passed: boolean
     xp: number
+    attempt:RankedAttempt
   } | null>(null)
 
   // Load progress
@@ -542,7 +544,7 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
     }
   }
 
-  const finishQuiz = (correct: number, total: number) => {
+  const finishQuiz = (correct: number, total: number, attempt:RankedAttempt) => {
     if (!activeTopic) return
     const percent = total > 0 ? Math.round((correct / total) * 100) : 0
     const passed = percent >= PASS_PERCENT
@@ -563,7 +565,7 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
       totalXp: p.totalXp + xp,
     }))
 
-    setResult({ correct, total, passed, xp })
+    setResult({ correct, total, passed, xp, attempt })
     setScreen('result')
   }
 
@@ -642,6 +644,7 @@ export default function PresidentAcademy({ onBack }: { onBack: () => void }) {
         total={result.total}
         passed={result.passed}
         xp={result.xp}
+        attempt={result.attempt}
         onRetry={() => {
           setResult(null)
           setScreen('quiz')

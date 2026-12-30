@@ -4,6 +4,7 @@ import {QuizProgress} from '@/components/quiz-ui'
 
 import { useRef, useState } from 'react'
 import {preserveQuestion} from '@/lib/uzbek-alphabet'
+import type {RankedAttempt} from '@/lib/ranked-practice-sync'
 import type { Question, Topic } from './president-types'
 
 export default function PresidentQuiz({
@@ -14,7 +15,7 @@ export default function PresidentQuiz({
 }: {
   topic: Topic
   questions: Question[]
-  onFinish: (correct: number, total: number) => void
+  onFinish: (correct: number, total: number, attempt:RankedAttempt) => void
   onExit: () => void
 }) {
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -22,6 +23,9 @@ export default function PresidentQuiz({
   const [checked, setChecked] = useState(false)
   const [correctCount, setCorrectCount] = useState(0)
 
+  const [attemptId]=useState(()=>crypto.randomUUID())
+  const [startedAt]=useState(()=>Date.now())
+  const chosen=useRef<Record<string,string>>({})
   const submitted=useRef(false)
   const advanced=useRef(false)
   const current = questions[currentIndex]
@@ -30,6 +34,7 @@ export default function PresidentQuiz({
   const handleCheck = () => {
     if (selected === null || submitted.current || !current) return
     submitted.current=true
+    chosen.current[current.id]=current.options[selected]
     setChecked(true)
     if (selected === current.correct) {
       setCorrectCount(c => c + 1)
@@ -40,7 +45,7 @@ export default function PresidentQuiz({
     if(!checked||advanced.current)return
     advanced.current=true
     if (isLast) {
-      onFinish(correctCount, questions.length)
+      onFinish(correctCount, questions.length,{attemptId,kind:'president-topic',topicId:topic.id,answers:questions.map(q=>({id:q.id,option:chosen.current[q.id]??null})),durationSec:Math.max(0,Math.round((Date.now()-startedAt)/1000))})
     } else {
       setCurrentIndex(currentIndex + 1)
       submitted.current=false
