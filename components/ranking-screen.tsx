@@ -69,6 +69,7 @@ type RankingResponse = {
 
 type Props = {
   onBack: () => void
+  onSchoolRanking?: () => void
 }
 
 const LEVEL_NAMES: Record<number, string> = {
@@ -82,6 +83,7 @@ const LEVEL_NAMES: Record<number, string> = {
 
 export function RankingScreen({
   onBack,
+  onSchoolRanking,
 }: Props) {
   const [data, setData] =
     useState<RankingResponse | null>(null)
@@ -220,6 +222,7 @@ export function RankingScreen({
           ERROR
       ====================================================== */}
 
+      {onSchoolRanking&&<button type="button" className="platform-card platform-card-button flex w-full items-center gap-3 p-4 text-left" onClick={onSchoolRanking}><span className="directory-feature-icon"><Trophy size={22}/></span><span className="min-w-0 flex-1"><b className="block">Hudud va muassasalar reytingi</b><span className="text-sm text-muted-foreground">Viloyatlar, tumanlar va ta’lim muassasalari</span></span><span aria-hidden="true">→</span></button>}
       <div className="space-y-3 rounded-2xl border bg-card p-3">
         <label className="block text-sm font-semibold">Yo‘nalish
           <select className="mt-1 block w-full rounded-xl border bg-background p-2.5" value={direction} onChange={e=>{setData(null);setPage(1);setDirection(e.target.value)}}>
@@ -288,7 +291,7 @@ export function RankingScreen({
                 HERO
             ================================================= */}
 
-            <section className="relative overflow-hidden rounded-[2rem] bg-primary p-6 text-primary-foreground shadow-lg">
+            <section className="brand-hero p-6">
 
               <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-white/10" />
 
@@ -296,7 +299,7 @@ export function RankingScreen({
 
               <div className="relative text-center">
 
-                <div className="mx-auto flex size-20 items-center justify-center rounded-3xl bg-primary-foreground/10 backdrop-blur-sm">
+                <div className="mx-auto flex size-20 items-center justify-center rounded-3xl bg-white/10 backdrop-blur-sm">
 
                   <Trophy
                     className="size-10"
@@ -305,7 +308,7 @@ export function RankingScreen({
 
                 </div>
 
-                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
+                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-100">
                   MENEJERLIK
                 </p>
 
@@ -313,11 +316,11 @@ export function RankingScreen({
                   Barcha ishtirokchilar
                 </h2>
 
-                <p className="mx-auto mt-2 max-w-[300px] text-sm leading-5 text-primary-foreground/75">
+                <p className="mx-auto mt-2 max-w-[300px] text-sm leading-5 text-emerald-100">
                   Ilovadagi va Telegram guruhlaridagi yakunlangan testlar bo‘yicha umumiy reyting.
                 </p>
 
-                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary-foreground/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm">
+                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm">
 
                   <UserRound className="size-4" />
 
@@ -793,7 +796,7 @@ function TopCard({
         className={[
           'mx-auto flex size-10 items-center justify-center rounded-xl',
           primary
-            ? 'bg-primary-foreground/10'
+            ? 'bg-white/10'
             : 'bg-secondary',
         ].join(' ')}
       >
@@ -810,7 +813,7 @@ function TopCard({
         className={[
           'mt-2 text-xs font-bold',
           primary
-            ? 'text-primary-foreground/70'
+            ? 'text-emerald-100'
             : 'text-muted-foreground',
         ].join(' ')}
       >
@@ -836,7 +839,7 @@ function TopCard({
         className={[
           'text-xs',
           primary
-            ? 'text-primary-foreground/70'
+            ? 'text-emerald-100'
             : 'text-muted-foreground',
         ].join(' ')}
       >

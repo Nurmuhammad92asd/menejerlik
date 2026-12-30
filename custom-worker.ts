@@ -2797,7 +2797,7 @@ async function rankedPracticeApi(request:Request,env:Env){
  const correct=body.answers.filter(a=>a.option===map.get(a.id)!.options[map.get(a.id)!.answer]).length,total=body.answers.length,score=Math.round(correct*100/total)
  const user=auth.user,id=String(user.id),now=Date.now(),attempt='ranked:'+id+':'+body.attemptId,duration=Math.max(0,Math.min(86400,Math.round(Number(body.durationSec)||0)))
  // One idempotent attempt per user and client round. Aggregate from recorded attempts, never from a claimed client score.
- await env.DB.batch([
+ const result=await env.DB.batch([
   env.DB.prepare('INSERT OR IGNORE INTO users(telegram_id,first_name,last_name,username,xp,level,tests_count,total_correct,total_questions,best_score,created_at,updated_at) VALUES(?,?,?,?,0,1,0,0,0,0,?,?)').bind(id,user.first_name??null,user.last_name??null,user.username??null,now,now),
   env.DB.prepare('INSERT OR IGNORE INTO attempts(id,telegram_id,category_id,topic_id,level,correct,total,score,duration_sec,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(attempt,id,category,topic,'mixed',correct,total,score,duration,now),
   env.DB.prepare(`UPDATE users SET first_name=?,last_name=?,username=?,updated_at=?,tests_count=(SELECT COUNT(*) FROM attempts WHERE telegram_id=?),total_correct=(SELECT COALESCE(SUM(correct),0) FROM attempts WHERE telegram_id=?),total_questions=(SELECT COALESCE(SUM(total),0) FROM attempts WHERE telegram_id=?),best_score=(SELECT COALESCE(MAX(score),0) FROM attempts WHERE telegram_id=?),xp=(SELECT COALESCE(SUM(CASE WHEN score>=90 THEN 100 WHEN score>=80 THEN 80 WHEN score>=70 THEN 60 WHEN score>=60 THEN 40 WHEN score>=50 THEN 25 ELSE 10 END),0) FROM attempts WHERE telegram_id=?) WHERE telegram_id=?`).bind(user.first_name??null,user.last_name??null,user.username??null,now,id,id,id,id,id,id),
@@ -2805,18 +2805,20 @@ async function rankedPracticeApi(request:Request,env:Env){
  ])
  const saved=await env.DB.prepare('SELECT correct,total,score FROM attempts WHERE id=? AND telegram_id=?').bind(attempt,id).first<{correct:number;total:number;score:number}>()
  if(!saved)return Response.json({success:false,error:'Natija topilmadi.'},{status:503})
+ if(result[1].meta.changes&&body.answers.filter(a=>a.option!==null).length>=10){try{await recordEducationActivity(env.DB,await pisaOwner(id,env.TELEGRAM_BOT_TOKEN),now,{role:category.startsWith('student:')?'student':category.startsWith('mtt-teacher:')?'mtt-teacher':'teacher'})}catch(error){console.error('Education activity recording failed',error)}}
  return Response.json({success:true,...saved})
 }
 
 async function practiceResultApi(request:Request,env:Env){
   const auth=await authenticateMiniAppUser(request,env)
   if(!auth?.access.phoneVerified)return Response.json({success:false,error:'Telegram telefon tasdiqlanishi kerak'},{status:401})
-  const body=await request.json() as {categoryId:GroupDirection;answers:{id:string;option:string|null}[];durationSec:number}
-  if(!Object.prototype.hasOwnProperty.call(GROUP_DIRECTIONS,body.categoryId)||!Array.isArray(body.answers)||body.answers.length<1||body.answers.length>100||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
+  let body:{categoryId:GroupDirection;answers:{id:string;option:string|null}[];durationSec:number}
+  try{body=await request.json()}catch{return Response.json({success:false},{status:400})}
+  if(!body||!isGroupDirection(body.categoryId)||!Array.isArray(body.answers)||body.answers.length<1||body.answers.length>100||!body.answers.every(a=>a&&typeof a.id==='string'&&(a.option===null||typeof a.option==='string'))||new Set(body.answers.map(a=>a.id)).size!==body.answers.length)return Response.json({success:false},{status:400})
   if(body.categoryId==='director-exam'&&body.answers.length!==30)return Response.json({success:false},{status:400})
   const pool=directionPool(body.categoryId)
   const map=new Map(pool.map(q=>[q.id,q]))
-  if(body.answers.some(a=>!map.has(a.id)))return Response.json({success:false,error:'Savol topilmadi'},{status:400})
+  if(body.answers.some(a=>!map.has(a.id)||a.option!==null&&!map.get(a.id)!.options.includes(a.option)))return Response.json({success:false,error:'Savol topilmadi'},{status:400})
   const correct=body.answers.filter(a=>{const q=map.get(a.id)!;return a.option===q.options[q.answer]}).length,total=body.answers.length,score=Math.round(correct/total*100)
   const xp=score>=90?100:score>=80?80:score>=70?60:score>=60?40:score>=50?25:10
   const now=Date.now(),id=String(auth.user.id),u=auth.user,attempt=crypto.randomUUID()
@@ -2827,6 +2829,10 @@ async function practiceResultApi(request:Request,env:Env){
     env.DB.prepare('UPDATE users SET level=CASE WHEN xp>=5000 THEN 6 WHEN xp>=3000 THEN 5 WHEN xp>=1800 THEN 4 WHEN xp>=1000 THEN 3 WHEN xp>=500 THEN 2 ELSE 1 END WHERE telegram_id=?').bind(id),
     env.DB.prepare('INSERT INTO attempts(id,telegram_id,category_id,topic_id,level,correct,total,score,duration_sec,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(attempt,id,body.categoryId,null,'mixed',correct,total,score,duration,now)
   ])
+  if(body.answers.filter(a=>a.option!==null).length>=10){
+    const roles:Record<GroupDirection,RankRole>={'director-exam':'director',school:'director',preschool:'mtt-director',technical:'technical',matematika:'student',english:'student','teacher-math':'teacher'}
+    try{await recordEducationActivity(env.DB,await pisaOwner(id,env.TELEGRAM_BOT_TOKEN),now,{role:roles[body.categoryId]})}catch(error){console.error('Education activity recording failed',error)}
+  }
   return Response.json({success:true,correct,total,score})
 }
 

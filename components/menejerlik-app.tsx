@@ -6,26 +6,27 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { GraduationCap } from 'lucide-react'
-import { AIAssistant } from '@/components/ai-assistant'
+import { GraduationCap, House } from 'lucide-react'
+import dynamic from 'next/dynamic'
+
 import { MenejerlikHub } from '@/components/menejerlik-hub'
-import AttestationScreen from '@/components/attestation-screen'
+
 import MttCourseMaterials from '@/components/mtt-course-materials'
-import MttNursePractice from '@/components/mtt-nurse-practice'
-import { SchoolRankingScreen } from '@/components/school-ranking-screen'
-import { OlympiadScreen } from '@/components/olympiad-screen'
+
+
+
 import { HomeScreen } from '@/components/home-screen'
 import { QuizScreen } from '@/components/quiz-screen'
 import ResultScreen from '@/components/result-screen'
-import { RankingScreen } from '@/components/ranking-screen'
-import StudentAcademy from '@/components/student-academy'
-import PisaAcademy from '@/components/pisa/pisa-academy'
-import LogicAcademy from '@/components/logic/logic-academy'
-import PresidentAcademy from '@/components/president/president-academy'
+
+
+
+
+
 
 // 🎨 YANGI: Slayd Yaratuvchi komponentlari
-import SlideCreator from '@/components/slides/slide-creator'
-import SlideViewer from '@/components/slides/slide-viewer'
+
+
 import type { PresentationData } from '@/components/slides/slide-types'
 
 import {
@@ -56,6 +57,20 @@ import {
   getTelegramUser,
   setClosingConfirmation,
 } from '@/lib/telegram'
+
+function AcademyLoading(){return <div className="platform-card academy-loading" role="status"><span className="academy-spinner" aria-hidden="true"/><p>Bo‘lim yuklanmoqda…</p></div>}
+const AIAssistant=dynamic(()=>import('@/components/ai-assistant').then(m=>m.AIAssistant),{loading:AcademyLoading})
+const AttestationScreen=dynamic(()=>import('@/components/attestation-screen'),{loading:AcademyLoading})
+const MttNursePractice=dynamic(()=>import('@/components/mtt-nurse-practice'),{loading:AcademyLoading})
+const SchoolRankingScreen=dynamic(()=>import('@/components/school-ranking-screen').then(m=>m.SchoolRankingScreen),{loading:AcademyLoading})
+const OlympiadScreen=dynamic(()=>import('@/components/olympiad-screen').then(m=>m.OlympiadScreen),{loading:AcademyLoading})
+const RankingScreen=dynamic(()=>import('@/components/ranking-screen').then(m=>m.RankingScreen),{loading:AcademyLoading})
+const StudentAcademy=dynamic(()=>import('@/components/student-academy'),{loading:AcademyLoading})
+const PisaAcademy=dynamic(()=>import('@/components/pisa/pisa-academy'),{loading:AcademyLoading})
+const LogicAcademy=dynamic(()=>import('@/components/logic/logic-academy'),{loading:AcademyLoading})
+const PresidentAcademy=dynamic(()=>import('@/components/president/president-academy'),{loading:AcademyLoading})
+const SlideCreator=dynamic(()=>import('@/components/slides/slide-creator'),{loading:AcademyLoading})
+const SlideViewer=dynamic(()=>import('@/components/slides/slide-viewer'),{loading:AcademyLoading})
 
 /* =========================================================
    TYPES
@@ -288,6 +303,10 @@ export function MenejerlikApp() {
     useState<Screen>('home')
 
   const [aiOrigin, setAIOrigin] = useState<'home' | 'student-academy'>('home')
+  const [academyOrigin,setAcademyOrigin]=useState<'home'|'student-academy'>('home')
+  const [rankingOrigin,setRankingOrigin]=useState<'home'|'ranking'|'student-academy'>('home')
+  const [attestationOrigin,setAttestationOrigin]=useState<'home'|'roles'>('roles')
+  const [homeRequest,setHomeRequest]=useState(0)
 
   const [navigation, setNavigation] =
     useState<NavigationState>(
@@ -400,6 +419,7 @@ export function MenejerlikApp() {
   ======================================================= */
 
   const goHome = () => {
+    if(screen==='home')setHomeRequest(n=>n+1)
     setScreen('home')
     setNavigation(INITIAL_NAVIGATION)
     setQuizSession(null)
@@ -425,6 +445,7 @@ export function MenejerlikApp() {
   ======================================================= */
 
   const openPisaAcademy = () => {
+    setAcademyOrigin(screen==='student-academy'?'student-academy':'home')
     setQuizSession(null)
     setQuizResult(null)
     setNavigation(INITIAL_NAVIGATION)
@@ -437,6 +458,7 @@ export function MenejerlikApp() {
   ======================================================= */
 
   const openLogicAcademy = () => {
+    setAcademyOrigin(screen==='student-academy'?'student-academy':'home')
     setQuizSession(null)
     setQuizResult(null)
     setNavigation(INITIAL_NAVIGATION)
@@ -449,6 +471,7 @@ export function MenejerlikApp() {
   ======================================================= */
 
   const openPresidentAcademy = () => {
+    setAcademyOrigin(screen==='student-academy'?'student-academy':'home')
     setQuizSession(null)
     setQuizResult(null)
     setNavigation(INITIAL_NAVIGATION)
@@ -473,6 +496,8 @@ export function MenejerlikApp() {
      RANKING
   ======================================================= */
 
+  const openSchoolRanking=()=>{setRankingOrigin(screen==='ranking'?'ranking':screen==='student-academy'?'student-academy':'home');setScreen('school-ranking');scrollToTop()}
+  const openAttestation=(area:EducationType)=>{setAttestationOrigin('home');setNavigation({...INITIAL_NAVIGATION,educationType:area,role:area==='school'?'teacher':'pedagogue'});setScreen('subjects');scrollToTop()}
   const openRanking = () => {
     setScreen('ranking')
     scrollToTop()
@@ -525,6 +550,7 @@ export function MenejerlikApp() {
   ) => {
     const educationType =
       navigation.educationType
+    setAttestationOrigin('roles')
 
     setNavigation(
       previous => ({
@@ -1050,7 +1076,7 @@ export function MenejerlikApp() {
       case 'pisa':
       case 'logic':
       case 'president':
-        setScreen('student-academy')
+        setScreen(academyOrigin)
         scrollToTop()
         return
 
@@ -1065,6 +1091,9 @@ export function MenejerlikApp() {
         return
 
       case 'school-ranking':
+        setScreen(rankingOrigin)
+        scrollToTop()
+        return
       case 'olympiad':
       case 'legacy-home':
       case 'ranking':
@@ -1083,7 +1112,7 @@ export function MenejerlikApp() {
         return
 
       case 'subjects':
-        setScreen('roles')
+        setScreen(attestationOrigin)
         scrollToTop()
         return
 
@@ -1224,14 +1253,14 @@ export function MenejerlikApp() {
     <main className="app-shell">
       <header className="app-header">
         <div className="app-header-inner">
-          <button type="button" onClick={goHome} className="flex min-w-0 items-center gap-3 text-left" aria-label="Bilim AI bosh sahifasi">
+          <button type="button" onClick={()=>{if(screen==='quiz'&&!confirm('Sinovni yakunlamasdan bosh sahifaga chiqasizmi?'))return;goHome()}} className="flex min-w-0 items-center gap-3 text-left" aria-label="Bilim AI bosh sahifasi">
             <span className="brand-mark"><GraduationCap size={24} strokeWidth={1.8}/></span>
             <span className="min-w-0">
               <span className="app-brand-title block font-bold tracking-tight leading-tight">Bilim AI</span>
               <span className="app-brand-subtitle block text-xs text-muted-foreground">Ta’lim platformasi</span>
             </span>
           </button>
-          {isTelegram && <span className="app-connection flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>}
+          {screen!=='home'?<button type="button" className="app-home-button" aria-label="Bosh sahifa" onClick={()=>{if(screen==='quiz'&&!confirm('Sinovni tark etasizmi?'))return;goHome()}}><House size={19}/><span>Bosh sahifa</span></button>:isTelegram?<span className="app-connection flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500"/>Telegram</span>:null}
         </div>
       </header>
       <div className="app-content">
@@ -1240,7 +1269,7 @@ export function MenejerlikApp() {
             HOME
         ================================================= */}
 
-        {screen === 'home' && (<MenejerlikHub onNurse={()=>{setNavigation({...INITIAL_NAVIGATION,educationType:'preschool'});setScreen('mtt-nurse');scrollToTop()}} onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={()=>{setScreen('school-ranking');scrollToTop()}} />)}
+        {screen === 'home' && (<MenejerlikHub homeRequest={homeRequest} onTeacher={()=>openAttestation('school')} onMttTeacher={()=>openAttestation('preschool')} onNurse={()=>{setNavigation({...INITIAL_NAVIGATION,educationType:'preschool'});setScreen('mtt-nurse');scrollToTop()}} onAI={openAI} onRanking={openRanking} onLegacy={openEducationSelection} onSlides={openSlides} onStudent={openStudentAcademy} onPisa={openPisaAcademy} onLogic={openLogicAcademy} onPresident={openPresidentAcademy} onOlympiad={()=>{setScreen('olympiad');scrollToTop()}} onSchoolRanking={openSchoolRanking} />)}
         {screen === 'school-ranking' && <SchoolRankingScreen onBack={goBack} />}
         {screen === 'olympiad' && <OlympiadScreen onBack={goBack} />}
         {screen === 'legacy-home' && (
@@ -1271,7 +1300,7 @@ export function MenejerlikApp() {
             onPisa={openPisaAcademy}
             onLogic={openLogicAcademy}
             onPresident={openPresidentAcademy}
-            onSchoolRanking={()=>{setScreen('school-ranking');scrollToTop()}}
+            onSchoolRanking={openSchoolRanking}
             onAI={openAI}
           />
         )}
@@ -1322,7 +1351,7 @@ export function MenejerlikApp() {
         ================================================= */}
 
         {screen === 'ranking' && (
-          <RankingScreen onBack={goBack} />
+          <RankingScreen onBack={goBack} onSchoolRanking={openSchoolRanking} />
         )}
 
         {/* =================================================

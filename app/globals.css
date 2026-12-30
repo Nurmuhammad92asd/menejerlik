@@ -317,3 +317,20 @@
 @media(prefers-reduced-motion:reduce) {
  .directory-tile,.directory-sector,.directory-profile,.directory-olympiad,.platform-card-button { transform:none !important; }
 }
+
+/* Shared navigation, direct-access learning directory and loading states */
+.app-home-button{display:flex;align-items:center;gap:7px;flex-shrink:0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);font-size:12px;font-weight:700;color:var(--foreground);min-height:44px}
+.app-home-button:hover{background:var(--accent);color:var(--primary)}
+.academy-loading{display:flex;align-items:center;justify-content:center;gap:12px;padding:26px;min-height:130px;color:var(--muted-foreground);font-size:14px}
+.academy-spinner{width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:academy-spin .8s linear infinite}
+@keyframes academy-spin{to{transform:rotate(360deg)}}
+.directory-continue{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 18px;min-height:72px}
+.directory-continue>svg{color:var(--primary);flex-shrink:0}
+.hub-directory .directory-services{align-items:stretch}
+.hub-directory .directory-tile{height:100%;justify-content:flex-start}
+.hub-directory .directory-feature-copy p,.directory-tile span{overflow-wrap:break-word}
+.app-screen :where(input,select,textarea){max-width:100%}
+.app-screen :where(button[aria-pressed=true]){font-weight:700}
+.app-screen :where(button,a)[class*="rounded-xl"][class*="border"]{min-height:44px}
+@media(max-width:420px){.app-home-button span{display:none}.app-home-button{width:44px;justify-content:center;padding:0}.hub-directory{gap:18px}.hub-directory .directory-services{gap:10px}.directory-continue{padding:12px}.academy-loading{min-height:100px}}
+@media(prefers-reduced-motion:reduce){.academy-spinner{animation:none}}
