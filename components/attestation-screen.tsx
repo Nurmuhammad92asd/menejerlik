@@ -10,13 +10,13 @@ import CertificateClaim from '@/components/certificate-claim'
 import RankedSyncNotice from '@/components/ranked-sync-notice'
 import {useHistory} from '@/hooks/use-history'
 import {MTT_PDF_TOTAL,MTT_PDF_GRADED} from '@/lib/mtt-pdf-bank'
-import MttUploadedPractice from '@/components/mtt-uploaded-practice'
+import MttUploadedPractice,{MttTopicSections} from '@/components/mtt-uploaded-practice'
 import {ATTESTATION_TRACKS,ATTESTATION_SOURCES,createAttestationQuestions,attestationTrack,attestationBank,ATTESTATION_PART_LABELS,isAttestationPart,type AttestationPart} from '@/lib/attestation-practice'
 
 export default function AttestationScreen({area,onBack}:{area:'school'|'preschool';onBack:()=>void}){
  const [id,setId]=useState(''),[questions,setQuestions]=useState<ReturnType<typeof createAttestationQuestions>>([]),[answers,setAnswers]=useState<Record<number,number>>({}),[index,setIndex]=useState(0),[done,setDone]=useState(false)
  const [part,setPart]=useState<AttestationPart|null>(null)
- const [uploaded,setUploaded]=useState(false),[search,setSearch]=useState(''),[repeat,setRepeat]=useState(false),[wrongOnly,setWrongOnly]=useState(true),[syncRevision,setSyncRevision]=useState(0)
+ const [uploaded,setUploaded]=useState<string|null>(null),[search,setSearch]=useState(''),[repeat,setRepeat]=useState(false),[wrongOnly,setWrongOnly]=useState(true),[syncRevision,setSyncRevision]=useState(0)
  const track=attestationTrack(id),current=questions[index]
  const [saving,setSaving]=useState(false),[notice,setNotice]=useState('');const attemptId=useRef(''),started=useRef(0),locked=useRef(false);const history=useHistory()
  const {draft,ready:draftReady,saved,save:saveDraft,clear:clearDraft}=usePracticeDraft<ReturnType<typeof createAttestationQuestions>[number],{track:string;part?:AttestationPart|null}>(area==='school'?'teacher':'mtt-teacher')
@@ -33,7 +33,7 @@ export default function AttestationScreen({area,onBack}:{area:'school'|'preschoo
  const trackBank=track?attestationBank(id):[]
  const partTitle=(part:string)=>parts.find(p=>p[0]===part)?.[1]??part
  const cls='platform-card p-4'
- if(uploaded)return <MttUploadedPractice onBack={()=>setUploaded(false)}/>
+ if(uploaded)return <MttUploadedPractice key={uploaded} initialGroup={uploaded} onBack={()=>setUploaded(null)}/>
  return <section className="flex flex-col gap-4">
   <button type="button" className="self-start rounded-xl border px-4 py-2 text-sm font-semibold" onClick={goBack}>← Orqaga</button>
   <header className="brand-hero p-5"><p className="text-xs font-medium hero-muted">{area==='school'?'Maktab o‘qituvchilari':'MTT pedagoglari'}</p><h1 className="mt-1 text-2xl font-bold">{track?.title??'Toifa attestatsiyasi'}</h1>{questions.length>0&&part&&<p className="hero-muted text-sm">{ATTESTATION_PART_LABELS[part]} · bo‘lim sinovi</p>}<p className="mt-2 text-xs leading-relaxed hero-muted">Mutaxassislik, kasb standarti va pedagogik mahorat bo‘yicha mustaqil tayyorgarlik.</p></header>
@@ -41,8 +41,8 @@ export default function AttestationScreen({area,onBack}:{area:'school'|'preschoo
   {!track&&<><div className="platform-card p-4 space-y-2"><h2 className="font-semibold">Kasbiy yo‘nalishni tanlang</h2><input className="w-full rounded-xl border bg-background p-3 text-sm" aria-label="Yo‘nalishni qidirish" placeholder="Fan yoki kasb nomi…" value={search} onChange={e=>setSearch(e.target.value)}/><p className="text-xs text-muted-foreground">{tracks.length} ta yo‘nalish</p></div><div className="grid gap-2 sm:grid-cols-2">{tracks.map(t=><button type="button" key={t.id} onClick={()=>setId(t.id)} className={cls+' learning-track text-left hover:border-primary'}><span className="learning-track-title"><IconBadge visual={attestationVisual(t.id)}/><span className="font-semibold">{t.title}</span></span><p className="mt-1 text-xs text-muted-foreground">Aralash va 3 ta kasbiy bo‘lim</p>{history.bestByCategory[direction+' · '+t.title]!==undefined&&<p className="mt-2 text-sm font-semibold text-primary">Eng yaxshi: {history.bestByCategory[direction+' · '+t.title]}%</p>}</button>)}</div>{!tracks.length&&<p className="text-sm text-muted-foreground">Mos yo‘nalish topilmadi.</p>}</>}
   {track&&!questions.length&&<>
    {notice&&<p role="alert" className="platform-card p-3 text-sm text-destructive">{notice}</p>}
-   {id==='mtt-tarbiyachi'&&<button type="button" className={cls+' text-left hover:border-primary'} onClick={()=>setUploaded(true)}><strong className="block">Mavzular bo‘yicha testlar</strong><span className="mt-1 block text-xs text-muted-foreground">{MTT_PDF_TOTAL} ta yangi savol · mavzular va avvalgi 400 savol</span></button>}
    <div className={cls}><h2 className="font-semibold">Mashq turini tanlang</h2>{id==='mtt-tarbiyachi'&&<p className="mt-2 text-xs text-muted-foreground">Yangi PDF bazasidagi {MTT_PDF_GRADED} ta kalitli savol va avvalgi baza umumiy mashqlarda qatnashadi. Qo‘llanma kalitlari rasmiy emas; kalitsiz savollar mavzuli mustaqil mashqda.</p>}<p className="mt-2 text-sm text-muted-foreground">Savollar attestatsiya qamroviga yo‘naltirilgan original mashqlar. Rasmiy imtihon savollari yoki toifa olish kafolati emas.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{([30,50] as const).map(size=><button key={size} type="button" onClick={()=>start(size)} className="rounded-xl border border-primary/30 bg-accent p-4 text-left"><strong className="block">{size} savol</strong><span className="text-xs text-muted-foreground">{size===30?'21 + 3 + 6':'35 + 5 + 10'} · mashq sinovi</span></button>)}</div></div>
+   {id==='mtt-tarbiyachi'&&<div className="space-y-3"><div className="px-1"><h2 className="text-lg font-bold">Mavzular bo‘yicha testlar</h2><p className="text-xs text-muted-foreground">{MTT_PDF_TOTAL+400} ta savol · har bir to‘plamda 30 tagacha savol</p></div><MttTopicSections onSelect={setUploaded}/></div>}
    <section className={cls+' space-y-3'}><h2 className="font-bold">Bo‘limlar bo‘yicha test</h2><p className="text-sm text-muted-foreground">Har bir bo‘limdan 30 ta savol. Natijalar shaxsiy tarixda bo‘lim bo‘yicha qayd etiladi va umumiy reytingga qo‘shiladi.</p>{parts.map(([key,title])=>{const total=trackBank.filter(q=>q.part===key).length,best=history.bestByCategory[direction+' · '+track.title+' · '+title];return <button key={key} type="button" disabled={total<30} onClick={()=>start(30,key)} className="platform-card platform-card-button learning-track-row w-full p-3 text-left disabled:opacity-50"><IconBadge visual={sectionVisuals[key]}/><span className="min-w-0 flex-1"><b className="block">{title}</b><span className="text-xs text-muted-foreground">{total} ta bank savoli · 30 ta sinov{best!==undefined?' · Eng yaxshi: '+best+'%':''}</span></span></button>})}</section>
    {['musiqa','jismoniy-tarbiya','mtt-musiqa','mtt-jismoniy'].includes(id)&&<p className="text-xs text-muted-foreground">Bu nazariy mashq. Amaliy yoki ijodiy baholashni almashtirmaydi.</p>}
   </>}
