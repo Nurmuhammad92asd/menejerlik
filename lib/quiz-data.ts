@@ -1242,7 +1242,9 @@ export const CATEGORIES: Category[] = [
  * PRESCHOOL
  * ========================================================= */
 
-export const PRESCHOOL_CATEGORIES: Category[] = [{id:'preschool-practice',title:'Maktabgacha ta’lim boshqaruvi',description:'8 yo‘nalish · 120 ta original amaliy mashq',topics:EXTRA_TOPICS.preschool.map(originalTopic)}];
+const preschoolTopics = EXTRA_TOPICS.preschool.map(originalTopic);
+const preschoolQuestionCount = preschoolTopics.reduce((sum, topic) => sum + LEVEL_KEYS.reduce((n, level) => n + topic.levels[level].length, 0), 0);
+export const PRESCHOOL_CATEGORIES: Category[] = [{id:'preschool-practice',title:'Maktabgacha ta’lim boshqaruvi',description:`${preschoolTopics.length} yo‘nalish · ${preschoolQuestionCount} ta original amaliy mashq`,topics:preschoolTopics}];
 export const TECHNICAL_CATEGORIES: Category[] = [{id:'technical-practice',title:'Professional ta’lim boshqaruvi',description:'Boshlang‘ich original mashqlar',topics:EXTRA_TOPICS.technical.map(originalTopic)}];
 const ALL_CATEGORIES = [...CATEGORIES, ...PRESCHOOL_CATEGORIES, ...TECHNICAL_CATEGORIES];
 

@@ -1346,6 +1346,482 @@ export const PRESCHOOL_PRACTICE: Question[] = [
     ],
     "answer": 3,
     "explanation": "Dalilga asoslangan reja samaradorlikni oshiradi."
+  },
+  {
+    "id": "mtt-time-practice-01",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Uch yillik rivojlanish maqsadini amalga oshirish uchun rahbar vaqtni qanday boshqaradi?",
+    "options": [
+      "Faqat ertangi vazifalarni yozadi",
+      "Barcha ishni birinchi oyga jamlaydi",
+      "Maqsadni yillik hisobot bilan almashtiradi",
+      "Maqsadni bosqichlarga bo‘lib, har biriga muddat va natija belgilaydi"
+    ],
+    "answer": 3,
+    "explanation": "Maqsadni bosqichlarga bo‘lib, har biriga muddat va natija belgilaydi."
+  },
+  {
+    "id": "mtt-time-practice-02",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Eyzenhauer matritsasida vazifalar qaysi ikki mezon bo‘yicha taqsimlanadi?",
+    "options": [
+      "Muhimlik va shoshilinchlik",
+      "Narx va mas’ul yoshi",
+      "Hujjat hajmi va rangi",
+      "Ish joyi va ish staji"
+    ],
+    "answer": 0,
+    "explanation": "Muhimlik va shoshilinchlik."
+  },
+  {
+    "id": "mtt-time-practice-03",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Taym-menejmentning asosiy maqsadi nima?",
+    "options": [
+      "Faqat dam olishni kamaytirish",
+      "Vaqtni oqilona taqsimlab muhim natijalarga erishish",
+      "Ish kunini doim uzaytirish",
+      "Barcha ishni bir vaqtda boshlash"
+    ],
+    "answer": 1,
+    "explanation": "Vaqtni oqilona taqsimlab muhim natijalarga erishish."
+  },
+  {
+    "id": "mtt-time-practice-04",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Rahbar mayda topshiriqlar sabab strategik ishlarga ulgurmayapti. Delegatsiya qanday amalga oshiriladi?",
+    "options": [
+      "Vakolatsiz mas’ul tayinlanadi",
+      "Xodim ishini har safar qayta bajaradi",
+      "Vakolat va natijani aniq belgilab, mas’ul xodimga topshiriladi",
+      "Har bir ish kechiktiriladi"
+    ],
+    "answer": 2,
+    "explanation": "Vakolat va natijani aniq belgilab, mas’ul xodimga topshiriladi."
+  },
+  {
+    "id": "mtt-time-practice-05",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Hujjatlarni izlashga kuniga 40 daqiqa ketmoqda. Qaysi chora vaqtni tejaydi?",
+    "options": [
+      "Barcha faylni har kuni ko‘chirish",
+      "Faqat hujjatlarni chop etish",
+      "Hujjatlarni tasodifiy joylashtirish",
+      "Yagona nomlash, papkalash va saqlash tartibini joriy etish"
+    ],
+    "answer": 3,
+    "explanation": "Yagona nomlash, papkalash va saqlash tartibini joriy etish."
+  },
+  {
+    "id": "mtt-time-practice-06",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Vaqtni boshqarish tizimini yaxshilashdan avval qanday ma’lumot to‘plash kerak?",
+    "options": [
+      "Haqiqiy vaqt sarfini kuzatib, samarasiz sarflarni aniqlash",
+      "Faqat boshqa tashkilot jadvalini olish",
+      "Yig‘ilishlarni darhol bekor qilish",
+      "Faqat ish kuni boshlanishini qayd etish"
+    ],
+    "answer": 0,
+    "explanation": "Haqiqiy vaqt sarfini kuzatib, samarasiz sarflarni aniqlash."
+  },
+  {
+    "id": "mtt-time-practice-07",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Pareto yondashuvi bo‘yicha bir nechta topshiriq ichida qaysilariga ko‘proq resurs ajratish lozim?",
+    "options": [
+      "Har biriga bir xil miqdorda",
+      "Natijaga eng katta ta’sir qiladigan asosiy vazifalarga",
+      "Eng arzon vazifalarga",
+      "Faqat eng tez tugaydiganlariga"
+    ],
+    "answer": 1,
+    "explanation": "Natijaga eng katta ta’sir qiladigan asosiy vazifalarga."
+  },
+  {
+    "id": "mtt-time-practice-08",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Uzoq tahliliy ish vaqtida rejalangan qisqa tanaffuslar nima uchun foydali?",
+    "options": [
+      "Vazifani cheksiz kechiktirish uchun",
+      "Har besh daqiqada yangi ish boshlash uchun",
+      "Diqqat va kuchni tiklash, ish unumdorligini saqlash uchun",
+      "Barcha rejani bekor qilish uchun"
+    ],
+    "answer": 2,
+    "explanation": "Diqqat va kuchni tiklash, ish unumdorligini saqlash uchun."
+  },
+  {
+    "id": "mtt-time-practice-09",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Inson kapitaliga sarmoya va vaqt boshqaruvini qanday uyg‘unlashtirish mumkin?",
+    "options": [
+      "Malaka oshirishni bekor qilish",
+      "Faqat sertifikat yig‘ish",
+      "O‘rganishni faqat majburiy imtihonga bog‘lash",
+      "Kasbiy rivojlanishga vaqt ajratib, yangi ko‘nikmalarning natijasini kuzatish"
+    ],
+    "answer": 3,
+    "explanation": "Kasbiy rivojlanishga vaqt ajratib, yangi ko‘nikmalarning natijasini kuzatish."
+  },
+  {
+    "id": "mtt-time-practice-10",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Rahbar bezakni qayta-qayta tahrirlab, muhim hisobotni kechiktirdi. Qaysi muammo va yechim mos?",
+    "options": [
+      "Perfeksionizm; yetarli sifat mezoni va muddatni oldindan belgilash",
+      "Delegatsiya; hujjatni o‘chirib tashlash",
+      "Motivatsiya; bezakni ko‘paytirish",
+      "Nazorat; tahrirni cheksiz davom ettirish"
+    ],
+    "answer": 0,
+    "explanation": "Perfeksionizm; yetarli sifat mezoni va muddatni oldindan belgilash."
+  },
+  {
+    "id": "mtt-time-practice-11",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Har kuni shoshilinch ishlar strategik rejani buzmoqda. Tizimli vaqt tanqisligining qaysi sababini tekshirish kerak?",
+    "options": [
+      "Faqat taqvim rangini",
+      "Ustuvorliklar, rejalash va vakolat taqsimotidagi kamchiliklarni",
+      "Faqat bino joylashuvini",
+      "Faqat ish stajini"
+    ],
+    "answer": 1,
+    "explanation": "Ustuvorliklar, rejalash va vakolat taqsimotidagi kamchiliklarni."
+  },
+  {
+    "id": "mtt-time-practice-12",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Vaqtni samarali boshqarish san’ati nimaga tayanadi?",
+    "options": [
+      "Har kuni ish vaqtini uzaytirishga",
+      "Vazifalar sonini ko‘paytirishga",
+      "Maqsadga mos ustuvorlik va vaqt taqsimoti",
+      "Har bir ishni shoshirib bajarishga"
+    ],
+    "answer": 2,
+    "explanation": "Maqsadga mos ustuvorlik va vaqt taqsimoti."
+  },
+  {
+    "id": "mtt-time-practice-13",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Haftalik reja kunlik rejaga nisbatan qaysi afzallikka ega?",
+    "options": [
+      "Kunlik rejani butunlay keraksiz qiladi",
+      "Barcha ishni hafta oxiriga suradi",
+      "O‘zgarishlarni hisobga olmaydi",
+      "Bir necha kunlik bog‘liq vazifalar va ish yukini muvofiqlashtiradi"
+    ],
+    "answer": 3,
+    "explanation": "Bir necha kunlik bog‘liq vazifalar va ish yukini muvofiqlashtiradi."
+  },
+  {
+    "id": "mtt-time-practice-14",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Lifelong learning tamoyili rahbar va tarbiyachiga qanday talab qo‘yadi?",
+    "options": [
+      "Faoliyati davomida bilim va ko‘nikmalarni yangilab borish",
+      "Faqat diplom olguncha o‘qish",
+      "Faqat attestatsiya arafasida o‘qish",
+      "Bir martalik malaka oshirish bilan cheklanish"
+    ],
+    "answer": 0,
+    "explanation": "Faoliyati davomida bilim va ko‘nikmalarni yangilab borish."
+  },
+  {
+    "id": "mtt-time-practice-15",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Vaqtni boshqa ko‘plab resurslardan ajratib turadigan xususiyat qaysi?",
+    "options": [
+      "Uni cheksiz ko‘paytirish mumkin",
+      "Sarflangan vaqtni qaytarib bo‘lmaydi",
+      "Uni omborda saqlash mumkin",
+      "Uni bankda to‘plash mumkin"
+    ],
+    "answer": 1,
+    "explanation": "Sarflangan vaqtni qaytarib bo‘lmaydi."
+  },
+  {
+    "id": "mtt-time-practice-16",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Qaysi maqsad SMART talabiga eng yaqin?",
+    "options": [
+      "Imkon qadar rivojlanish",
+      "Barcha yo‘nalishda yetakchi bo‘lish",
+      "May oxirigacha 12 tarbiyachining har biri ikki amaliy metodik mashg‘ulotda qatnashishi",
+      "Kelajakda barcha ishni yaxshilash"
+    ],
+    "answer": 2,
+    "explanation": "May oxirigacha 12 tarbiyachining har biri ikki amaliy metodik mashg‘ulotda qatnashishi."
+  },
+  {
+    "id": "mtt-time-practice-17",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Maqsadga aloqasiz takroriy yig‘ilish va tartibsiz xabarlar qanday omillar hisoblanadi?",
+    "options": [
+      "Strategik zaxiralar",
+      "Ish taqsimoti",
+      "Natijani baholash",
+      "Vaqtni isrof qiluvchi omillar"
+    ],
+    "answer": 3,
+    "explanation": "Vaqtni isrof qiluvchi omillar."
+  },
+  {
+    "id": "mtt-time-practice-18",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Haftalik ishlarning yillik strategik maqsadga xizmat qilishini qaysi yondashuv ta’minlaydi?",
+    "options": [
+      "Maqsadlar iyerarxiyasi",
+      "Tasodifiy ish jadvali",
+      "Faqat muddatni uzaytirish",
+      "Vazifalarni ta’siridan qat’i nazar tenglashtirish"
+    ],
+    "answer": 0,
+    "explanation": "Maqsadlar iyerarxiyasi."
+  },
+  {
+    "id": "mtt-time-practice-19",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Tartibli shaxsiy ish uslubi vaqt samaradorligini nega oshiradi?",
+    "options": [
+      "Barcha vazifalarni bekor qiladi",
+      "Keraksiz o‘tishlar va qayta ishlashni kamaytiradi",
+      "Vaqtni cheksiz ko‘paytiradi",
+      "Hech qanday xato bo‘lmasligini kafolatlaydi"
+    ],
+    "answer": 1,
+    "explanation": "Keraksiz o‘tishlar va qayta ishlashni kamaytiradi."
+  },
+  {
+    "id": "mtt-time-practice-20",
+    "topicId": "p7",
+    "level": "case",
+    "question": "8 soatlik kunning 60 foizi rejalangan ishga ajratilsa, qancha zaxira vaqt qoladi?",
+    "options": [
+      "4 soat 48 daqiqa",
+      "1 soat 36 daqiqa",
+      "3 soat 12 daqiqa",
+      "2 soat"
+    ],
+    "answer": 2,
+    "explanation": "8 × 40% = 3,2 soat, ya’ni 3 soat 12 daqiqa."
+  },
+  {
+    "id": "mtt-time-practice-21",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Muhim ishning muddati yaqin, lekin rahbar maqsadga aloqasiz ixtiyoriy tadbirga taklif etildi. Nima qiladi?",
+    "options": [
+      "Har qanday taklifni qabul qiladi",
+      "Muhim ishni izohsiz kechiktiradi",
+      "Barcha aloqani uzadi",
+      "Taklifni odob bilan rad etadi yoki boshqa vaqtga ko‘chiradi"
+    ],
+    "answer": 3,
+    "explanation": "Taklifni odob bilan rad etadi yoki boshqa vaqtga ko‘chiradi."
+  },
+  {
+    "id": "mtt-time-practice-22",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Kunlik reja ijroga qulay bo‘lishi uchun nimalarni o‘z ichiga oladi?",
+    "options": [
+      "Vazifalar, ustuvorlik va taxminiy vaqt bloklari",
+      "Faqat umumiy shior",
+      "Faqat bajarilgan ishlar tarixi",
+      "Faqat yillik strategiya nomi"
+    ],
+    "answer": 0,
+    "explanation": "Vazifalar, ustuvorlik va taxminiy vaqt bloklari."
+  },
+  {
+    "id": "mtt-time-practice-23",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Taym-menejmentning muvaffaqiyatini qaysi ko‘rsatkich yaxshiroq ifodalaydi?",
+    "options": [
+      "Hamma ishni rahbar o‘zi bajarishi",
+      "Muhim natijalar o‘z vaqtida, ortiqcha zo‘riqishsiz bajarilishi",
+      "Ish soatlari ko‘payishi",
+      "Yig‘ilish soni ko‘payishi"
+    ],
+    "answer": 1,
+    "explanation": "Muhim natijalar o‘z vaqtida, ortiqcha zo‘riqishsiz bajarilishi."
+  },
+  {
+    "id": "mtt-time-practice-24",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Rahbar reja tuzadi, biroq vaqt bloklariga rioya qilmaydi. Qaysi ko‘nikmani kuchaytirishi kerak?",
+    "options": [
+      "Faqat xodimlarni nazorat qilish",
+      "Yangi daftar xarid qilish",
+      "Shaxsiy intizom va majburiyatlariga amal qilish",
+      "Vazifalar sonini ko‘paytirish"
+    ],
+    "answer": 2,
+    "explanation": "Shaxsiy intizom va majburiyatlariga amal qilish."
+  },
+  {
+    "id": "mtt-time-practice-25",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Murakkab hisobot bir necha kundan beri ortga surilmoqda. Boshlashning samarali usuli?",
+    "options": [
+      "Hisobotni bekor qilish",
+      "Ilhom kelishini kutish",
+      "Faqat yakuniy natijani tasavvur qilish",
+      "Hisobotni kichik aniq bosqichlarga bo‘lib birinchisini boshlash"
+    ],
+    "answer": 3,
+    "explanation": "Hisobotni kichik aniq bosqichlarga bo‘lib birinchisini boshlash."
+  },
+  {
+    "id": "mtt-time-practice-26",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "ABC usulida A toifasiga qanday vazifalar kiritiladi?",
+    "options": [
+      "Maqsadga eng katta ta’sir qiluvchi muhim vazifalar",
+      "Alifbo bo‘yicha birinchi ishlar",
+      "Faqat yengil vazifalar",
+      "Faqat xodimlar vazifalari"
+    ],
+    "answer": 0,
+    "explanation": "Maqsadga eng katta ta’sir qiluvchi muhim vazifalar."
+  },
+  {
+    "id": "mtt-time-practice-27",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Rahbar besh kun davomida har bir vazifaga ketgan vaqtni yozib bordi. Bu ma’lumot nima uchun xizmat qiladi?",
+    "options": [
+      "Ma’lumotni tahlilsiz saqlash",
+      "Keraksiz yo‘qotishlarni va rejalash muammolarini aniqlash",
+      "Ish soatini dalilsiz uzaytirish",
+      "Satrlardan reyting tuzish"
+    ],
+    "answer": 1,
+    "explanation": "Keraksiz yo‘qotishlarni va rejalash muammolarini aniqlash."
+  },
+  {
+    "id": "mtt-time-practice-28",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Haftalik navbatchilik, yig‘ilish va kundalik nazoratni muvofiqlashtirish qaysi rejalashga misol?",
+    "options": [
+      "Moliyaviy audit",
+      "Yillik konsepsiya",
+      "Operativ rejalashtirish",
+      "Uzoq muddatli strategik prognoz"
+    ],
+    "answer": 2,
+    "explanation": "Operativ rejalashtirish."
+  },
+  {
+    "id": "mtt-time-practice-29",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Sanitariya muammosi bolalar xavfsizligiga zudlik bilan tahdid qilmoqda. Eyzenhauer bo‘yicha qanday toifa?",
+    "options": [
+      "Muhim, shoshilinch emas, keyingi oyga qoldiriladi",
+      "Shoshilinch, lekin muhim emas",
+      "Muhim ham, shoshilinch ham emas",
+      "Muhim va shoshilinch, darhol hal etiladi"
+    ],
+    "answer": 3,
+    "explanation": "Muhim va shoshilinch, darhol hal etiladi."
+  },
+  {
+    "id": "mtt-time-practice-30",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Self-menejmentda ichki motivatsiya qanday ifodalanadi?",
+    "options": [
+      "Shaxsiy maqsad va qadriyatlar asosida harakatni davom ettirish",
+      "Faqat tashqi maqtov kutish",
+      "Faqat jazodan qo‘rqish",
+      "Faqat mukofot olish"
+    ],
+    "answer": 0,
+    "explanation": "Shaxsiy maqsad va qadriyatlar asosida harakatni davom ettirish."
+  },
+  {
+    "id": "mtt-time-practice-31",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Self-menejment qaysi qobiliyatlarni birlashtiradi?",
+    "options": [
+      "Faqat tashqi buyruqni bajarish",
+      "O‘z maqsadlari, vaqt, odat va resurslarini boshqarish",
+      "Faqat xodimlar nazorati",
+      "Faqat tashkilot budjetini hisoblash"
+    ],
+    "answer": 1,
+    "explanation": "O‘z maqsadlari, vaqt, odat va resurslarini boshqarish."
+  },
+  {
+    "id": "mtt-time-practice-32",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Planer yuritish rahbarning fikrlashiga qanday yordam beradi?",
+    "options": [
+      "Xotirani butunlay almashtiradi",
+      "Tekshirishni keraksiz qiladi",
+      "Esda saqlash yukini kamaytirib diqqatni ustuvor ishlarga qaratadi",
+      "Mas’uliyatni daftarga yuklaydi"
+    ],
+    "answer": 2,
+    "explanation": "Esda saqlash yukini kamaytirib diqqatni ustuvor ishlarga qaratadi."
+  },
+  {
+    "id": "mtt-time-practice-33",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Hafta yakunida o‘z faoliyatini nazorat qilish uchun rahbar nima qiladi?",
+    "options": [
+      "Faqat ish soatini sanaydi",
+      "Faqat oson vazifalarni sanaydi",
+      "Boshqa rahbarlarning ishini baholaydi",
+      "Rejalangan va erishilgan natijani solishtirib tafovut sababini tahlil qiladi"
+    ],
+    "answer": 3,
+    "explanation": "Rejalangan va erishilgan natijani solishtirib tafovut sababini tahlil qiladi."
+  },
+  {
+    "id": "mtt-time-practice-34",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Telefon qo‘ng‘iroqlari strategik ish vaqtini buzmoqda. Maqbul muloqot tartibi?",
+    "options": [
+      "Favqulodda aloqa kanalini saqlab, oddiy qo‘ng‘iroqlarga maxsus vaqt belgilash",
+      "Barcha qo‘ng‘iroqni rad etish",
+      "Strategik ishni bekor qilish",
+      "Har bir xabarga darhol uzoq javob yozish"
+    ],
+    "answer": 0,
+    "explanation": "Favqulodda aloqa kanalini saqlab, oddiy qo‘ng‘iroqlarga maxsus vaqt belgilash."
   }
 ]
 export function preschoolPracticeLevels(id:string): TopicLevels {
