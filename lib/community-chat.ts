@@ -30,6 +30,7 @@ async function roomPinAllowed(db:D1Database,channel:unknown,actor:Actor){
  return !!detail&&(detail.kind==='direct'||detail.owner===actor.owner||actor.admin)
 }
 const week=7*86400000,reviewRetention=30*86400000
+const activityRetention=30*86400000
 const reportReasons=['spam','abuse','unsafe','personal-info','other'] as const
 const aliasFor=(owner:string)=>'Bilimdon '+owner.slice(0,8).toUpperCase()
 async function suspension(db:D1Database,owner:string,now:number){return (await db.prepare('SELECT until_at FROM community_chat_suspensions WHERE owner=? AND until_at>?').bind(owner,now).first<{until_at:number}>())?.until_at??null}
@@ -56,6 +57,8 @@ export async function purgeCommunityChat(db:D1Database){
   db.prepare('DELETE FROM community_report_tickets WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_report_tickets.message_id)'),
   db.prepare('DELETE FROM community_chat_suspensions WHERE until_at<=?').bind(Date.now()),
   db.prepare('DELETE FROM community_message_reactions WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_message_reactions.message_id AND m.hidden=0 AND m.created_at>=?)').bind(before),
+  db.prepare('DELETE FROM community_activity_responses WHERE activity_id IN (SELECT a.id FROM community_class_activities a LEFT JOIN community_rooms r ON r.id=a.room WHERE a.created_at<? OR r.closed=1 OR r.id IS NULL)').bind(Date.now()-activityRetention),
+  db.prepare('DELETE FROM community_class_activities WHERE created_at<? OR room IN (SELECT id FROM community_rooms WHERE closed=1) OR NOT EXISTS(SELECT 1 FROM community_rooms r WHERE r.id=community_class_activities.room)').bind(Date.now()-activityRetention),
   db.prepare('DELETE FROM community_saved_messages WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_saved_messages.message_id AND m.hidden=0 AND m.created_at>=?)').bind(before),
   db.prepare('DELETE FROM community_room_pins WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_room_pins.message_id AND m.hidden=0 AND m.created_at>=?)').bind(before)
  ])
@@ -66,6 +69,23 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
  if(!actor)return response({error:'Chat uchun Telegram telefon raqamingizni tasdiqlang.'},401)
  const url=new URL(request.url),now=Date.now()
  if(request.method==='GET'){
+  if(url.searchParams.get('view')==='activities'){
+   const id=url.searchParams.get('room'),detail=roomId(id)?await memberRoom(db,id,actor.owner):null
+   if(!detail||detail.kind!=='class')return response({error:'Sinf xonasiga a’zo bo‘lish kerak.'},403)
+   const rows=(await db.prepare(`SELECT a.id,a.kind,a.title,a.options,a.created_at,a.due_at,a.closed,
+    (SELECT choice FROM community_activity_responses v WHERE v.activity_id=a.id AND v.owner=?) my_choice,
+    (SELECT answer FROM community_activity_responses v WHERE v.activity_id=a.id AND v.owner=?) my_answer,
+    (SELECT json_group_array(json_object('choice',choice,'count',n)) FROM (SELECT choice,COUNT(*) n FROM community_activity_responses v JOIN community_room_members m ON m.owner=v.owner AND m.room_id=a.room WHERE v.activity_id=a.id AND choice IS NOT NULL GROUP BY choice)) counts,
+    (SELECT COUNT(*) FROM community_activity_responses v JOIN community_room_members m ON m.owner=v.owner AND m.room_id=a.room WHERE v.activity_id=a.id) total
+    FROM community_class_activities a WHERE a.room=? AND a.created_at>=? ORDER BY a.created_at DESC LIMIT 30`).bind(actor.owner,actor.owner,id,now-activityRetention).all<{id:string;kind:'poll'|'assignment';title:string;options:string|null;created_at:number;due_at:number|null;closed:number;my_choice:number|null;my_answer:string|null;counts:string;total:number}>()).results??[]
+   return response({own:detail.owner===actor.owner,items:rows.map(a=>({id:a.id,kind:a.kind,title:a.title,options:a.options?JSON.parse(a.options):[],createdAt:a.created_at,dueAt:a.due_at,closed:!!a.closed||!!a.due_at&&a.due_at<=now,myChoice:a.my_choice,myAnswer:a.my_answer,counts:JSON.parse(a.counts||'[]'),total:a.total}))})
+  }
+  if(url.searchParams.get('view')==='submissions'){
+   const id=url.searchParams.get('room'),activity=url.searchParams.get('activity'),detail=roomId(id)?await memberRoom(db,id,actor.owner):null
+   if(!detail||detail.kind!=='class'||detail.owner!==actor.owner)return response({error:'Faqat sinf egasi javoblarni ko‘radi.'},403)
+   const rows=(await db.prepare(`SELECT COALESCE(m.display_name,'Bilimdon '||UPPER(SUBSTR(v.owner,1,8))) alias,v.answer,v.updated_at at FROM community_activity_responses v JOIN community_class_activities a ON a.id=v.activity_id JOIN community_room_members m ON m.room_id=a.room AND m.owner=v.owner WHERE a.room=? AND a.id=? AND a.kind='assignment' AND a.created_at>=? ORDER BY v.updated_at DESC LIMIT 100`).bind(id,activity,now-activityRetention).all()).results??[]
+   return response({items:rows})
+  }
   if(url.searchParams.get('view')==='saved'){
    const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine,1 saved
      FROM community_saved_messages s JOIN community_messages m ON m.id=s.message_id
@@ -155,8 +175,17 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const pinned=await db.prepare(`SELECT m.id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.kind,CASE WHEN m.kind='document' THEN m.attachment_name ELSE SUBSTR(m.body,1,140) END body FROM community_room_pins p JOIN community_messages m ON m.id=p.message_id AND m.room=p.room
     WHERE p.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)`).bind(channel,now-week,actor.owner).first<{id:string;alias:string;kind:string;body:string}>()
   const announcementsOnly=!!detail?.announce_only&&detail.kind==='class'&&detail.owner!==actor.owner
+  let receiptsEnabled=false,receiptsMutual=false,seenAt=0,receiptSince=0
+  if(detail?.kind==='direct'){
+   const ownReceipt=await db.prepare('SELECT receipt_since FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{receipt_since:number|null}>()
+   receiptsEnabled=!!ownReceipt?.receipt_since
+   if(receiptsEnabled&&!blocked){
+    const peer=await db.prepare(`SELECT m.receipt_since,s.read_at FROM community_room_members m LEFT JOIN community_read_state s ON s.room=m.room_id AND s.owner=m.owner WHERE m.room_id=? AND m.owner<>? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE (c.owner=m.owner AND c.target=?) OR (c.owner=? AND c.target=m.owner))`).bind(channel,actor.owner,actor.owner,actor.owner).first<{receipt_since:number|null;read_at:number|null}>()
+    if(peer?.receipt_since){receiptsMutual=true;seenAt=peer.read_at??0;receiptSince=Math.max(ownReceipt?.receipt_since??0,peer.receipt_since)}
+   }
+  }
   const canPin=!suspendedUntil&&!blocked&&(publicRoom(channel)?actor.admin:!!detail&&(detail.kind==='direct'||detail.owner===actor.owner||actor.admin))
-  return response({items:page.reverse().map(show),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only}:null})
+  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,receiptsEnabled,receiptsMutual}:null})
  }
  if(request.method!=='POST')return response({error:'Usul noto‘g‘ri.'},405)
  if(Number(request.headers.get('content-length')??0)>16000)return response({error:'Xabar juda uzun.'},413)
@@ -184,6 +213,53 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(!await roomPinAllowed(db,body.room,actor)||await directBlocked(db,body.room,actor.owner))return response({error:'Mahkamlashni boshqarishga ruxsat yo‘q.'},403)
   await db.prepare('DELETE FROM community_room_pins WHERE room=?').bind(body.room).run()
   return response({ok:true})
+ }
+ if(body.action==='receipt-setting'){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='direct'||typeof body.enabled!=='boolean')return response({error:'Bu sozlama shaxsiy suhbat uchun.'},403)
+  await db.prepare('UPDATE community_room_members SET receipt_since=CASE WHEN ?=0 THEN NULL ELSE COALESCE(receipt_since,?) END WHERE room_id=? AND owner=?').bind(body.enabled?1:0,now,detail.id,actor.owner).run()
+  return response({ok:true})
+ }
+ if(['activity-create','activity-close','activity-vote','activity-submit'].includes(String(body.action))){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='class'||await suspension(db,actor.owner,now))return response({error:'Sinf faoliyatiga ruxsat yo‘q.'},403)
+  if(body.action==='activity-create'){
+   if(detail.owner!==actor.owner)return response({error:'Faqat sinf egasi faoliyat yaratadi.'},403)
+   const kind=body.kind==='poll'||body.kind==='assignment'?body.kind:null,title=validateChatText(body.title,500)
+   const due=body.dueAt===null||body.dueAt===undefined?null:Number(body.dueAt)
+   if(!kind||!title||due!==null&&(!Number.isSafeInteger(due)||due<=now||due>now+activityRetention))return response({error:'Savol, topshiriq yoki muddat noto‘g‘ri.'},400)
+   let options:string[]=[]
+   if(kind==='poll'){
+    if(!Array.isArray(body.options)||body.options.length<2||body.options.length>5)return response({error:'2–5 ta variant kiriting.'},400)
+    const checked=body.options.map(v=>validateChatText(v,80))
+    if(checked.some(v=>!v)||new Set(checked.map(v=>v?.toLocaleLowerCase())).size!==checked.length)return response({error:'Variantlar takrorlanmasin va 80 belgidan oshmasin.'},400)
+    options=checked as string[]
+   }
+   const id=crypto.randomUUID()
+   const inserted=await db.prepare('INSERT INTO community_class_activities(id,room,kind,title,options,created_at,due_at) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM community_class_activities WHERE room=? AND created_at>=?)<30').bind(id,detail.id,kind,title,JSON.stringify(options),now,due,detail.id,now-activityRetention).run()
+   return inserted.meta.changes?response({ok:true,id},201):response({error:'Sinfda 30 ta faoliyat chegarasi mavjud.'},409)
+  }
+  if(typeof body.id!=='string'||!(/^[a-f0-9-]{36}$/i.test(body.id)))return response({error:'Faoliyat topilmadi.'},404)
+  const activity=await db.prepare('SELECT id,kind,options,closed,due_at FROM community_class_activities WHERE id=? AND room=? AND created_at>=?').bind(body.id,detail.id,now-activityRetention).first<{id:string;kind:string;options:string;closed:number;due_at:number|null}>()
+  if(!activity)return response({error:'Faoliyat topilmadi.'},404)
+  if(body.action==='activity-close'){
+   if(detail.owner!==actor.owner)return response({error:'Faqat sinf egasi yakunlaydi.'},403)
+   await db.prepare('UPDATE community_class_activities SET closed=1 WHERE id=? AND room=?').bind(activity.id,detail.id).run()
+   return response({ok:true})
+  }
+  if(activity.closed||activity.due_at!==null&&activity.due_at<=now)return response({error:'Javob qabul qilish yakunlangan.'},409)
+  let choice:number|null=null,answer:string|null=null
+  if(body.action==='activity-vote'&&activity.kind==='poll'){
+   choice=typeof body.choice==='number'?body.choice:null
+   if(choice===null||!Number.isInteger(choice)||choice<0||choice>=JSON.parse(activity.options).length)return response({error:'Variant noto‘g‘ri.'},400)
+  }else if(body.action==='activity-submit'&&activity.kind==='assignment'){
+   answer=validateChatText(body.answer,1000)
+   if(!answer||detail.owner===actor.owner)return response({error:'Javob 1–1000 belgi bo‘lishi kerak.'},400)
+  }else return response({error:'Amal noto‘g‘ri.'},400)
+  const saved=await db.prepare(`INSERT INTO community_activity_responses(activity_id,owner,choice,answer,updated_at)
+    SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM community_class_activities a WHERE a.id=? AND a.closed=0 AND (a.due_at IS NULL OR a.due_at>?))
+    ON CONFLICT(activity_id,owner) DO UPDATE SET choice=excluded.choice,answer=excluded.answer,updated_at=excluded.updated_at`).bind(activity.id,actor.owner,choice,answer,now,activity.id,now).run()
+  return saved.meta.changes?response({ok:true}):response({error:'Faoliyat yakunlangan.'},409)
  }
  if(body.action==='room-mode'){
   const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null

@@ -13,6 +13,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0007_chat_room_tools.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0008_classroom_member_names.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0009_chat_engagement.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0010_class_activities.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -317,4 +318,44 @@ test('announcement mode is owner-only, enforced server side and allows safe reac
  await post(db,b,{action:'save',id:sent.id,enabled:true});assert.equal((await (await get(db,b,'view=saved')).json()).items.length,1)
  await post(db,a,{action:'room-mode',room:room.id,enabled:false});assert.equal((await (await get(db,b,'room='+room.id)).json()).canSend,true)
  await post(db,b,{action:'leave-room',room:room.id});assert.equal((await (await get(db,b,'view=saved')).json()).items.length,0)
+})
+
+test('class polls are anonymous, single-vote, member-only and owner closable',async()=>{
+ const {db}=database();const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Sinf'})).json();await post(db,b,{action:'join-room',invite:room.invite});await post(db,c,{action:'join-room',invite:room.invite})
+ const create={action:'activity-create',room:room.id,kind:'poll',title:'Qaysi fan?',options:['Matematika','Tarix']}
+ assert.equal((await post(db,b,create)).status,403)
+ assert.equal((await post(db,a,{...create,options:['A','A']})).status,400)
+ const p=await (await post(db,a,create)).json()
+ const vote=(actor,choice)=>post(db,actor,{action:'activity-vote',room:room.id,id:p.id,choice})
+ assert.equal((await vote(b,0)).status,200);await vote(b,1);await vote(c,1)
+ assert.equal((await vote(b,3)).status,400)
+ const data=await (await get(db,a,'view=activities&room='+room.id)).json()
+ assert.equal(data.items[0].total,2);assert.deepEqual(data.items[0].counts,[{choice:1,count:2}]);assert.equal(data.items[0].myChoice,null)
+ assert.equal((await get(db,admin,'view=activities&room='+room.id)).status,403)
+ assert.equal((await post(db,b,{action:'activity-close',room:room.id,id:p.id})).status,403)
+ assert.equal((await post(db,a,{action:'activity-close',room:room.id,id:p.id})).status,200);assert.equal((await vote(c,0)).status,409)
+})
+test('assignment responses are private to author and classroom owner, deadlines enforced',async()=>{
+ const {db,sql}=database();const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Sinf'})).json();await post(db,b,{action:'join-room',invite:room.invite});await post(db,c,{action:'join-room',invite:room.invite})
+ const activity=await (await post(db,a,{action:'activity-create',room:room.id,kind:'assignment',title:'Misolni yeching',dueAt:Date.now()+600000})).json()
+ const submit=(actor,answer)=>post(db,actor,{action:'activity-submit',room:room.id,id:activity.id,answer})
+ assert.equal((await submit(b,'Javob 42')).status,200);assert.equal((await submit(b,'Javob 43')).status,200)
+ const list=async actor=>(await (await get(db,actor,'view=activities&room='+room.id)).json()).items[0]
+ assert.equal((await list(b)).myAnswer,'Javob 43');assert.equal((await list(c)).myAnswer,null)
+ const query='view=submissions&room='+room.id+'&activity='+activity.id
+ assert.equal((await get(db,c,query)).status,403);assert.equal((await (await get(db,a,query)).json()).items[0].answer,'Javob 43')
+ sql.prepare('UPDATE community_class_activities SET due_at=? WHERE id=?').run(Date.now()-1000,activity.id);assert.equal((await submit(c,'Javob')).status,409)
+})
+test('direct read receipts require mutual consent and only apply to new messages',async()=>{
+ const {db,sql}=database();const room=await (await post(db,a,{action:'create-room',kind:'direct',title:'Suhbat'})).json();await post(db,b,{action:'join-room',invite:room.invite})
+ const first=await (await post(db,a,{action:'send',room:room.id,text:'Oldingi'})).json()
+ sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-6000,first.id)
+ await post(db,a,{action:'receipt-setting',room:room.id,enabled:true})
+ assert.equal((await (await get(db,a,'room='+room.id)).json()).room.receiptsMutual,false)
+ await post(db,b,{action:'receipt-setting',room:room.id,enabled:true})
+ const second=await (await post(db,a,{action:'send',room:room.id,text:'Yangi'})).json()
+ const data=await (await get(db,b,'room='+room.id)).json();await post(db,b,{action:'mark-read',room:room.id,at:data.items.find(m=>m.id===second.id).at})
+ const items=async()=>(await (await get(db,a,'room='+room.id)).json()).items
+ assert.equal((await items()).find(m=>m.id===first.id).seen,false);assert.equal((await items()).find(m=>m.id===second.id).seen,true)
+ await post(db,b,{action:'receipt-setting',room:room.id,enabled:false});assert.equal((await items()).find(m=>m.id===second.id).seen,false)
 })
