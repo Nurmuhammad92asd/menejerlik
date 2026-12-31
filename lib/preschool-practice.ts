@@ -1822,6 +1822,1350 @@ export const PRESCHOOL_PRACTICE: Question[] = [
     ],
     "answer": 0,
     "explanation": "Favqulodda aloqa kanalini saqlab, oddiy qo‘ng‘iroqlarga maxsus vaqt belgilash."
+  },
+  {
+    "id": "mtt-manager-decision-01",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Ta’minotchi kechikyapti, lekin muqobil taklifning narxi yuqori. Rahbar qaroridan oldin nimani qiyoslaydi?",
+    "options": [
+      "Kechikish oqibati, muqobil narx va sifat xavfini",
+      "Faqat eski shartnoma narxini",
+      "Faqat xodimlarning fikrini",
+      "Faqat eng tez yetkazishni"
+    ],
+    "answer": 0,
+    "explanation": "Qaror mezonlari xarajat va natija xavfini birgalikda aks ettiradi."
+  },
+  {
+    "id": "mtt-manager-decision-02",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Bir tanlovda uchta yechim mavjud, ularning foydasi turlicha. Qaysi usul tanlovni shaffof qiladi?",
+    "options": [
+      "Har safar navbatdagi taklifni tanlash",
+      "Mezonlarga vazn berib yechimlarni baholash",
+      "Avval ovoz berib keyin mezon tanlash",
+      "Oxirgi taklifni qabul qilish"
+    ],
+    "answer": 1,
+    "explanation": "Vaznli baholash ustuvorliklarni ochiq ko‘rsatadi."
+  },
+  {
+    "id": "mtt-manager-decision-03",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Navbatchilikdagi odatiy o‘zgarish uchun har safar direktor yig‘ilish chaqirmoqda. Samarali yechim?",
+    "options": [
+      "Navbatchilikni butunlay bekor qilish",
+      "Faqat og‘zaki kelishuvga tayanish",
+      "Standart tartib va vakolat chegarasini belgilash",
+      "Yig‘ilish muddatini uzaytirish"
+    ],
+    "answer": 2,
+    "explanation": "Takroriy qarorlar oldindan belgilangan tartib bilan tezlashadi."
+  },
+  {
+    "id": "mtt-manager-decision-04",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Yangi loyihaning natijasi noaniq. Katta mablag‘ ajratishdan oldin nima qilish ma’qul?",
+    "options": [
+      "To‘liq hajmda darhol boshlash",
+      "Faqat muvaffaqiyatli misolni hisobga olish",
+      "Natijani loyiha tugagach belgilash",
+      "Kichik sinov va baholash mezonini belgilash"
+    ],
+    "answer": 3,
+    "explanation": "Pilot sinov katta xatarning oldini oladi."
+  },
+  {
+    "id": "mtt-manager-decision-05",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Rahbar qarori bajarilmadi, mas’ul esa vazifani boshqa xodimga yuklagan. Nima yetishmagan?",
+    "options": [
+      "Aniq javobgarlik va nazorat nuqtalari",
+      "Yangi tashkilot nomi",
+      "Yig‘ilish bayonnomasining hajmi",
+      "Ko‘proq umumiy maqsad"
+    ],
+    "answer": 0,
+    "explanation": "Ijro uchun egasi, muddat va kuzatuv kerak."
+  },
+  {
+    "id": "mtt-manager-decision-06",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Davomat kamayishining bir nechta sababi taxmin qilinmoqda. Qaysi yechim asosliroq?",
+    "options": [
+      "Barcha guruhlarda bir xil chora joriy etish",
+      "Avval guruhlar va davrlar kesimida sabablarni aniqlash",
+      "Eng ko‘p aytilgan sababni tanlash",
+      "Darhol reklama xarajatini oshirish"
+    ],
+    "answer": 1,
+    "explanation": "Muammoni tekshirish noto‘g‘ri sababga resurs sarflashni kamaytiradi."
+  },
+  {
+    "id": "mtt-manager-decision-07",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Qaror kutilgan natijani bermadi. Direktor keyingi qadamni qanday tanlaydi?",
+    "options": [
+      "Har qanday o‘zgarishni rad etadi",
+      "Faqat mas’ulni almashtiradi",
+      "Natijani mezon bilan solishtirib taxminlarni qayta tekshiradi",
+      "Maqsadni natijaga moslab o‘zgartiradi"
+    ],
+    "answer": 2,
+    "explanation": "Teskari aloqa qarorni takomillashtirishga xizmat qiladi."
+  },
+  {
+    "id": "mtt-manager-decision-08",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Vaqt tig‘iz, lekin xavfsiz tanlov uchun ma’lumot kam. Qaysi yondashuv maqbul?",
+    "options": [
+      "Eng qimmat yechimni tanlash",
+      "Xavfni hisoblamay doimiy qaror chiqarish",
+      "Muammoni xodimlardan yashirish",
+      "Qaytarilishi oson, xavfi past vaqtinchalik yechim va tezkor tekshiruv"
+    ],
+    "answer": 3,
+    "explanation": "Noaniqlikda qaytariladigan chora xatarni kamaytiradi."
+  },
+  {
+    "id": "mtt-manager-decision-09",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Yangi xizmat bo‘yicha qarorga oila vakillari ham ta’sir ko‘rsatadi. Ularning ishtiroki qanday tashkil qilinadi?",
+    "options": [
+      "Talab va ta’sirni aniqlab fikrlarni qaror mezonlariga kiritish",
+      "Faqat yakuniy qarorni e’lon qilish",
+      "Barcha takliflarni so‘zsiz qabul qilish",
+      "Bir vakil fikrini hamma nomidan olish"
+    ],
+    "answer": 0,
+    "explanation": "Maslahatlashuv turli ehtiyojlarni hisobga olishga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-decision-10",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Ijrochi usulni mustaqil tanlamoqchi. Direktor nimani aniqlashtiradi?",
+    "options": [
+      "Faqat yakuniy yig‘ilish sanasini",
+      "Kutiladigan natija, vakolat chegarasi va hisobot tartibini",
+      "Har bir kichik harakatni",
+      "Faqat lavozim nomini"
+    ],
+    "answer": 1,
+    "explanation": "Delegatsiya mustaqillikni javobgarlik bilan birlashtiradi."
+  },
+  {
+    "id": "mtt-manager-decision-11",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Ikki yechim bir xil foyda beradi, biri ko‘proq xarajat talab qiladi. Qaysi shart tanlovni o‘zgartirishi mumkin?",
+    "options": [
+      "Taklif keyinroq berilgan bo‘lsa",
+      "Yechim nomi uzunroq bo‘lsa",
+      "Arzonroq yechimning xavf va barqarorligi yomonroq bo‘lsa",
+      "Qimmatroq hujjat chiroyli bo‘lsa"
+    ],
+    "answer": 2,
+    "explanation": "Umumiy qiymat xarajatdan tashqari xavf va uzoq muddatli foydani ham qamrab oladi."
+  },
+  {
+    "id": "mtt-manager-decision-12",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Jamoa yangi qaror to‘g‘risida e’tiroz bildirdi. Rahbar nima qiladi?",
+    "options": [
+      "Har qanday e’tirozni bekor qiladi",
+      "Qarorni faqat ovoz balandligiga ko‘ra o‘zgartiradi",
+      "Yig‘ilishlarni noma’lum muddatga to‘xtatadi",
+      "Dalillarni so‘rab, asosli e’tiroz bo‘lsa qarorni qayta ko‘rib chiqadi"
+    ],
+    "answer": 3,
+    "explanation": "Asosli muhokama sifatli qaror uchun yordam beradi."
+  },
+  {
+    "id": "mtt-manager-psych-01",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Ikki tarbiyachi bir jihozdan foydalanish vaqtida kelisha olmayapti. Direktor qanday vositachilik qiladi?",
+    "options": [
+      "Jihozni olib qo‘yishni yagona yechim deb biladi",
+      "Ikkalasining ehtiyojini eshitib umumiy mezon bo‘yicha kelishuv tuzadi",
+      "Birinchi shikoyat qilgan tarafni tanlaydi",
+      "Nizoni faqat keyingi yig‘ilishga qoldiradi"
+    ],
+    "answer": 1,
+    "explanation": "Manfaatlarni aniqlash barqaror kelishuvga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-psych-02",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Pedagog yangi usulni sinashdan qo‘rqmoqda. Qaysi rahbarlik xatti-harakati ishonchni oshiradi?",
+    "options": [
+      "Tajriba boshlanmasdan baho qo‘yish",
+      "Boshqalarga solishtirib bosim qilish",
+      "Xavfsiz tajriba uchun vaqt va ochiq fikr almashish imkonini berish",
+      "Natijani oldindan mukammal talab qilish"
+    ],
+    "answer": 2,
+    "explanation": "Psixologik xavfsizlik o‘rganishni rag‘batlantiradi."
+  },
+  {
+    "id": "mtt-manager-psych-03",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Hamkasblar xatosini gapirishdan tortinadigan jamoada qaysi belgi yaxshilanishni ko‘rsatadi?",
+    "options": [
+      "Hamma yig‘ilishlarda sukut saqlashi",
+      "Shikoyatlarning qayd qilinmasligi",
+      "Faqat rahbar gapirishi",
+      "Muammo haqida erta xabarlar va yechim takliflari ortishi"
+    ],
+    "answer": 3,
+    "explanation": "Ochiq muloqot muammolarni vaqtida bartaraf etishga imkon beradi."
+  },
+  {
+    "id": "mtt-manager-psych-04",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Xodimning fikr-mulohazasi keskin ohangda bo‘ldi. Direktor qanday javob beradi?",
+    "options": [
+      "Ohang va mazmunni ajratib, dalilni xotirjam muhokama qiladi",
+      "Javoban ovozini ko‘taradi",
+      "Fikrni shaxsga bog‘lab baholaydi",
+      "Jamoada xodimni masxaralaydi"
+    ],
+    "answer": 0,
+    "explanation": "Hissiyotlarni boshqarish konstruktiv muloqotni saqlaydi."
+  },
+  {
+    "id": "mtt-manager-psych-05",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Rahbar yangi vazifa yuzasidan xodimning tushunganini tekshirmoqchi. Samarali usul?",
+    "options": [
+      "Tushungan deb taxmin qilish",
+      "Xodimdan o‘z so‘zlari bilan vazifa va natijani izohlashni so‘rash",
+      "Faqat buyruqni ikki marta o‘qish",
+      "Faqat imzo yig‘ish"
+    ],
+    "answer": 1,
+    "explanation": "Qayta ifodalash aloqa uzilishini aniqlaydi."
+  },
+  {
+    "id": "mtt-manager-psych-06",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Pedagogning ishi yaxshi, ammo uni tanqid qilish odatga aylangan. Qanday fikr bildirish foydali?",
+    "options": [
+      "Faqat umumiy maqtov bilan cheklanish",
+      "Xatolarni boshqa xodimlarga yuborish",
+      "Kuzatilgan holat, ta’siri va keyingi amaliy qadamni aytish",
+      "Har safar shaxsiyatga baho berish"
+    ],
+    "answer": 2,
+    "explanation": "Aniq teskari aloqa rivojlanishni qo‘llab-quvvatlaydi."
+  },
+  {
+    "id": "mtt-manager-psych-07",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Xodim uzoq vaqt ortiqcha ish tufayli charchaganini aytdi. Direktorning birinchi amaliy qadami?",
+    "options": [
+      "Ko‘proq vazifa bilan rag‘batlantirish",
+      "Murojaatni baholashda salbiy belgi qilish",
+      "Faqat hamkasblari bilan solishtirish",
+      "Ish yukini muhokama qilib yordam va real ustuvorliklarni belgilash"
+    ],
+    "answer": 3,
+    "explanation": "Ish yukini boshqarish kasbiy farovonlikni qo‘llaydi."
+  },
+  {
+    "id": "mtt-manager-psych-08",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Jamoada bir xodim doimiy ravishda chetlatilmoqda. Rahbar nima qilishi kerak?",
+    "options": [
+      "Vaziyatni maxfiy va xolis tekshirib hurmatli muhitni tiklash",
+      "Buni odatiy hazil deb qabul qilish",
+      "Jamoada ovoz berib kim aybdorligini aniqlash",
+      "Xodimni majburiy sukutga undash"
+    ],
+    "answer": 0,
+    "explanation": "Tizimli kamsitish xavfsiz va adolatli muhitga zid."
+  },
+  {
+    "id": "mtt-manager-psych-09",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Favqulodda holatda tez ko‘rsatma, keyinchalik esa jamoaviy rejalash kerak. Bu nimani ko‘rsatadi?",
+    "options": [
+      "Xodimlar mas’uliyatsizligini",
+      "Rahbarlik uslubini vaziyatga moslash zaruratini",
+      "Bir uslubdan doim foydalanish zaruratini",
+      "Rejalashning keraksizligini"
+    ],
+    "answer": 1,
+    "explanation": "Turli vaziyatlarda rahbarlik darajasi turlicha bo‘lishi mumkin."
+  },
+  {
+    "id": "mtt-manager-psych-10",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Yangi xodim o‘z taklifini aytishga uyalmoqda. Qanday sharoit foydali?",
+    "options": [
+      "Faqat tajribali xodimlarni tinglash",
+      "Takliflarni anonim tarzda tanqid qilish",
+      "Oldindan savol yuborib kichik guruhda fikr bildirish imkonini yaratish",
+      "Darhol katta auditoriyada majburiy chiqish"
+    ],
+    "answer": 2,
+    "explanation": "Turli ifoda shakllari ishtirokni kengaytiradi."
+  },
+  {
+    "id": "mtt-manager-psych-11",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Rahbarning qarori jamoaga yoqmadi, ammo qaror asosli. Ishonchni qanday saqlaydi?",
+    "options": [
+      "Tushuntirishni butunlay rad etadi",
+      "Soxta rozilik talab qiladi",
+      "Har safar qarorni yashirin o‘zgartiradi",
+      "Mezon, sabab va qayta ko‘rib chiqish shartlarini tushuntiradi"
+    ],
+    "answer": 3,
+    "explanation": "Ochiqlik qarorga rozilik bo‘lmasa ham adolat hissini kuchaytiradi."
+  },
+  {
+    "id": "mtt-manager-psych-12",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Jamoa yutuqni faqat bitta kishiga bog‘lamoqda. Rahbar qanday yondashadi?",
+    "options": [
+      "Har bir ishtirokchining aniq hissasini tan oladi",
+      "Faqat eng baland ovozli xodimni maqtaydi",
+      "Barcha yutuqlarni rahbarga yozadi",
+      "Hech kimning hissasini tan olmaydi"
+    ],
+    "answer": 0,
+    "explanation": "Adolatli e’tirof hamkorlikni mustahkamlaydi."
+  },
+  {
+    "id": "mtt-manager-strategy-01",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "MTT rahbari kelgusi ikki yilga ustuvor yo‘nalish belgilaydi. Qaysi dalil yaxshi boshlanish nuqtasi?",
+    "options": [
+      "Faqat o‘tgan yil tadbirlari ro‘yxati",
+      "Faqat bino o‘lchami",
+      "Bolalar ehtiyoji, sifat ko‘rsatkichlari va mavjud resurslar",
+      "Faqat boshqa MTTning rejasi"
+    ],
+    "answer": 2,
+    "explanation": "Strategik reja vaziyat tahlilidan boshlanadi."
+  },
+  {
+    "id": "mtt-manager-strategy-02",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Tashkilot kuchli metodik jamoaga ega, hududda yangi hamkorlik imkoniyati paydo bo‘ldi. Qanday strategiya mos?",
+    "options": [
+      "Hamkorlikni kuchli tomon bilan adashtirish",
+      "Faqat zaif tomonlarni yashirish",
+      "Har ikki tomonni hisobga olmaslik",
+      "Ichki tajribani tashqi imkoniyat bilan birlashtirish"
+    ],
+    "answer": 3,
+    "explanation": "SWOT ichki va tashqi omillarni bog‘lab strategiya tuzishga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-strategy-03",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Rivojlanish maqsadi «sifatni yaxshilash» deb yozildi. Uni qanday o‘lchanadigan qilish mumkin?",
+    "options": [
+      "Aniq ko‘rsatkich, boshlang‘ich holat, muddat va kutiladigan o‘zgarish belgilash",
+      "Maqsad so‘zlarini ko‘paytirish",
+      "Faqat mas’ulning familiyasini yozish",
+      "Har oy maqsadni almashtirish"
+    ],
+    "answer": 0,
+    "explanation": "O‘lchanadigan natija monitoring uchun zarur."
+  },
+  {
+    "id": "mtt-manager-strategy-04",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Uzoq muddatli strategiya va kundalik reja orasidagi bog‘lanish nima?",
+    "options": [
+      "Strategiya faqat yil yakunida kerak",
+      "Kundalik ishlar strategik natijaga olib boradigan bosqichlarga xizmat qiladi",
+      "Kundalik reja strategiyani almashtiradi",
+      "Ikkalasi mutlaqo alohida bo‘ladi"
+    ],
+    "answer": 1,
+    "explanation": "Uyg‘un rejalash resurslarni asosiy yo‘nalishga yo‘naltiradi."
+  },
+  {
+    "id": "mtt-manager-strategy-05",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "Yangi rivojlanish rejasi jamoaga e’lon qilindi, lekin amaliy faoliyat o‘zgarmadi. Nima tekshiriladi?",
+    "options": [
+      "Faqat e’lon qilingan kun",
+      "Faqat hujjat imzolari soni",
+      "Vazifalar, resurslar, ko‘nikmalar va mas’uliyatlar mosligi",
+      "Faqat reja dizayni"
+    ],
+    "answer": 2,
+    "explanation": "Strategiya ijro sharoitlari bilan mustahkamlanishi lozim."
+  },
+  {
+    "id": "mtt-manager-strategy-06",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Reja ko‘rsatkichi yaxshilandi, biroq bolalarning faol ishtiroki pasaydi. Direktor qanday xulosa qiladi?",
+    "options": [
+      "Faqat raqamni muvaffaqiyat deb e’lon qiladi",
+      "Barcha sifat dalillarini bekor qiladi",
+      "Ko‘rsatkichni yanada oshirishni talab qiladi",
+      "Ko‘rsatkich yetarli emas, ta’sirni boshqa sifat dalillari bilan tekshiradi"
+    ],
+    "answer": 3,
+    "explanation": "Bitta ko‘rsatkich murakkab natijani to‘liq ifodalamaydi."
+  },
+  {
+    "id": "mtt-manager-strategy-07",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "Hamkorlik loyihasi tashqi moliyalashtirish tugashi bilan to‘xtashi mumkin. Rejada nima ko‘zda tutiladi?",
+    "options": [
+      "Barqaror resurs va mahalliy jamoa salohiyatini rivojlantirish",
+      "Faqat tashqi yordamga umid qilish",
+      "Natijalarni faqat boshlanishda o‘lchash",
+      "Qo‘shimcha tadbirlarni rejasiz ochish"
+    ],
+    "answer": 0,
+    "explanation": "Barqarorlik loyiha davomiyligini ta’minlaydi."
+  },
+  {
+    "id": "mtt-manager-strategy-08",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Tashqi vaziyat o‘zgardi, eski maqsad dolzarb, ammo usul samarasiz. Nima qilish kerak?",
+    "options": [
+      "Natijani yashirish",
+      "Maqsadni saqlab amalga oshirish usulini dalil asosida yangilash",
+      "Har qanday strategiyani bekor qilish",
+      "Usulni maqsaddan ustun qo‘yish"
+    ],
+    "answer": 1,
+    "explanation": "Moslashuv strategik yo‘nalishni saqlagan holda ijroni yaxshilaydi."
+  },
+  {
+    "id": "mtt-manager-strategy-09",
+    "topicId": "p7",
+    "level": "hard",
+    "question": "MTT missiyasini ifodalovchi bayonot qaysi?",
+    "options": [
+      "Xodimlarning ish jadvali",
+      "Bir martalik xarid ro‘yxati",
+      "Bolalar farovonligi va rivojlanishi uchun tashkilot nima sababdan mavjudligini tushuntiradigan bayonot",
+      "Kelasi haftadagi tadbir sanasi"
+    ],
+    "answer": 2,
+    "explanation": "Missiya tashkilotning asosiy vazifasi va mavjudlik maqsadini bildiradi."
+  },
+  {
+    "id": "mtt-manager-strategy-10",
+    "topicId": "p7",
+    "level": "case",
+    "question": "Bir nechta loyihaning hammasi bir vaqtda boshlanishi taklif qilindi. Qaysi mezon ustuvorlikni aniqlaydi?",
+    "options": [
+      "Taklif matnining uzunligi",
+      "Taklif muallifining ish staji",
+      "Faqat yakunlanish sanasi",
+      "Strategik ta’sir, imkoniyat, xavf va resursga bo‘lgan talab"
+    ],
+    "answer": 3,
+    "explanation": "Portfel boshqaruvi loyihalar ta’siri va imkoniyatini qiyoslaydi."
+  },
+  {
+    "id": "mtt-manager-strategy-11",
+    "topicId": "p7",
+    "level": "medium",
+    "question": "O‘zgarishni dastlab qaysi guruhlarda sinash ma’qul?",
+    "options": [
+      "Turli ehtiyojlarni aks ettiruvchi, tayyor va kuzatiladigan guruhlarda",
+      "Faqat natijani oldindan kafolatlagan guruhda",
+      "Hech qanday kuzatuvsiz barcha guruhda",
+      "Faqat bo‘sh xonada"
+    ],
+    "answer": 0,
+    "explanation": "Vakillik va kuzatuv sinov xulosalarining foydasini oshiradi."
+  },
+  {
+    "id": "mtt-manager-strategy-12",
+    "topicId": "p7",
+    "level": "easy",
+    "question": "Monitoring jadvalida faqat bajarilgan tadbirlar sanasi turibdi. Nima qo‘shish kerak?",
+    "options": [
+      "Faqat mas’ul lavozimi",
+      "Natija dalili va reja bilan tafovutga javob chorasi",
+      "Faqat yangi tadbirlar soni",
+      "Faqat sana formatini o‘zgartirish"
+    ],
+    "answer": 1,
+    "explanation": "Monitoring jarayon va natija o‘rtasidagi bog‘liqlikni tekshiradi."
+  },
+  {
+    "id": "mtt-manager-council-01",
+    "topicId": "p3",
+    "level": "easy",
+    "question": "Kengash yig‘ilishida ota-onalar bilan hamkorlik masalasi ko‘rib chiqiladi. Qaror bayonnomasida nima bo‘lishi kerak?",
+    "options": [
+      "Faqat qatnashchilar soni",
+      "Faqat yig‘ilish davomiyligi",
+      "Faqat mavzu nomi",
+      "Aniq vazifa, mas’ul, bajarish muddati va natija"
+    ],
+    "answer": 3,
+    "explanation": "Bayonnoma qarorning ijrosini kuzatish imkonini beradi."
+  },
+  {
+    "id": "mtt-manager-council-02",
+    "topicId": "p3",
+    "level": "hard",
+    "question": "Kengash a’zolaridan biri xarid taklif qilgan tashkilotga aloqador. To‘g‘ri tamoyil?",
+    "options": [
+      "Manfaatlar to‘qnashuvini ochiq bildirishi va tegishli tartibga amal qilishi",
+      "Aloqani yashirishi",
+      "O‘z taklifini yakka tasdiqlashi",
+      "Mezonlarni keyin tuzishi"
+    ],
+    "answer": 0,
+    "explanation": "Manfaatlar to‘qnashuvini boshqarish xolislikni ta’minlaydi."
+  },
+  {
+    "id": "mtt-manager-council-03",
+    "topicId": "p3",
+    "level": "case",
+    "question": "Muhokama vaqtida ota-ona vakili bolaga oid maxfiy dalilni umumiy bayonnomaga kiritishni taklif qildi. Qanday yo‘l tutish kerak?",
+    "options": [
+      "Maxfiylikni faqat yig‘ilishdan keyin muhokama qilish",
+      "Zarur umumlashtirilgan ma’lumotdan foydalanib maxfiylikni saqlash",
+      "Bolaning barcha ma’lumotini e’lon qilish",
+      "Shaxsiy tafsilotlarni chatga yuborish"
+    ],
+    "answer": 1,
+    "explanation": "Bola ma’lumotlari ehtiyotkorlik bilan boshqarilishi kerak."
+  },
+  {
+    "id": "mtt-manager-council-04",
+    "topicId": "p3",
+    "level": "medium",
+    "question": "Kengash tavsiyasi muammoga oid, lekin dalillar yetarli emas. Rahbar nima qiladi?",
+    "options": [
+      "Masalani doimiy ravishda yopadi",
+      "Faqat ko‘pchilik fikrini dalil deb qabul qiladi",
+      "Tahlil uchun zarur ma’lumotni yig‘ib muhokamaga qaytaradi",
+      "Tavsiyani tekshirmay bajaradi"
+    ],
+    "answer": 2,
+    "explanation": "Mas’uliyatli qaror yetarli dalilni talab qiladi."
+  },
+  {
+    "id": "mtt-manager-council-05",
+    "topicId": "p3",
+    "level": "easy",
+    "question": "Yig‘ilishdan so‘ng mas’ullar qaror mazmunini turlicha tushundi. Qanday profilaktika kerak?",
+    "options": [
+      "Bayonnomani bir hafta yozmaslik",
+      "Har kimga boshqa mazmundagi topshiriq berish",
+      "Faqat og‘zaki eslatmaga tayanish",
+      "Qaror bandlarini yakunda aniqlashtirib mas’ullar bilan tasdiqlash"
+    ],
+    "answer": 3,
+    "explanation": "Bir xil tushuncha ijrodagi tafovutni kamaytiradi."
+  },
+  {
+    "id": "mtt-manager-council-06",
+    "topicId": "p3",
+    "level": "hard",
+    "question": "Oila vakillari muhim masala bo‘yicha fikr bildirishga vaqt topolmayapti. Qanday usul ishtirokni kengaytiradi?",
+    "options": [
+      "Oldindan ma’lumot va qulay yozma fikr berish imkonini yaratish",
+      "Faqat bir vaqtda majburiy qatnashishni talab qilish",
+      "Fikr bildirishni butunlay bekor qilish",
+      "Faqat eng faol vakil fikrini olish"
+    ],
+    "answer": 0,
+    "explanation": "Qulay ishtirok usullari ko‘proq manfaatdorlarni qamrab oladi."
+  },
+  {
+    "id": "mtt-manager-council-07",
+    "topicId": "p3",
+    "level": "case",
+    "question": "Pedagogik muhokamada ta’lim sifati bo‘yicha ikki qarash bor. Qaysi jarayon foydali?",
+    "options": [
+      "Faqat eski qarorni takrorlash",
+      "Bolalar faoliyatidan dalil olib variantlarni ochiq muhokama qilish",
+      "Muallifning lavozimiga qarab tanlash",
+      "Har ikki qarashni dalilsiz rad etish"
+    ],
+    "answer": 1,
+    "explanation": "Pedagogik qaror o‘quv va rivojlanish dalillariga asoslanadi."
+  },
+  {
+    "id": "mtt-manager-council-08",
+    "topicId": "p3",
+    "level": "medium",
+    "question": "Oldingi yig‘ilishdagi vazifa bajarilmadi. Navbatdagi yig‘ilishda nima qilish lozim?",
+    "options": [
+      "Bandni sababsiz o‘chirish",
+      "Masalani bayonnomadan yashirish",
+      "Bajarilmaslik sababi, chora va yangi nazorat nuqtasini belgilash",
+      "Bajarildi deb qayd etish"
+    ],
+    "answer": 2,
+    "explanation": "Ijro nazorati qaror natijasini ta’minlaydi."
+  },
+  {
+    "id": "mtt-manager-council-09",
+    "topicId": "p3",
+    "level": "easy",
+    "question": "Kengash ishining samarasi qaysi ko‘rsatkich bilan yaxshiroq baholanadi?",
+    "options": [
+      "Yig‘ilishlar davomiyligi",
+      "Bayonnoma sahifalari soni",
+      "Ishtirokchilarning lavozimlari soni",
+      "Qarorlar natijasida muammolarning yechilishi"
+    ],
+    "answer": 3,
+    "explanation": "Samaradorlik amaliy natijalarga bog‘liq."
+  },
+  {
+    "id": "mtt-manager-council-10",
+    "topicId": "p3",
+    "level": "hard",
+    "question": "Direktor kengashning ma’lum bir vakolati haqida ishonch hosil qilmagan. Nima qilish kerak?",
+    "options": [
+      "Amaldagi normativ hujjat va tashkilot nizomini tekshirish",
+      "Oldingi tajribaga asoslanib taxmin qilish",
+      "Ijtimoiy tarmoq fikriga tayanish",
+      "Qoidani mustaqil o‘ylab topish"
+    ],
+    "answer": 0,
+    "explanation": "Vakolatlar amaldagi huquqiy asosga muvofiq aniqlanadi."
+  },
+  {
+    "id": "mtt-manager-council-11",
+    "topicId": "p3",
+    "level": "case",
+    "question": "Kun tartibidagi masalalar ko‘p, birinchi masala bolalar farovonligiga zudlik bilan ta’sir qiladi. Rahbar nima qiladi?",
+    "options": [
+      "Muhim masalani keyingi yilga qoldiradi",
+      "Ustuvor xavfli masalani oldin muhokama qilishni taklif etadi",
+      "Masalalarni faqat alfavit bo‘yicha joylashtiradi",
+      "Eng oson bandlardan boshlaydi"
+    ],
+    "answer": 1,
+    "explanation": "Kun tartibi muhimlik va vaqt talabi bilan muvofiqlashtiriladi."
+  },
+  {
+    "id": "mtt-manager-council-12",
+    "topicId": "p3",
+    "level": "medium",
+    "question": "Kengashga hisobot taqdim etilganda qaysi shakl tushunarliroq?",
+    "options": [
+      "Faqat maqtov va yutuqlar",
+      "Faqat raqamlar izohsiz",
+      "Maqsad, dalil, muammo va tavsiya qisqa ko‘rinishda",
+      "Faqat uzun tadbirlar ro‘yxati"
+    ],
+    "answer": 2,
+    "explanation": "Qaror uchun kontekst va dalil birgalikda kerak."
+  },
+  {
+    "id": "mtt-manager-method-01",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Tarbiyachilar mashg‘ulotda savol berish usulini yaxshilamoqchi. Metodik ish qaysi ketma-ketlikda samarali?",
+    "options": [
+      "Kuzatuv, namuna, amaliy sinov, teskari aloqa",
+      "Seminar, imzo, yakuniy hisobot, tamom",
+      "Sinov, ma’muriy jazo, kuzatuv, takror",
+      "Mavzu tanlash, hisobot yozish, mashg‘ulotni bekor qilish"
+    ],
+    "answer": 0,
+    "explanation": "Ko‘nikma namuna va amaliy mashq orqali rivojlanadi."
+  },
+  {
+    "id": "mtt-manager-method-02",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Ustoz-shogird juftligida shogird aniq maqsadni bilmaydi. Qanday chora kerak?",
+    "options": [
+      "Shogirdning savollarini cheklash",
+      "Birgalikda o‘lchanadigan rivojlanish maqsadi va uchrashuv tartibini belgilash",
+      "Ustozni har oy almashtirish",
+      "Barcha topshiriqni ustoz bajarishi"
+    ],
+    "answer": 1,
+    "explanation": "Mentorlik mustaqil rivojlanishga yo‘naltiriladi."
+  },
+  {
+    "id": "mtt-manager-method-03",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Seminardan keyin ishtirokchilar yangi usulni ishda qo‘llamayapti. Nima yetishmayapti?",
+    "options": [
+      "Seminar mavzusining uzun nomi",
+      "Ko‘proq ma’ruzalar matni",
+      "Amaliy qo‘llash, kuzatuv va keyingi yordam",
+      "Sertifikatning yangi rangi"
+    ],
+    "answer": 2,
+    "explanation": "O‘rganilgan usul amaliyotga ko‘chirilgandagina natija beradi."
+  },
+  {
+    "id": "mtt-manager-method-04",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Pedagog portfoliosida faqat fotosuratlar mavjud. Nima qo‘shilsa rivojlanish ko‘rinadi?",
+    "options": [
+      "Faqat hujjat muqovasi",
+      "Faqat hamkasblar familiyalari",
+      "Faqat tadbirlar sanasi",
+      "Maqsad, faoliyat dalili, refleksiya va keyingi qadam"
+    ],
+    "answer": 3,
+    "explanation": "Portfolio kasbiy o‘sish dalillarini aks ettiradi."
+  },
+  {
+    "id": "mtt-manager-method-05",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Metodik kuzatuvdan so‘ng rahbarning fikri tarbiyachi fikridan farq qildi. Qanday davom etish kerak?",
+    "options": [
+      "Kuzatilgan dalillarni birgalikda tahlil qilish",
+      "Tarbiyachi izohini tinglamaslik",
+      "Faqat umumiy bahoni yozish",
+      "Kuzatuvni hech qanday izohsiz bekor qilish"
+    ],
+    "answer": 0,
+    "explanation": "Refleksiya turli qarashlarni dalillar bilan bog‘laydi."
+  },
+  {
+    "id": "mtt-manager-method-06",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Yangi pedagoglar va tajribali pedagoglarga bir xil metodik reja berilgan. Kamchilik nimada?",
+    "options": [
+      "Jamoaviy muhokama mavjudligi",
+      "Kasbiy ehtiyojlar darajasi farqlanishi hisobga olinmagan",
+      "Bitta umumiy maqsad mavjudligi",
+      "Uchrashuvlar taqvimi borligi"
+    ],
+    "answer": 1,
+    "explanation": "Differensial metodik yordam individual ehtiyojga mos bo‘ladi."
+  },
+  {
+    "id": "mtt-manager-method-07",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Tarbiyachilar bir-birining darsini kuzatmoqda. Eng foydali shart?",
+    "options": [
+      "Faqat tashqi ko‘rinishni kuzatish",
+      "Kuzatuvdan keyin muhokamani taqiqlash",
+      "Oldindan kelishilgan kuzatuv yo‘nalishi va hurmatli qayta aloqa",
+      "Bahoni oldindan e’lon qilish"
+    ],
+    "answer": 2,
+    "explanation": "Hamkasbiy o‘rganish aniq maqsad va ishonchga tayanadi."
+  },
+  {
+    "id": "mtt-manager-method-08",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Pedagog o‘z usulining ta’sirini bilmoqchi. Qaysi dalil yordam beradi?",
+    "options": [
+      "Faqat ishlatilgan vositalar soni",
+      "Faoliyat vaqti uzunligi",
+      "Faqat pedagogning ish staji",
+      "Bolalar ishtirokidagi o‘zgarishning oldingi va keyingi kuzatuvi"
+    ],
+    "answer": 3,
+    "explanation": "Amaliy ta’sir faoliyat natijasidagi o‘zgarish orqali bilinadi."
+  },
+  {
+    "id": "mtt-manager-method-09",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Metodik resurslar kam, bir nechta pedagogga yordam zarur. Ustuvorlik qanday tanlanadi?",
+    "options": [
+      "Bolalarga ta’siri va pedagog ehtiyojining dolzarbligi bo‘yicha",
+      "Faqat familiya tartibi bo‘yicha",
+      "Faqat ish staji bo‘yicha",
+      "Har doim tasodifiy ravishda"
+    ],
+    "answer": 0,
+    "explanation": "Resurslar eng muhim rivojlanish ehtiyojlariga ajratiladi."
+  },
+  {
+    "id": "mtt-manager-method-10",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Pedagog kichik tadqiqot o‘tkazmoqchi. Dastlabki savol qaysi shaklda bo‘lishi foydali?",
+    "options": [
+      "Qaysi guruh nomi chiroyli ekanligi haqida",
+      "Muayyan usul bolalar ishtirokiga qanday ta’sir qilishi haqida",
+      "Qaysi pedagog eng yaxshi ekanligi haqida",
+      "Necha sahifa hisobot bo‘lishi haqida"
+    ],
+    "answer": 1,
+    "explanation": "Amaliy tadqiqot muammo va kuzatiladigan natijani bog‘laydi."
+  },
+  {
+    "id": "mtt-manager-method-11",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Metodik jamoadagi yangilik bir guruhda yaxshi ishladi. Uni kengaytirishdan oldin nima qilinadi?",
+    "options": [
+      "Natija dalillari olib tashlanadi",
+      "Sinov guruhidan foydalanish to‘xtatiladi",
+      "Qaysi shartlar muvaffaqiyatga yordam bergani tahlil qilinadi",
+      "Barcha guruhga aynan bir xil shaklda majburan tatbiq qilinadi"
+    ],
+    "answer": 2,
+    "explanation": "Kontekstni tushunish tajribani moslashtirishga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-method-12",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Pedagogik faoliyat uchun fikr-mulohaza qanday yakunlansa foydali?",
+    "options": [
+      "Faqat umumiy baho bilan",
+      "Faqat kelgusi yil rejasi bilan",
+      "Faqat minnatdorchilik bilan",
+      "Kelishilgan kichik rivojlanish qadami va qayta kuzatish vaqti bilan"
+    ],
+    "answer": 3,
+    "explanation": "Qayta aloqa aniq harakat va kuzatuv bilan kuchayadi."
+  },
+  {
+    "id": "mtt-manager-hr-01",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Yangi tarbiyachi tanlashda barcha nomzodlarga turli savollar berildi. Jarayon qanday yaxshilanadi?",
+    "options": [
+      "Mezon nomzod tanlangandan keyin tuziladi",
+      "Lavozim ko‘nikmalariga mos bir xil baholash mezoni qo‘llanadi",
+      "Faqat suhbat davomiyligi tenglashtiriladi",
+      "Faqat tanishlar fikri olinadi"
+    ],
+    "answer": 1,
+    "explanation": "Strukturali suhbat qiyoslashni xolis qiladi."
+  },
+  {
+    "id": "mtt-manager-hr-02",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Yangi xodimning birinchi oyida nima samarali onboarding hisoblanadi?",
+    "options": [
+      "Faqat mehnat jadvalini berish",
+      "Bir oy savol berishni cheklash",
+      "Vazifa, hamkorlar, ish tartibi va mentor bilan tanishtirish",
+      "Darhol barcha vazifani mustaqil topshirish"
+    ],
+    "answer": 2,
+    "explanation": "Moslashuv ishga tez va xavfsiz kirishishga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-hr-03",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Xodim faoliyatini baholashda birgina tadbirlar soni ishlatilmoqda. Qaysi kamchilik bor?",
+    "options": [
+      "Ko‘rsatkich o‘lchanishi",
+      "Hisobot yuritilishi",
+      "Tadbirlar sanasi mavjudligi",
+      "Sifat va ta’sir hisobga olinmayapti"
+    ],
+    "answer": 3,
+    "explanation": "Samaradorlik miqdor bilan birga sifatni ham o‘lchaydi."
+  },
+  {
+    "id": "mtt-manager-hr-04",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Pedagog yaxshi metodik bilimga ega, ammo jamoaviy ishda qiynaladi. Qaysi rivojlanish ustuvor?",
+    "options": [
+      "Muloqot va hamkorlik ko‘nikmalarini amalda mashq qilish",
+      "Faqat nazariy bilimni qayta o‘rganish",
+      "Ish vaqtini ko‘paytirish",
+      "Har qanday jamoaviy ishni bekor qilish"
+    ],
+    "answer": 0,
+    "explanation": "Texnik va shaxslararo ko‘nikmalar turli yordamni talab qiladi."
+  },
+  {
+    "id": "mtt-manager-hr-05",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Bir xodim ketishi bilan asosiy ishlar to‘xtab qoldi. Rahbar qanday xavfni boshqarishi kerak?",
+    "options": [
+      "Jarayonni hujjatlashtirmaslik",
+      "Bilim almashish, jarayon hujjati va zaxira mas’ulni tayyorlash",
+      "Barcha bilimni bitta xodimda saqlash",
+      "Faqat yangi e’lon berish"
+    ],
+    "answer": 1,
+    "explanation": "Vorislik va bilim almashish uzluksizlikni ta’minlaydi."
+  },
+  {
+    "id": "mtt-manager-hr-06",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Ish yuklamasi xodimlar o‘rtasida notekis taqsimlangan. Dastlab nima o‘rganiladi?",
+    "options": [
+      "Faqat ish staji",
+      "Faqat rahbarning shaxsiy taxmini",
+      "Vazifalar hajmi, murakkabligi va ish vaqti dalillari",
+      "Faqat har bir xodimning yoshi"
+    ],
+    "answer": 2,
+    "explanation": "Ish yuklamasi dalil asosida muvozanatlashtiriladi."
+  },
+  {
+    "id": "mtt-manager-hr-07",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Ikki xodimga bir-biriga zid ko‘rsatkichlar belgilandi. Direktor nima qiladi?",
+    "options": [
+      "Ko‘rsatkichlarni yashiradi",
+      "Faqat raqobatni kuchaytiradi",
+      "Har ikki xodimga bir xil baho beradi",
+      "Umumiy maqsadga mos, hamkorlikni rag‘batlantiradigan mezonlarni kelishtiradi"
+    ],
+    "answer": 3,
+    "explanation": "Mos ko‘rsatkichlar ichki ziddiyatlarni kamaytiradi."
+  },
+  {
+    "id": "mtt-manager-hr-08",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Xodimlar malaka oshirishdan nimani kutayotganini bilish usuli?",
+    "options": [
+      "Ehtiyoj so‘rovi, ish faoliyati dalillari va rivojlanish suhbati",
+      "Faqat kurs reklamalarini ko‘rish",
+      "Faqat mavjud kurslar sonini sanash",
+      "Faqat eng arzon kursni tanlash"
+    ],
+    "answer": 0,
+    "explanation": "Kasbiy ta’lim haqiqiy ehtiyojdan kelib chiqadi."
+  },
+  {
+    "id": "mtt-manager-hr-09",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Nomzod yaxshi taassurot qoldirdi, lekin asosiy malakasi haqida dalil kam. Qanday baholash ma’qul?",
+    "options": [
+      "Faqat suhbatdagi nutq tezligi",
+      "Lavozimga mos amaliy topshiriq va tekshiriladigan tajriba",
+      "Faqat birinchi taassurot",
+      "Faqat tavsiyanoma uzunligi"
+    ],
+    "answer": 1,
+    "explanation": "Amaliy topshiriq ishga mos qobiliyatni namoyon qiladi."
+  },
+  {
+    "id": "mtt-manager-hr-10",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Xodimlar rivojlanish rejasini imzoladi, ammo kuzatuv yo‘q. Qanday o‘zgarish kerak?",
+    "options": [
+      "Faqat yillik tadbirlar ro‘yxati",
+      "Rejani arxivga yuborish",
+      "Muntazam qisqa uchrashuv va reja natijalari bo‘yicha dalil",
+      "Har oy yangi shakldagi imzo"
+    ],
+    "answer": 2,
+    "explanation": "Muntazam kuzatuv rivojlanishni real jarayonga aylantiradi."
+  },
+  {
+    "id": "mtt-manager-hr-11",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Xodim samaradorligi pasayganda rahbar dastlab qanday suhbat o‘tkazadi?",
+    "options": [
+      "Shaxsini omma oldida tanqid qilish",
+      "Hech qanday misolsiz ayblash",
+      "Faqat ish haqini taqqoslash",
+      "Aniq dalil, sababni tinglash va yordam bo‘yicha kelishuv"
+    ],
+    "answer": 3,
+    "explanation": "Adolatli suhbat sababni aniqlab takomillashtirishga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-hr-12",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "MTT kelgusi yilda yangi guruhlar ochmoqchi. Kadrlar rejasida nima muhim?",
+    "options": [
+      "Kutilgan ehtiyoj, kompetensiya va mavjud xodimlar imkoniyatini qiyoslash",
+      "Faqat hozirgi shtat sonini takrorlash",
+      "Faqat yangi xodimlar sonini taxmin qilish",
+      "Faqat trening sanasini belgilash"
+    ],
+    "answer": 0,
+    "explanation": "Kadrlar rejalashi tashkilot ehtiyojini inson resurslari bilan muvofiqlashtiradi."
+  },
+  {
+    "id": "mtt-manager-global-01",
+    "topicId": "p1",
+    "level": "hard",
+    "question": "Finlandiyadagi bir MTT tajribasida bolalar tashqi muhitda ko‘proq izlanib o‘ynashi kuzatildi. Mahalliy tashkilot bu tajribani qanday sinaydi?",
+    "options": [
+      "Bolalar sonini hisoblamasdan safar uyushtirish orqali",
+      "Faqat xorijiy tashkilot nomini qo‘llash orqali",
+      "Iqlim, xavfsizlik va rivojlanish maqsadlariga mos kichik dastur orqali",
+      "Har bir mashg‘ulotni ochiq havoga ko‘chirish orqali"
+    ],
+    "answer": 2,
+    "explanation": "Xorijiy tajriba mahalliy sharoitga moslashtirilishi kerak."
+  },
+  {
+    "id": "mtt-manager-global-02",
+    "topicId": "p1",
+    "level": "case",
+    "question": "Yaponiya MTTlaridan o‘rganilgan guruhiy yordam faoliyatini tarbiyachi sinamoqchi. Qaysi mezon foydali?",
+    "options": [
+      "Faqat mashg‘ulotdagi jihozlar soni",
+      "Faqat foydalanilgan chet tilidagi so‘zlar",
+      "Faqat tadbir fotosuratlari soni",
+      "Bolalarning hamkorlik va mustaqillik ko‘nikmalaridagi kuzatiladigan o‘zgarish"
+    ],
+    "answer": 3,
+    "explanation": "Tajriba bolalarning rivojlanish natijasi bilan baholanadi."
+  },
+  {
+    "id": "mtt-manager-global-03",
+    "topicId": "p1",
+    "level": "medium",
+    "question": "Reggio Emilia yondashuvi asosidagi loyiha uchun tarbiyachi bolalar savollaridan foydalanmoqda. Qaysi faoliyat buni aks ettiradi?",
+    "options": [
+      "Bolalarning «soyalar nega o‘zgaradi?» savoli asosida tajriba va tasvirlar yaratish",
+      "Hamma bolaga bir xil tayyor rasmni ko‘chirtirish",
+      "Bolalarning savollarini keyingi oyga qoldirish",
+      "Faqat tarbiyachining tayyor javoblarini yodlatish"
+    ],
+    "answer": 0,
+    "explanation": "Bolalar tashabbusiga tayangan izlanish faol o‘rganishga yordam beradi."
+  },
+  {
+    "id": "mtt-manager-global-04",
+    "topicId": "p1",
+    "level": "easy",
+    "question": "Xorijiy tajribada ota-onalarning faol ishtiroki yuqori. Mahalliy MTTda dastlab nima o‘rganiladi?",
+    "options": [
+      "Faqat hamkorlik tadbirining nomi",
+      "Oilalarning vaqti, ehtiyojlari va ishtirok imkoniyatlari",
+      "Faqat xorijiy yig‘ilish jadvali",
+      "Faqat ota-onalar soni"
+    ],
+    "answer": 1,
+    "explanation": "Oila hamkorligi mahalliy ehtiyojga mos bo‘lishi kerak."
+  },
+  {
+    "id": "mtt-manager-global-05",
+    "topicId": "p1",
+    "level": "hard",
+    "question": "Singapurdagi bir dasturdan olingan raqamli faoliyat g‘oyasi tanlandi. Qaysi shart muhim?",
+    "options": [
+      "Faqat ilovalar sonini oshirish",
+      "Bolalar o‘yinini ekran bilan almashtirish",
+      "Yoshga mos maqsad va jonli faoliyat bilan muvozanat",
+      "Raqamli vositadan butun kun foydalanish"
+    ],
+    "answer": 2,
+    "explanation": "Texnologiya maqsadga xizmat qilishi va yoshga mos bo‘lishi lozim."
+  },
+  {
+    "id": "mtt-manager-global-06",
+    "topicId": "p1",
+    "level": "case",
+    "question": "Koreyadagi bir metodik tajriba haqida faqat reklama videosi bor. Qanday xulosa qilish mumkin?",
+    "options": [
+      "U eng samarali tizim ekani isbotlangan",
+      "Uni barcha MTTga darhol tatbiq etish shart",
+      "Video natijani to‘liq kafolatlaydi",
+      "Tajriba haqida dastlabki g‘oya olish mumkin, samaradorlik uchun qo‘shimcha dalil kerak"
+    ],
+    "answer": 3,
+    "explanation": "Reklama natija dalilining o‘rnini bosa olmaydi."
+  },
+  {
+    "id": "mtt-manager-global-07",
+    "topicId": "p1",
+    "level": "medium",
+    "question": "Xorijiy MTTda yaxshi natija berayotgan metod qimmatroq uskunani talab qiladi. Mahalliy direktor nima qiladi?",
+    "options": [
+      "Metodning asosiy pedagogik tamoyilini arzon mos vositalar bilan sinaydi",
+      "Faqat uskunani olishni natija deb hisoblaydi",
+      "Bolalarni yangi uskunaga moslab tanlaydi",
+      "Tajriba mazmunini o‘rganmasdan xarid qiladi"
+    ],
+    "answer": 0,
+    "explanation": "Moslashtirish pedagogik tamoyilni saqlab resursni tejaydi."
+  },
+  {
+    "id": "mtt-manager-global-08",
+    "topicId": "p1",
+    "level": "easy",
+    "question": "Montessori usulidan ilhomlangan muhitda bolalar tanlov asosida ishlaydi. Qaysi holat mazmunli tanlovni ko‘rsatadi?",
+    "options": [
+      "Bola tanlamaguncha barcha faoliyat taqiqlanadi",
+      "Bolaga yoshiga mos xavfsiz faoliyat variantlari taklif etiladi",
+      "Bola istalgan xavfli jihozni olishi mumkin",
+      "Barcha tanlovni tarbiyachi oldindan belgilaydi"
+    ],
+    "answer": 1,
+    "explanation": "Mustaqillik tayyorlangan va xavfsiz muhit bilan qo‘llab-quvvatlanadi."
+  },
+  {
+    "id": "mtt-manager-global-09",
+    "topicId": "p1",
+    "level": "hard",
+    "question": "Xorijiy usul natijasini mahalliy jamoaga tushuntirishda nima asosiy?",
+    "options": [
+      "Faqat boshqa mamlakatdagi suratlar",
+      "Faqat tashrif tashkilotchilari",
+      "Qaysi ko‘nikma rivojlanishi va uni qanday kuzatish",
+      "Faqat usulning chet tilidagi nomi"
+    ],
+    "answer": 2,
+    "explanation": "Usulning maqsadi va natija dalili tushunarli bo‘lishi kerak."
+  },
+  {
+    "id": "mtt-manager-global-10",
+    "topicId": "p1",
+    "level": "case",
+    "question": "Bola markazidagi o‘yin yondashuvi yangi guruhda sinovdan o‘tkazilmoqda. Qaysi ko‘rsatkich xavfli xulosadan saqlaydi?",
+    "options": [
+      "Bir tadbirdagi eng faol bolaning natijasini olish",
+      "Faqat nazoratchi taassurotini qayd qilish",
+      "Bir kunlik natijani yakuniy deb hisoblash",
+      "Turli bolalarning ishtiroki va rivojlanishini bir necha kuzatuv asosida baholash"
+    ],
+    "answer": 3,
+    "explanation": "Bir necha kuzatuv va turli ishtirokchilarning dalili xulosani mustahkamlaydi."
+  },
+  {
+    "id": "mtt-manager-global-11",
+    "topicId": "p1",
+    "level": "medium",
+    "question": "Ikki mamlakat tajribasida guruh hajmi va resurslar turlicha. Qiyoslash uchun nima zarur?",
+    "options": [
+      "Natijalarni sharoit, yosh va qo‘llash usuli bilan birga tahlil qilish",
+      "Faqat davlat nomlarini qiyoslash",
+      "Faqat bir xil raqamli natijani talab qilish",
+      "Tashkiliy sharoitlarni e’tiborsiz qoldirish"
+    ],
+    "answer": 0,
+    "explanation": "Kontekstsiz qiyoslash noto‘g‘ri xulosaga olib kelishi mumkin."
+  },
+  {
+    "id": "mtt-manager-global-12",
+    "topicId": "p1",
+    "level": "easy",
+    "question": "Yangi xalqaro usulda barcha bolalar bir xil vosita ishlatishi taklif qilingan. Inklyuziv moslashtirish qanday?",
+    "options": [
+      "Har bir bola uchun maqsadni butunlay yo‘qotish",
+      "Faoliyat maqsadini saqlab turli kirish va ifoda vositalarini taklif etish",
+      "Moslashuvga muhtoj bolani chiqarish",
+      "Usulni faqat eng tezkor bolalarga berish"
+    ],
+    "answer": 1,
+    "explanation": "Inklyuziv yondashuv umumiy maqsadga turli yo‘llar bilan yetishni qo‘llaydi."
+  },
+  {
+    "id": "mtt-manager-motivation-01",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Tarbiyachi o‘z faoliyatini mazmunli deb his qilsa-da, haddan tashqari ish yukidan charchagan. Qaysi chora foydali?",
+    "options": [
+      "Faqat maqtov yorlig‘i berish",
+      "Har hafta qo‘shimcha ish tayinlash",
+      "Tashabbus ko‘rsatishni cheklash",
+      "Ish yukini muvozanatlash va kasbiy tashabbusini qo‘llab-quvvatlash"
+    ],
+    "answer": 3,
+    "explanation": "Motivatsiya resurslar va mazmunli ish bilan birga barqaror bo‘ladi."
+  },
+  {
+    "id": "mtt-manager-motivation-02",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Mukofot faqat tadbirlar soniga bog‘langanidan keyin sifat pasaydi. Nima qilish kerak?",
+    "options": [
+      "Sifat, natija va jamoaviy hissani ham baholash",
+      "Tadbirlar sonini yanada oshirish",
+      "Barcha mezonlarni yashirish",
+      "Faqat mukofot miqdorini oshirish"
+    ],
+    "answer": 0,
+    "explanation": "Rag‘batlantirish o‘lchovlari kerakli xatti-harakatni kuchaytirishi lozim."
+  },
+  {
+    "id": "mtt-manager-motivation-03",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Xodim yangi vazifani o‘zlashtirishga ishonmayapti. Rahbar qanday rag‘bat beradi?",
+    "options": [
+      "Noma’lum vazifalarni ko‘paytiradi",
+      "Erishish mumkin bo‘lgan bosqich va zarur yordamni belgilaydi",
+      "Darhol yuqori natija talab qiladi",
+      "Uni faqat ilg‘or hamkasbiga solishtiradi"
+    ],
+    "answer": 1,
+    "explanation": "Bosqichma-bosqich muvaffaqiyat o‘ziga ishonchni kuchaytiradi."
+  },
+  {
+    "id": "mtt-manager-motivation-04",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Jamoa mukofot mezonlarini adolatsiz deb hisoblaydi. Rahbarning harakati?",
+    "options": [
+      "Mezonlarni tez-tez yashirin o‘zgartirish",
+      "Mukofot haqida ma’lumot bermaslik",
+      "Mezonlarni tahlil qilish, ularni shaffof va bir xil qo‘llash",
+      "Faqat eng norozi kishini mukofotlash"
+    ],
+    "answer": 2,
+    "explanation": "Adolat hissi rag‘batlantirish tizimining ishonchliligiga ta’sir qiladi."
+  },
+  {
+    "id": "mtt-manager-motivation-05",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Pedagog yangi g‘oyani o‘zi ishlab chiqdi. Ichki motivatsiyani qanday qo‘llash mumkin?",
+    "options": [
+      "G‘oyani rahbar nomidan e’lon qilish",
+      "Faqat tashqi mukofot va’da qilish",
+      "Har bir qadamni nazorat qilib tanlovni bekor qilish",
+      "G‘oyani sinashda mustaqillik va rivojlanish uchun yordam berish"
+    ],
+    "answer": 3,
+    "explanation": "Mustaqillik va kompetensiya hissi ichki motivatsiyani kuchaytiradi."
+  },
+  {
+    "id": "mtt-manager-motivation-06",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Rahbar xodimning yutug‘ini umumiy yig‘ilishda e’tirof etmoqchi, xodim ommaviy e’tiborni yoqtirmaydi. Qaysi usul mos?",
+    "options": [
+      "Uning istagini hisobga olib shaxsiy minnatdorchilik bildirish",
+      "Majburan sahnaga chiqarish",
+      "Yutuqni boshqa xodimga yozish",
+      "E’tirofni jazo bilan birlashtirish"
+    ],
+    "answer": 0,
+    "explanation": "Rag‘bat shakli insonning ehtiyojiga mos bo‘lsa foydaliroq."
+  },
+  {
+    "id": "mtt-manager-motivation-07",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Jamoa yangi loyiha nima uchun kerakligini tushunmayapti. Motivatsiya qanday kuchaytiriladi?",
+    "options": [
+      "Maqsad haqida savol berishni taqiqlash",
+      "Loyihaning bolalar va jamoa uchun maqsadini tushuntirib ishtirok imkonini yaratish",
+      "Faqat topshiriqlar sonini ko‘paytirish",
+      "Yig‘ilishni uzoqroq davom ettirish"
+    ],
+    "answer": 1,
+    "explanation": "Maqsadni tushunish va ishtirok mas’uliyatni kuchaytiradi."
+  },
+  {
+    "id": "mtt-manager-motivation-08",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Yangi pedagog bir necha marta xato qildi, lekin o‘rganishga tayyor. Qanday yondashuv foydali?",
+    "options": [
+      "Unga boshqa vazifa bermaslik",
+      "Faqat mukammal natijani tan olish",
+      "Xavfsiz sharoitda mashq, aniq fikr va rivojlanish imkonini berish",
+      "Xatoni shaxsiy xususiyat deb e’lon qilish"
+    ],
+    "answer": 2,
+    "explanation": "O‘sishga yo‘naltirilgan madaniyat amaliy ko‘nikmani rivojlantiradi."
+  },
+  {
+    "id": "mtt-manager-motivation-09",
+    "topicId": "p4",
+    "level": "easy",
+    "question": "Bir nechta xodim rag‘batga turlicha munosabat bildirmoqda. Rahbar nima qiladi?",
+    "options": [
+      "Barcha uchun faqat bitta rag‘batni majburiy qiladi",
+      "Faqat eng faol kishini tinglaydi",
+      "Rag‘bat ehtiyojlarini taxmin bilan belgilaydi",
+      "Ularning kasbiy maqsadi va ehtiyojlarini individual suhbatda aniqlaydi"
+    ],
+    "answer": 3,
+    "explanation": "Individual motivlar turli qo‘llab-quvvatlashni talab qilishi mumkin."
+  },
+  {
+    "id": "mtt-manager-motivation-10",
+    "topicId": "p4",
+    "level": "hard",
+    "question": "Xodim yaxshi natija uchun e’tirof oldi. Qanday izoh e’tirofni kuchaytiradi?",
+    "options": [
+      "Natijaga olib kelgan aniq hissa va xatti-harakatni aytish",
+      "Faqat «yaxshi» deb qo‘yish",
+      "Natijani boshqa xodim bilan solishtirish",
+      "Faqat mukofot sanasini e’lon qilish"
+    ],
+    "answer": 0,
+    "explanation": "Aniq e’tirof qaysi xatti-harakatni davom ettirishni ko‘rsatadi."
+  },
+  {
+    "id": "mtt-manager-motivation-11",
+    "topicId": "p4",
+    "level": "case",
+    "question": "Rahbarning kayfiyati yomon, yig‘ilishda murakkab masala ko‘riladi. Qaysi o‘zini boshqarish usuli samarali?",
+    "options": [
+      "Hissiyotga qarab qarorni o‘zgartirish",
+      "Hissiy holatini anglab, dalillarga asoslangan xotirjam muloqotga tayyorlanish",
+      "Kayfiyatini barcha xodimga yuklash",
+      "Masalani shaxsiy tanqidga aylantirish"
+    ],
+    "answer": 1,
+    "explanation": "O‘z hissiyotini boshqarish muloqot sifatini saqlaydi."
+  },
+  {
+    "id": "mtt-manager-motivation-12",
+    "topicId": "p4",
+    "level": "medium",
+    "question": "Jamoaning muvaffaqiyati shaxsiy raqobat bilan emas, hamkorlik bilan bog‘liq. Qaysi rag‘bat mos?",
+    "options": [
+      "Hamkorlikni individual raqobatga almashtirish",
+      "Boshqa xodimlarning hissasini yashirish",
+      "Umumiy natija va har bir kishining hissasini birgalikda tan olish",
+      "Faqat bitta g‘olibni e’lon qilish"
+    ],
+    "answer": 2,
+    "explanation": "Jamoaviy natija uchun ikki darajadagi e’tirof hamkorlikni kuchaytiradi."
   }
 ]
 export function preschoolPracticeLevels(id:string): TopicLevels {
