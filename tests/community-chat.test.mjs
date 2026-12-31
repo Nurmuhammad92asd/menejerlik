@@ -9,6 +9,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0003_community_chat.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0004_classroom_chat.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0005_chat_review.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0006_chat_workspace.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -163,4 +164,49 @@ test('small TXT attachments are exchanged only within permitted rooms',async()=>
  assert.equal(item.kind,'document'); assert.equal(item.filename,'dars.txt'); assert.match(item.body,/Dars rejasi/)
  assert.equal((await post(db,b,{action:'send',room:'study',kind:'document',filename:'virus.exe',text:'hello'})).status,400)
  assert.equal((await post(db,b,{action:'send',room:'study',kind:'document',filename:'aloqa.txt',text:'+998 90 123 45 67'})).status,400)
+})
+
+test('directory shows only joined rooms and visible previews with real unread counts',async()=>{
+ const {db}=database()
+ const direct=await (await post(db,a,{action:'create-room',kind:'direct',title:'Maxsus suhbat'})).json()
+ await post(db,b,{action:'join-room',invite:direct.invite})
+ const message=await (await post(db,a,{action:'send',room:direct.id,text:'Salom, darsga tayyormisiz?'})).json()
+ let dir=(await (await get(db,b,'view=directory')).json()).rooms
+ const item=dir.find(r=>r.id===direct.id)
+ assert.equal(item.unread,1);assert.equal(item.preview,'Salom, darsga tayyormisiz?');assert.equal(item.latestMine,0)
+ assert.ok(!dir.some(r=>'owner' in r))
+ assert.equal((await (await get(db,c,'view=directory')).json()).rooms.some(r=>r.id===direct.id),false)
+ assert.equal((await post(db,c,{action:'mark-read',room:direct.id,at:item.latestAt})).status,400)
+ assert.equal((await post(db,b,{action:'mark-read',room:direct.id,at:item.latestAt})).status,200)
+ dir=(await (await get(db,b,'view=directory')).json()).rooms
+ assert.equal(dir.find(r=>r.id===direct.id).unread,0)
+ await post(db,b,{action:'mute',id:message.id})
+ dir=(await (await get(db,b,'view=directory')).json()).rooms
+ assert.equal(dir.find(r=>r.id===direct.id).preview,null)
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id===direct.id).latestMine,1)
+})
+test('replies stay in the same room, muted or removed quotations are not leaked',async()=>{
+ const {db}=database()
+ const message=await (await post(db,a,{action:'send',room:'study',text:'Matematika savoli'})).json()
+ assert.equal((await post(db,b,{action:'send',room:'school',text:'Javob',replyTo:message.id})).status,404)
+ const reply=await (await post(db,b,{action:'send',room:'study',text:'Bu javob',replyTo:message.id})).json()
+ let items=(await (await get(db,c)).json()).items
+ assert.equal(items.find(m=>m.id===reply.id).reply.body,'Matematika savoli')
+ await post(db,c,{action:'mute',id:message.id})
+ items=(await (await get(db,c)).json()).items
+ assert.equal(items.find(m=>m.id===reply.id).reply,null)
+ await post(db,a,{action:'remove',id:message.id})
+ assert.equal((await (await get(db,b)).json()).items.find(m=>m.id===reply.id).reply,null)
+})
+test('editing is owner-only, time-limited, and preserves reported evidence',async()=>{
+ const {db,sql}=database()
+ const message=await (await post(db,a,{action:'send',room:'study',text:'Xato yozuv'})).json()
+ assert.equal((await post(db,b,{action:'edit',id:message.id,text:'O‘zgartirish'})).status,403)
+ assert.equal((await post(db,a,{action:'edit',id:message.id,text:'To‘g‘ri yozuv'})).status,200)
+ let item=(await (await get(db,b)).json()).items[0]
+ assert.equal(item.body,'To‘g‘ri yozuv');assert.ok(item.editedAt)
+ await post(db,b,{action:'report',id:message.id,reason:'other'})
+ assert.equal((await post(db,a,{action:'edit',id:message.id,text:'Dalilni o‘zgartirish'})).status,409)
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-16*60000)
+ assert.equal((await post(db,a,{action:'edit',id:message.id,text:'Kech tahrir'})).status,409)
 })
