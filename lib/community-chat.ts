@@ -17,7 +17,9 @@ export function meetingLink(value:unknown){
  return null
  }catch{return null}
 }
-type Actor={owner:string;admin:boolean}
+type Actor={owner:string;admin:boolean;notificationId?:string}
+type NotifyKind='message'|'invite'|'accepted'
+type Notify=(telegramId:string,kind:NotifyKind,room?:string)=>void
 const response=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const publicRoom=(value:unknown):value is Room=>typeof value==='string'&&(CHAT_ROOMS as readonly string[]).includes(value)
 async function permittedRoom(db:D1Database,channel:unknown,owner:string){
@@ -68,10 +70,24 @@ export async function purgeCommunityChat(db:D1Database){
 }
 type Row={id:string;room:string;alias:string;body:string;created_at:number;mine:number;reports?:number;kind?:string;attachment_name?:string|null;report_status?:string|null;reasons?:string|null;reply_id?:string|null;reply_alias?:string|null;reply_body?:string|null;reply_kind?:string|null;edited_at?:number|null;reaction_json?:string|null;saved?:number}
 function show(row:Row){return {id:row.id,room:row.room,alias:row.alias,body:row.body,at:row.created_at,mine:!!row.mine,reports:row.reports,kind:row.kind??'text',filename:row.attachment_name??null,reportStatus:row.report_status??null,reasons:row.reasons??null,editedAt:row.edited_at??null,saved:!!row.saved,reactions:row.reaction_json?JSON.parse(row.reaction_json):[],reply:row.reply_id?{id:row.reply_id,alias:row.reply_alias,body:row.reply_body,kind:row.reply_kind}:null}}
-export async function communityChatApi(request:Request,db:D1Database,actor:Actor|null,onNewReport?:()=>void){
+async function notifyChat(db:D1Database,recipient:string,sender:string,kind:NotifyKind,now:number,notify?:Notify,room?:string){
+ if(!notify||recipient===sender)return
+ try{
+  const route=await db.prepare(`SELECT telegram_id FROM community_chat_notifications n WHERE n.owner=? AND n.enabled=1 AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE (c.owner=? AND c.target=?) OR (c.owner=? AND c.target=? AND c.mode='block'))`).bind(recipient,recipient,sender,sender,recipient).first<{telegram_id:string}>()
+  if(!route||!/^\d{1,16}$/.test(route.telegram_id))return
+  if(room){const member=await db.prepare('SELECT notification_muted FROM community_room_members WHERE room_id=? AND owner=?').bind(room,recipient).first<{notification_muted:number}>();if(!member||member.notification_muted)return}
+  const claimed=await db.prepare('UPDATE community_chat_notifications SET last_sent_at=? WHERE owner=? AND enabled=1 AND last_sent_at<=?').bind(now,recipient,now-180000).run()
+  if(claimed.meta.changes)notify(route.telegram_id,kind,room)
+ }catch{ /* notification is best-effort; never fail the chat action */ }
+}
+export async function communityChatApi(request:Request,db:D1Database,actor:Actor|null,onNewReport?:()=>void,onNotify?:Notify){
  if(!actor)return response({error:'Chat uchun Telegram telefon raqamingizni tasdiqlang.'},401)
  const url=new URL(request.url),now=Date.now()
  if(request.method==='GET'){
+  if(url.searchParams.get('view')==='notification-settings'){
+   const row=await db.prepare('SELECT enabled FROM community_chat_notifications WHERE owner=?').bind(actor.owner).first<{enabled:number}>()
+   return response({enabled:!!row?.enabled})
+  }
   if(url.searchParams.get('view')==='people'){
    const q=(url.searchParams.get('q')??'').trim().slice(0,40),offset=Math.max(0,Math.min(3000,Math.floor(Number(url.searchParams.get('offset'))||0)))
    const mine=await db.prepare('SELECT alias,enabled FROM community_discovery WHERE owner=?').bind(actor.owner).first<{alias:string;enabled:number}>()
@@ -202,6 +218,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const pinned=await db.prepare(`SELECT m.id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.kind,CASE WHEN m.kind='document' THEN m.attachment_name ELSE SUBSTR(m.body,1,140) END body FROM community_room_pins p JOIN community_messages m ON m.id=p.message_id AND m.room=p.room
     WHERE p.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)`).bind(channel,now-week,actor.owner).first<{id:string;alias:string;kind:string;body:string}>()
   const announcementsOnly=!!detail?.announce_only&&detail.kind==='class'&&detail.owner!==actor.owner
+  const notificationMuted=detail?!!(await db.prepare('SELECT notification_muted FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{notification_muted:number}>())?.notification_muted:false
   const typingEnabled=detail?!!(await db.prepare('SELECT typing_enabled FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{typing_enabled:number}>())?.typing_enabled:false
   let receiptsEnabled=false,receiptsMutual=false,seenAt=0,receiptSince=0
   if(detail?.kind==='direct'){
@@ -213,7 +230,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    }
   }
   const canPin=!suspendedUntil&&!blocked&&(publicRoom(channel)?actor.admin:!!detail&&(detail.kind==='direct'||detail.owner===actor.owner||actor.admin))
-  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,typingEnabled,receiptsEnabled,receiptsMutual}:null})
+  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,typingEnabled,notificationMuted,receiptsEnabled,receiptsMutual}:null})
  }
  if(request.method!=='POST')return response({error:'Usul noto‘g‘ri.'},405)
  if(Number(request.headers.get('content-length')??0)>16000)return response({error:'Xabar juda uzun.'},413)
@@ -242,6 +259,17 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   await db.prepare('DELETE FROM community_room_pins WHERE room=?').bind(body.room).run()
   return response({ok:true})
  }
+ if(body.action==='notification-setting'){
+  if(typeof body.enabled!=='boolean'||!actor.notificationId||!/^\d{1,16}$/.test(actor.notificationId))return response({error:'Bildirishnoma sozlamasi mavjud emas.'},400)
+  await db.prepare('INSERT INTO community_chat_notifications(owner,telegram_id,enabled,last_sent_at) VALUES(?,?,?,0) ON CONFLICT(owner) DO UPDATE SET telegram_id=excluded.telegram_id,enabled=excluded.enabled').bind(actor.owner,actor.notificationId,body.enabled?1:0).run()
+  return response({ok:true})
+ }
+ if(body.action==='room-notification'){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='direct'||typeof body.muted!=='boolean')return response({error:'Shaxsiy suhbat sozlamasi noto‘g‘ri.'},400)
+  await db.prepare('UPDATE community_room_members SET notification_muted=? WHERE room_id=? AND owner=?').bind(body.muted?1:0,detail.id,actor.owner).run()
+  return response({ok:true})
+ }
  if(body.action==='discovery-setting'){
   if(typeof body.enabled!=='boolean')return response({error:'Sozlama noto‘g‘ri.'},400)
   const alias=typeof body.alias==='string'&&body.alias.trim()?validateChatText(body.alias,40):aliasFor(actor.owner)
@@ -262,7 +290,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const recent=await db.prepare('SELECT COUNT(*) n FROM community_intro_requests WHERE sender=? AND created_at>=?').bind(actor.owner,now-86400000).first<{n:number}>()
   if((recent?.n??0)>=5)return response({error:'Bir kunda 5 ta suhbat taklifi yuborish mumkin.'},429)
   const id=crypto.randomUUID()
-  await db.prepare("INSERT INTO community_intro_requests(id,pair,sender,recipient,status,created_at,updated_at) VALUES(?,?,?,?,'pending',?,?) ON CONFLICT(pair) DO UPDATE SET id=excluded.id,sender=excluded.sender,recipient=excluded.recipient,status='pending',room=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at WHERE community_intro_requests.updated_at<=? AND community_intro_requests.status<>'pending'").bind(id,pair,actor.owner,target.owner,now,now,now-week).run()
+  const sentRequest=await db.prepare("INSERT INTO community_intro_requests(id,pair,sender,recipient,status,created_at,updated_at) VALUES(?,?,?,?,'pending',?,?) ON CONFLICT(pair) DO UPDATE SET id=excluded.id,sender=excluded.sender,recipient=excluded.recipient,status='pending',room=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at WHERE community_intro_requests.updated_at<=? AND community_intro_requests.status<>'pending'").bind(id,pair,actor.owner,target.owner,now,now,now-week).run()
+  if(sentRequest.meta.changes)await notifyChat(db,target.owner,actor.owner,'invite',now,onNotify)
   return response({ok:true,status:'pending'})
  }
  if(body.action==='intro-answer'){
@@ -281,6 +310,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    db.prepare('INSERT INTO community_room_members(room_id,owner,joined_at,member_token) SELECT id,?,?,? FROM community_rooms WHERE id=?').bind(req.recipient,now,crypto.randomUUID().replace(/-/g,''),id),
    db.prepare("UPDATE community_intro_requests SET status='accepted',room=?,updated_at=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM community_rooms WHERE id=?)").bind(id,now,req.id,id)
   ])
+  if(created.meta.changes)await notifyChat(db,req.sender,actor.owner,'accepted',now,onNotify,id)
   return created.meta.changes?response({ok:true,status:'accepted',room:id}):response({error:'Taklif yakunlangan yoki xona chegarasi to‘lgan.'},409)
  }
  if(body.action==='favorite-room'){
@@ -461,6 +491,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
     SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM community_messages WHERE owner=? AND created_at>?)
     AND (SELECT COUNT(*) FROM community_messages WHERE owner=? AND created_at>?)<8`).bind(id,body.room,actor.owner,alias,text,now,sticker?'sticker':document?'document':'text',fileName,replyId,actor.owner,now-4000,actor.owner,now-60000).run()
   if(!saved.meta.changes)return response({error:'Biroz kutib, qayta yuboring.'},429)
+  if(onNotify&&roomId(body.room)){const peer=await db.prepare("SELECT m.owner FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE r.id=? AND r.kind='direct' AND r.closed=0 AND m.owner<>? LIMIT 1").bind(body.room,actor.owner).first<{owner:string}>();if(peer)await notifyChat(db,peer.owner,actor.owner,'message',now,onNotify,body.room)}
   return response({ok:true,id},201)
  }
  const id=body.id

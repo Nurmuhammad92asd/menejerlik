@@ -16,6 +16,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0010_class_activities.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0011_chat_productivity.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0012_chat_discovery.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0013_chat_notifications.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -436,4 +437,37 @@ test('declined invitations cannot be immediately resent; contact blocks stop dis
  assert.equal((await (await get(db,a,'view=people')).json()).items.length,0)
  assert.equal((await post(db,a,{action:'intro-send',token})).status,403)
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_rooms').get().n,0)
+})
+
+test('private bot notifications require opt-in, do not reveal message content, and are throttled',async()=>{
+ const {db,sql}=database();const logs=[];const notify=(...args)=>logs.push(args)
+ const aa={...a,notificationId:'10001'},bb={...b,notificationId:'10002'}
+ const action=(actor,body)=>communityChatApi(new Request('https://test/api',{method:'POST',body:JSON.stringify(body)}),db,actor,undefined,notify)
+ const room=await (await action(aa,{action:'create-room',kind:'direct',title:'Suhbat'})).json();await action(bb,{action:'join-room',invite:room.invite})
+ assert.equal((await action(aa,{action:'send',room:room.id,text:'Salom'})).status,201);assert.equal(logs.length,0)
+ assert.equal((await action(bb,{action:'notification-setting',enabled:true,notificationId:'99999'})).status,200)
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ await action(aa,{action:'send',room:room.id,text:'Maxfiy matn'})
+ assert.deepEqual(logs,[['10002','message',room.id]])
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ await action(aa,{action:'send',room:room.id,text:'Yana'});assert.equal(logs.length,1)
+ sql.prepare('UPDATE community_chat_notifications SET last_sent_at=0').run()
+ await action(bb,{action:'room-notification',room:room.id,muted:true})
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ await action(aa,{action:'send',room:room.id,text:'Yana boshqa'});assert.equal(logs.length,1)
+ assert.equal((await (await get(db,bb,'view=notification-settings')).json()).enabled,true)
+ assert.equal((await (await get(db,bb,'view=notification-settings')).json()).telegram_id,undefined)
+ await action(bb,{action:'notification-setting',enabled:false});assert.equal((await (await get(db,bb,'view=notification-settings')).json()).enabled,false)
+})
+test('invitation notification fires only once and accepted invitation notifies opted-in sender',async()=>{
+ const {db}=database();const logs=[];const notify=(...args)=>logs.push(args)
+ const aa={...a,notificationId:'10001'},bb={...b,notificationId:'10002'}
+ const action=(actor,body)=>communityChatApi(new Request('https://test/api',{method:'POST',body:JSON.stringify(body)}),db,actor,undefined,notify)
+ await action(aa,{action:'notification-setting',enabled:true});await action(bb,{action:'notification-setting',enabled:true})
+ await action(bb,{action:'discovery-setting',enabled:true,alias:'Bilimdon B'})
+ const token=(await (await get(db,aa,'view=people')).json()).items[0].token
+ await action(aa,{action:'intro-send',token});await action(aa,{action:'intro-send',token});assert.deepEqual(logs,[['10002','invite',undefined]])
+ const id=(await (await get(db,bb,'view=requests')).json()).items[0].id
+ const accepted=await (await action(bb,{action:'intro-answer',id,decision:'accept'})).json()
+ assert.deepEqual(logs[1],['10001','accepted',accepted.room])
 })

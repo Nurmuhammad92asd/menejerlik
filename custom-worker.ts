@@ -5906,9 +5906,13 @@ export default {
         const owner=await pisaOwner('community:'+String(user.id),env.TELEGRAM_BOT_TOKEN)
         const adminId=env.MARKET_ADMIN_TELEGRAM_ID||env.AI_ADMIN_TELEGRAM_ID;
         const admin=String(user.id)===adminId
-        return await communityChatApi(request,env.DB,{owner,admin},()=>{
+        return await communityChatApi(request,env.DB,{owner,admin,notificationId:String(user.id)},()=>{
           if(!adminId||!/^\d+$/.test(adminId))return
           ctx.waitUntil(sendMessage(env,adminId,'🛡 <b>Bilim Chat: yangi shikoyat</b>\n\nXabar avtomatik bloklanmadi. Shikoyatni ko‘rib chiqib, qaror qabul qiling.',{inline_keyboard:[[{text:'Shikoyatni ko‘rish',web_app:{url:MINI_APP_URL+'?section=chat&moderation=1'}}]]}).catch(()=>console.error('Chat report notification failed')))
+        },(recipient,kind,room)=>{
+          const text=kind==='message'?'💬 Bilim Chat: yangi shaxsiy xabar bor.':kind==='invite'?'👋 Bilim Chat: sizga suhbat taklifi kelgan.':'✅ Bilim Chat: suhbat taklifingiz qabul qilindi.';
+          const url=MINI_APP_URL+'?section=chat'+(room?'&room='+encodeURIComponent(room):'&requests=1');
+          ctx.waitUntil(sendMessage(env,recipient,text,{inline_keyboard:[[{text:'Bilim Chatni ochish',web_app:{url}}]]}).catch(()=>console.error('Chat notification failed')))
         })
       }catch(error){console.error('Community chat failed',error);return json({error:'Chat vaqtincha mavjud emas.'},503)}
     }
