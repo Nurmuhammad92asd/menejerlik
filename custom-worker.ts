@@ -5890,7 +5890,13 @@ export default {
         await ensureGroupSettings(env);await ensureGroupMath(env);
         const auth=getInitData(request)?await authenticateMiniAppUser(request,env):null;
         if(getInitData(request)&&!auth)return json({success:false,error:"Telegram seansi eskirgan. Botni qayta oching."},401);
-        return await combinedRanking(request,env.DB,auth?String(auth.user.id):null);
+        return await combinedRanking(request,env.DB,auth?String(auth.user.id):null,auth?.access.phoneVerified?async(ids)=>{
+          if(!ids.length)return {};
+          const owners=await Promise.all(ids.map(id=>pisaOwner('community:'+id,env.TELEGRAM_BOT_TOKEN)));
+          const rows=(await env.DB.prepare('SELECT owner,token FROM community_discovery WHERE enabled=1 AND owner IN ('+owners.map(()=>'?').join(',')+')').bind(...owners).all<{owner:string;token:string}>()).results??[];
+          const tokens=new Map(rows.map(row=>[row.owner,row.token]));
+          return Object.fromEntries(ids.flatMap((id,i)=>tokens.has(owners[i])?[[id,tokens.get(owners[i])!]]:[]));
+        }:undefined);
       }catch(error){console.error("Combined ranking request failed",error);return json({success:false,error:"Reyting vaqtincha mavjud emas."},503)}
     }
     if(url.pathname==="/api/community-chat"){

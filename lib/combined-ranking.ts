@@ -36,7 +36,7 @@ type Row={telegram_id:string;display_name:string|null;xp:number;tests_count:numb
 function format(r:Row){
  return {id:'rank-'+r.rank,rank:r.rank,name:shortName(r.display_name),xp:Number(r.xp),level:r.xp>=5000?6:r.xp>=3000?5:r.xp>=1800?4:r.xp>=1000?3:r.xp>=500?2:1,tests:Number(r.tests_count),groupTests:Number(r.group_tests),appTests:Number(r.app_tests),bestScore:Number(r.best_score),totalCorrect:Number(r.total_correct),totalQuestions:Number(r.total_questions),average:r.total_questions?Math.round(r.total_correct*100/r.total_questions):0}
 }
-export async function combinedRanking(request:Request,db:D1Database,owner:string|null){
+export async function combinedRanking(request:Request,db:D1Database,owner:string|null,resolveChatTargets?:(ids:string[])=>Promise<Record<string,string>>){
  const u=new URL(request.url),period=u.searchParams.get('period')??'all',direction=u.searchParams.get('direction')??'all'
  if(!PERIODS.includes(period)||!DIRECTIONS.includes(direction))return Response.json({success:false,error:'Noto‘g‘ri filtr'},{status:400})
  const page=Math.max(1,Math.min(100000,Math.floor(Number(u.searchParams.get('page'))||1))),size=30
@@ -65,6 +65,8 @@ export async function combinedRanking(request:Request,db:D1Database,owner:string
  ) SELECT * FROM ranked WHERE rank BETWEEN ? AND ? OR telegram_id=? OR rank=1 ORDER BY rank`
  const rows=(await db.prepare(query).bind(since,...ids,(page-1)*size+1,page*size,owner??'').all<Row>()).results??[]
  const totalUsers=Number(rows[0]?.population??0),my=owner?rows.find(r=>r.telegram_id===owner):undefined
- return Response.json({success:true,ranking:rows.filter(r=>r.rank>=(page-1)*size+1&&r.rank<=page*size).map(format),totalUsers,groupUsers:Number(rows[0]?.group_users??0),appUsers:Number(rows[0]?.app_users??0),page,pageSize:size,totalPages:Math.max(1,Math.ceil(totalUsers/size)),me:my?{...format(my),totalUsers}:null,xpToNextRank:my?Math.max(0,Number(my.previous_xp??my.xp)-my.xp):0,updatedAt:Date.now()},{headers:{'Cache-Control':'no-store'}})
+ const pageRows=rows.filter(r=>r.rank>=(page-1)*size+1&&r.rank<=page*size)
+ const targets=resolveChatTargets?await resolveChatTargets(pageRows.filter(r=>r.telegram_id!==owner).map(r=>r.telegram_id)):{}
+ return Response.json({success:true,ranking:pageRows.map(r=>({...format(r),chatTarget:targets[r.telegram_id]??null})),totalUsers,groupUsers:Number(rows[0]?.group_users??0),appUsers:Number(rows[0]?.app_users??0),page,pageSize:size,totalPages:Math.max(1,Math.ceil(totalUsers/size)),me:my?{...format(my),totalUsers}:null,xpToNextRank:my?Math.max(0,Number(my.previous_xp??my.xp)-my.xp):0,updatedAt:Date.now()},{headers:{'Cache-Control':'no-store'}})
 }
 

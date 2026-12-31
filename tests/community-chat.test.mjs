@@ -15,6 +15,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0009_chat_engagement.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0010_class_activities.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0011_chat_productivity.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0012_chat_discovery.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -397,4 +398,42 @@ test('grades and feedback are private, owner-only, and stale grading cannot over
  await submit('Yangi javob');assert.equal((await list(b)).myScore,null)
  // Explicit stale version fails even after the answer changed.
  assert.equal((await post(db,a,{...grade,version:s.at-100})).status,409)
+})
+
+test('discoverable people are opt-in, pseudonymous and only accepted invitations create private chat',async()=>{
+ const {db,sql}=database()
+ assert.equal((await (await get(db,a,'view=people')).json()).items.length,0)
+ assert.equal((await post(db,b,{action:'discovery-setting',enabled:true,alias:'Bilimdon B'})).status,200)
+ const people=(await (await get(db,a,'view=people')).json()).items
+ assert.equal(people.length,1);assert.equal(people[0].alias,'Bilimdon B');assert.equal(people[0].owner,undefined)
+ const token=people[0].token
+ assert.equal((await post(db,a,{action:'intro-send',token})).status,200)
+ assert.equal((await post(db,a,{action:'intro-send',token})).status,200)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_rooms').get().n,0)
+ const incoming=(await (await get(db,b,'view=requests')).json()).items[0]
+ assert.equal(incoming.outgoing,0);assert.equal(incoming.status,'pending')
+ assert.equal((await (await get(db,b,'view=directory')).json()).invitations,1)
+ assert.equal((await (await get(db,c,'view=requests')).json()).items.length,0)
+ assert.equal((await post(db,a,{action:'intro-answer',id:incoming.id,decision:'accept'})).status,403)
+ assert.equal((await post(db,c,{action:'intro-answer',id:incoming.id,decision:'accept'})).status,404)
+ const accepted=await (await post(db,b,{action:'intro-answer',id:incoming.id,decision:'accept'})).json()
+ assert.equal(accepted.status,'accepted');assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_room_members WHERE room_id=?').get(accepted.room).n,2)
+ assert.equal((await get(db,c,'room='+accepted.room)).status,403)
+ assert.equal((await post(db,a,{action:'send',room:accepted.room,text:'Salom'})).status,201)
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id===accepted.room).title,'Bilimdon B')
+ assert.equal((await (await post(db,a,{action:'intro-send',token})).json()).room,accepted.room)
+ await post(db,b,{action:'discovery-setting',enabled:false,alias:'Bilimdon B'})
+ assert.equal((await (await get(db,c,'view=people')).json()).items.length,0)
+ assert.equal((await post(db,c,{action:'intro-send',token})).status,403)
+})
+test('declined invitations cannot be immediately resent; contact blocks stop discovery and invites',async()=>{
+ const {db,sql}=database();await post(db,b,{action:'discovery-setting',enabled:true,alias:'Bilimdon B'})
+ const token=(await (await get(db,a,'view=people')).json()).items[0].token
+ await post(db,a,{action:'intro-send',token});const pending=(await (await get(db,b,'view=requests')).json()).items[0]
+ assert.equal((await post(db,b,{action:'intro-answer',id:pending.id,decision:'decline'})).status,200)
+ assert.equal((await post(db,a,{action:'intro-send',token})).status,429)
+ const msg=await (await post(db,a,{action:'send',room:'study',text:'Salom'})).json();await post(db,b,{action:'block',id:msg.id})
+ assert.equal((await (await get(db,a,'view=people')).json()).items.length,0)
+ assert.equal((await post(db,a,{action:'intro-send',token})).status,403)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_rooms').get().n,0)
 })

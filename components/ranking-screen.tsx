@@ -6,9 +6,12 @@ import {
   useState,
   useRef,
 } from 'react'
+import dynamic from 'next/dynamic'
+const CommunityChat=dynamic(()=>import('@/components/community-chat'),{loading:()=> <div className="platform-card p-4" role="status">Chat yuklanmoqda…</div>})
 
 import {
   ArrowLeft,
+  MessageCircle,
   Crown,
   Medal,
   RefreshCw,
@@ -23,6 +26,7 @@ import { getInitData } from '@/lib/telegram'
 
 type RankingUser = {
   rank: number
+  chatTarget?:string|null
   id: string
   name: string
   username?: string | null
@@ -89,6 +93,7 @@ export function RankingScreen({
   onSchoolRanking,
   sector,
 }: Props) {
+  const [chatContact,setChatContact]=useState<{token:string;alias:string}|null>(null)
   const [data, setData] =
     useState<RankingResponse | null>(null)
 
@@ -170,6 +175,7 @@ export function RankingScreen({
   const topThree =
     page===1?ranking.slice(0, 3):[]
 
+  if(chatContact)return <CommunityChat onBack={()=>setChatContact(null)} initialContact={chatContact}/>
   return (
     <div className="flex flex-col gap-5 pb-6">
 
@@ -433,6 +439,7 @@ export function RankingScreen({
                       <RankingRow
                         key={user.id}
                         user={user}
+                        onChat={()=>{if(user.chatTarget)setChatContact({token:user.chatTarget,alias:user.name})}}
                         currentUserId={
                           data?.me?.id
                         }
@@ -654,8 +661,10 @@ function MyPosition({
 function RankingRow({
   user,
   currentUserId,
+  onChat,
 }: {
   user: RankingUser
+  onChat:()=>void
   currentUserId?: string
 }) {
   const isMe =
@@ -724,7 +733,7 @@ function RankingRow({
           {' · '}
 
           {user.tests} ta test · {user.totalCorrect}/{user.totalQuestions} to‘g‘ri
-        </p><p className="text-xs text-muted-foreground">Guruh: {user.groupTests??0} · Ilova: {user.appTests??0} · {user.average}%</p>
+        </p>{!isMe&&user.chatTarget&&<button type="button" className="mt-1 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold text-primary" onClick={onChat}><MessageCircle className="size-3.5"/> Xabar yozish</button>}<p className="text-xs text-muted-foreground">Guruh: {user.groupTests??0} · Ilova: {user.appTests??0} · {user.average}%</p>
 
       </div>
 
