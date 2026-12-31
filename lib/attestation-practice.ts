@@ -1,5 +1,6 @@
 import { ATTESTATION_SCENARIOS } from './attestation-scenarios'
 import { expandBank } from './bank-expansion'
+import { MTT_PDF_GROUPS } from './mtt-pdf-bank'
 import { MTT_UPLOADED_BANK, MTT_UPLOADED_KEY } from './mtt-uploaded-bank'
 import type { Question } from './quiz-data'
 import { GROUP_MATH_BANK } from './group-math-bank'
@@ -439,6 +440,11 @@ export function attestationBank(id:string):AttQuestion[]{
  if(id==='mtt-tarbiyachi'){
   const norm=(s:string)=>s.toLowerCase().replace(/[’‘ʻʼ']/g,"'").replace(/\s+/g,' ').trim()
   const seen=new Set(bank.map(item=>norm(item.question)))
+  MTT_PDF_GROUPS.forEach(group=>group.rows.forEach(([n,stem,...rest])=>{
+   const options=rest.slice(0,4) as string[],answer=Number(rest[4])
+   if(answer<0||answer>3||options.length!==4||new Set(options).size!==4||seen.has(norm(stem)))return
+   seen.add(norm(stem));bank.push(q('mtt-tarbiyachi-pdf-'+group.id+'-'+n,stem,options,answer,'Taqdim etilgan qo‘llanma kaliti: '+options[answer]+'. Manba: '+group.source+'. Rasmiy imtihon kaliti emas.',group.part))
+  }))
   MTT_UPLOADED_BANK.forEach(([stem,...options],i)=>{
    const answer='ABCD'.indexOf(MTT_UPLOADED_KEY[i]??'-')
    if(answer<0||options.length!==4||new Set(options).size!==4||seen.has(norm(stem)))return
@@ -454,7 +460,7 @@ export function createAttestationQuestions(id:string,size:30|50=30,part?:Attesta
  const [a,b,c]=part?part==='specialty'?[30,0,0]:part==='standard'?[0,30,0]:[0,0,30]:size===50?[35,5,10]:[21,3,6]
  if(spec.length<a||standard.length<b||skill.length<c)return []
  // keep stages explicit; shuffle the variant options for every attempt
- const uploaded=spec.filter(q=>q.id.startsWith('mtt-tarbiyachi-uploaded-')),original=spec.filter(q=>!q.id.startsWith('mtt-tarbiyachi-uploaded-'))
+ const uploaded=spec.filter(q=>(q.id.startsWith('mtt-tarbiyachi-uploaded-')||q.id.startsWith('mtt-tarbiyachi-pdf-'))),original=spec.filter(q=>!(q.id.startsWith('mtt-tarbiyachi-uploaded-')||q.id.startsWith('mtt-tarbiyachi-pdf-')))
  const take=id==='mtt-tarbiyachi'&&uploaded.length&&original.length?Math.min(uploaded.length,Math.floor(a/2)):0
  const specialtySelection=take?shuffle([...uploaded.slice(0,take),...original.slice(0,a-take)]):spec.slice(0,a)
  return [...specialtySelection,...standard.slice(0,b),...skill.slice(0,c)].map(item=>{

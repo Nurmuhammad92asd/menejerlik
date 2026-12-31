@@ -1,40 +1,27 @@
 'use client'
-import { useState } from 'react'
-import { MTT_UPLOADED_BANK } from '@/lib/mtt-uploaded-bank'
+import {useState} from 'react'
+import {MTT_UPLOADED_BANK} from '@/lib/mtt-uploaded-bank'
+import {MTT_PDF_GROUPS,MTT_PDF_TOTAL,type MttPdfRow,type MttPdfGroup} from '@/lib/mtt-pdf-bank'
+import {QuizProgress,QuizNavigator} from '@/components/quiz-ui'
 
 const PAGE_SIZE=30
-const total=MTT_UPLOADED_BANK.length
-const rounds=Math.ceil(total/PAGE_SIZE)
-
+const groups:MttPdfGroup[]=[...MTT_PDF_GROUPS,{id:'old',title:'Avvalgi 400 savol',source:'Avvalgi yuklangan test bazasi · tasdiqlanmagan kalit',part:'specialty',rows:MTT_UPLOADED_BANK.map(([s,a,b,c,d],i):MttPdfRow=>[i+1,s,a,b,c,d,-1])}]
+type Item={number:number;question:string;options:string[];answer:number}
+function makeItem(row:MttPdfRow):Item{
+ const [number,question,a,b,c,d,answer]=row
+ const variants=[a,b,c,d].map((text,index)=>({text,index}))
+ for(let i=variants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[variants[i],variants[j]]=[variants[j],variants[i]]}
+ return {number,question,options:variants.map(v=>v.text),answer:variants.findIndex(v=>v.index===answer)}
+}
 export default function MttUploadedPractice({onBack}:{onBack:()=>void}){
- const [round,setRound]=useState<number|null>(null)
- const [answers,setAnswers]=useState<Record<number,number>>({})
- const [index,setIndex]=useState(0)
- const [done,setDone]=useState(false)
- const start=(r:number)=>{setRound(r);setAnswers({});setIndex(0);setDone(false)}
- const offset=(round??0)*PAGE_SIZE
- const size=Math.min(PAGE_SIZE,total-offset)
- const current=MTT_UPLOADED_BANK[offset+index]
- const answered=Object.keys(answers).length
- const back=()=>{if(round!==null){setRound(null);setDone(false)}else onBack()}
+ const [groupId,setGroupId]=useState(''),[round,setRound]=useState<number|null>(null),[items,setItems]=useState<Item[]>([]),[answers,setAnswers]=useState<Record<number,number>>({}),[index,setIndex]=useState(0),[done,setDone]=useState(false)
+ const group=groups.find(g=>g.id===groupId),current=items[index],size=items.length,answered=Object.keys(answers).length
+ const assessed=items.filter(q=>q.answer>=0).length,correct=items.filter((q,i)=>q.answer>=0&&answers[i]===q.answer).length
+ const start=(r:number)=>{if(!group)return;setRound(r);setItems(group.rows.slice(r*PAGE_SIZE,(r+1)*PAGE_SIZE).map(makeItem));setAnswers({});setIndex(0);setDone(false)}
+ const back=()=>{if(round!==null){if(!done&&answered&&!confirm('Mashqdan chiqasizmi? Javoblar saqlanmaydi.'))return;setRound(null);setItems([]);setDone(false)}else if(group){setGroupId('')}else onBack()}
  return <section className="flex flex-col gap-4">
   <button type="button" className="self-start rounded-xl border px-4 py-2 text-sm font-semibold" onClick={back}>← Orqaga</button>
-  <header className="brand-hero p-5">
-   <p className="text-xs hero-muted">MTT · Tarbiyachi</p>
-   <h1 className="mt-1 text-2xl font-bold">400 savollik test bazasi</h1>
-   <p className="mt-2 text-sm hero-muted">Javob kaliti tasdiqlanmaguncha mustaqil mashq; ball va reyting hisoblanmaydi.</p>
-  </header>
-  {round===null?<div className="grid gap-2 sm:grid-cols-2">{Array.from({length:rounds},(_,r)=><button key={r} type="button" onClick={()=>start(r)} className="platform-card p-4 text-left hover:border-primary"><span className="font-semibold">{r+1}-to‘plam</span><p className="mt-1 text-xs text-muted-foreground">{r*PAGE_SIZE+1}–{Math.min((r+1)*PAGE_SIZE,total)}-savollar</p></button>)}</div>:done?<div className="platform-card p-5">
-   <h2 className="text-lg font-bold">Mashq yakunlandi</h2>
-   <p className="mt-2 text-sm">Siz {size} savoldan {answered} tasiga javob berdingiz.</p>
-   <p className="mt-2 text-sm text-muted-foreground">To‘g‘ri javoblar belgilanmaganligi sababli natija baholanmadi va reytingga qo‘shilmadi.</p>
-   <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="rounded-xl border px-4 py-2 text-sm font-semibold" onClick={()=>{setDone(false);setIndex(0)}}>Javoblarni ko‘rib chiqish</button>{round+1<rounds&&<button type="button" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>start(round+1)}>Keyingi to‘plam</button>}</div>
-  </div>:<div className="platform-card p-4">
-   <div className="flex justify-between text-xs font-semibold"><span>{round+1}-to‘plam · {answered}/{size} javob</span><span>{offset+index+1}/{total}</span></div>
-   <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{width:answered/size*100+'%'}}/></div>
-   <p className="mt-4 text-lg font-semibold">{current[0]}</p>
-   <div className="mt-4 grid gap-2">{current.slice(1).map((option,i)=><button key={i} type="button" aria-pressed={answers[index]===i} onClick={()=>setAnswers(a=>({...a,[index]:i}))} className={'rounded-xl border p-3 text-left text-sm '+(answers[index]===i?'border-primary bg-accent':'border-border')}>{String.fromCharCode(65+i)}. {option}</button>)}</div>
-   <div className="mt-4 flex justify-between gap-2"><button type="button" disabled={index===0} onClick={()=>setIndex(i=>i-1)} className="rounded-xl border px-4 py-2 text-sm disabled:opacity-40">Oldingi</button>{index+1===size?<button type="button" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>setDone(true)}>Yakunlash</button>:<button type="button" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>setIndex(i=>i+1)}>Keyingi</button>}</div>
-  </div>}
+  <header className="brand-hero p-5"><p className="text-xs hero-muted">MTT · Tarbiyachi</p><h1 className="mt-1 text-2xl font-bold">{group?.title??'Mavzuli testlar'}</h1><p className="mt-2 text-sm hero-muted">{group?group.source:MTT_PDF_TOTAL+' ta yangi savol · avvalgi 400 savol ham saqlangan'}</p></header>
+  {!group?<div className="grid gap-2 sm:grid-cols-2">{groups.map(g=><button key={g.id} type="button" onClick={()=>setGroupId(g.id)} className="platform-card platform-card-button p-4 text-left"><span className="font-semibold">{g.title}</span><p className="mt-1 text-xs text-muted-foreground">{g.rows.length} ta savol · {Math.ceil(g.rows.length/PAGE_SIZE)} to‘plam</p><p className="mt-1 text-xs text-muted-foreground">{g.rows.filter(r=>r[6]>=0).length} ta javob kalitli</p></button>)}</div>:round===null?<><p className="text-xs text-muted-foreground">PDFdagi kalit asosida shaxsiy mashq. Rasmiy imtihon natijasi emas, reytingga qo‘shilmaydi. Kalitsiz savollar baholanmaydi.</p><div className="grid gap-2 sm:grid-cols-2">{Array.from({length:Math.ceil(group.rows.length/PAGE_SIZE)},(_,r)=><button key={r} type="button" className="platform-card p-4 text-left" onClick={()=>start(r)}><strong>{r+1}-to‘plam</strong><p className="mt-1 text-xs text-muted-foreground">{r*PAGE_SIZE+1}–{Math.min((r+1)*PAGE_SIZE,group.rows.length)}-savollar</p></button>)}</div></>:done?<><div className="platform-card p-5"><h2 className="text-lg font-bold">Mashq yakunlandi</h2><p className="mt-2 text-sm">{answered}/{size} javob berildi</p>{assessed>0?<><p className="mt-2 text-3xl font-bold text-primary">{correct}/{assessed} · {Math.round(correct/assessed*100)}%</p><p className="text-xs text-muted-foreground">Faqat kalitli savollar baholandi.</p></>:<p className="mt-2 text-sm text-muted-foreground">Bu to‘plam baholanmaydi: ishonchli kalit yo‘q.</p>}{assessed<size&&<p className="mt-2 text-xs text-muted-foreground">{size-assessed} ta savol baholanmadi.</p>}<button type="button" className="mt-3 rounded-xl border px-4 py-2" onClick={()=>start(round)}>Qayta ishlash</button>{(round+1)*PAGE_SIZE<group.rows.length&&<button type="button" className="mt-3 ml-2 rounded-xl bg-primary px-4 py-2 text-primary-foreground" onClick={()=>start(round+1)}>Keyingi to‘plam</button>}</div><div className="platform-card p-4"><h2 className="font-bold">Javoblar tahlili</h2>{items.map((q,i)=><details key={i} className="border-t py-3"><summary className={'cursor-pointer text-sm '+(q.answer<0?'text-muted-foreground':answers[i]===q.answer?'text-emerald-600':'text-rose-600')}>{i+1}. {q.question}</summary><p className="mt-2 text-sm">Siz: {q.options[answers[i]]??'Javobsiz'}</p><p className="mt-1 text-sm font-semibold">{q.answer<0?'Kalit tekshirilmagan': 'PDF kaliti: '+q.options[q.answer]}</p></details>)}</div></>:current&&<><div className="platform-card p-4"><QuizProgress index={index} total={size} answered={answered} label={group.title}/><p className="mt-4 text-lg font-semibold whitespace-pre-line">{current.question}</p><div className="mt-4 grid gap-2">{current.options.map((option,i)=><button key={i} type="button" aria-pressed={answers[index]===i} onClick={()=>setAnswers(a=>({...a,[index]:i}))} className={'inner-option '+(answers[index]===i?'inner-option-selected':'')}><span className="inner-option-letter">{String.fromCharCode(65+i)}</span><span className="min-w-0 flex-1 whitespace-pre-line break-words">{option}</span></button>)}</div><div className="mt-4 flex gap-2"><button type="button" disabled={index===0} onClick={()=>setIndex(i=>i-1)} className="flex-1 rounded-xl border p-3 disabled:opacity-40">Oldingi</button><button type="button" className="flex-1 rounded-xl bg-primary p-3 font-semibold text-primary-foreground" onClick={()=>index===size-1?setDone(true):setIndex(i=>i+1)}>{index===size-1?'Yakunlash':'Keyingi'}</button></div></div><div className="platform-card p-4"><QuizNavigator index={index} answered={items.map((_,i)=>answers[i]!==undefined)} onChange={setIndex}/><button type="button" className="mt-3 w-full rounded-xl border p-3" onClick={()=>setDone(true)}>Testni yakunlash ({answered}/{size})</button></div></>}
  </section>
 }
