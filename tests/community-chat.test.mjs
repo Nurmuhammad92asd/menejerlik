@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {communityChatApi,validateChatText,purgeCommunityChat,meetingLink} from '../lib/community-chat.ts'
+import {communityChatApi,validateChatText,purgeCommunityChat,meetingLink,CHAT_STICKERS} from '../lib/community-chat.ts'
 import {personalPanel,personalPanelKeyboard,personalPeriod,ownPrivateChat} from '../lib/bot-personal-panel.ts'
 function database(){
  const sql=new DatabaseSync(':memory:')
@@ -268,4 +268,19 @@ test('classroom names are owner-managed, scoped, reversible and never leak into 
  await post(db,b,{action:'send',room:'study',text:'Umumiy'});assert.equal((await (await get(db,a)).json()).items[0].alias,'Bilimdon BBBB2222')
  assert.equal((await post(db,a,{action:'rename-member',room:room.id,token,name:''})).status,200)
  assert.equal((await (await get(db,a,'room='+room.id)).json()).items[0].alias,'Bilimdon BBBB2222')
+})
+
+test('all 72 stickers are accepted and client catalog matches server validation',async()=>{
+ const {db,sql}=database()
+ const ui=readFileSync(new URL('../components/community-chat.tsx',import.meta.url),'utf8')
+ const groups=JSON.parse(ui.match(/const stickerGroups=(.*) as const/)[1])
+ assert.deepEqual(groups.flatMap(g=>g.slice(1)),[...CHAT_STICKERS]);assert.equal(new Set(CHAT_STICKERS).size,72)
+ for(const sticker of CHAT_STICKERS){
+  const result=await post(db,a,{action:'send',room:'study',kind:'sticker',text:sticker});assert.equal(result.status,201,sticker)
+  const id=(await result.json()).id
+  const msg=await (await get(db,b,'room=study&message='+id)).json()
+  assert.equal(msg.items[0].body,sticker);assert.equal(msg.items[0].kind,'sticker')
+  sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-120000,id)
+ }
+ assert.equal((await post(db,a,{action:'send',room:'study',kind:'sticker',text:'Not a sticker'})).status,400)
 })

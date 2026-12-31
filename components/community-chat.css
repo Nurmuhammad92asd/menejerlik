@@ -162,3 +162,12 @@
 .bc-search-result{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid var(--bc-line);border-radius:12px;background:transparent;color:inherit;padding:12px;cursor:pointer;min-width:0}.bc-search-result>span{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.bc-search-result small{font-size:11px;opacity:.7}.bc-search-result p{margin:0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .bc-members{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto}.bc-member{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--bc-line)}.bc-member>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.bc-member small{opacity:.7;font-size:11px}.bc-member .bc-danger-button{font-size:11px;padding:7px}
 @media(max-width:440px){.bc-chat-head{gap:5px}.bc-chat-head .bc-icon-button{width:34px;min-width:34px}.bc-pin-banner,.bc-history{padding-inline:9px}}
+
+.bc-swipeable{position:relative;touch-action:pan-y}
+.bc-swipeable .bc-bubble{transition:transform .15s ease;will-change:transform}
+.bc-swipe-indicator{position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--bc-panel);color:var(--bc-muted);border:1px solid var(--bc-line);pointer-events:none}
+.bc-swipe-indicator[data-side="left"]{left:4px}.bc-swipe-indicator[data-side="right"]{right:4px}
+.bc-swipe-indicator[data-ready="true"]{background:var(--bc-accent);color:var(--bc-accent-text);border-color:var(--bc-accent)}
+.bc-sticker-picker{min-width:0}.bc-sticker-tabs{display:flex;overflow-x:auto;gap:5px;padding:2px 0 5px;scrollbar-width:thin}
+.bc-sticker-tabs button{background:var(--bc-surface);color:var(--bc-muted);border:1px solid var(--bc-line);border-radius:20px;padding:6px 10px;white-space:nowrap;font-size:11px;font-weight:650;flex:none}
+.bc-sticker-tabs button[data-active="true"]{background:var(--bc-accent);color:var(--bc-accent-text);border-color:var(--bc-accent)}

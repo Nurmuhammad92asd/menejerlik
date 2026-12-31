@@ -1,7 +1,7 @@
 // Shared education discussion rooms. Identity stays server-side; private rooms require a shared invite.
 export const CHAT_ROOMS=['study','school','preschool','technical'] as const
 type Room=typeof CHAT_ROOMS[number]
-export const CHAT_STICKERS=['👏','🎉','👍','💡','📚','✅','🏆','😊','🤔','🙌','⭐','💯'] as const
+export const CHAT_STICKERS=["👏","🎉","👍","💡","📚","✅","🏆","😊","🤔","🙌","⭐","💯","😀","😄","😂","🥳","😍","😎","🤩","😉","😇","😅","😮","😴","📝","✏️","📖","📐","🔬","🧪","🧬","🌍","💻","🧮","🎓","🎨","🔥","🚀","💪","🎯","🥇","🏅","🌟","✨","🎁","💎","🤝","🫶","❤️","💙","💚","💛","❗","❓","💬","🔔","📌","⏰","📅","✔️","🌈","☀️","🌙","☁️","🌻","🌷","🍀","🌿","🐱","🐶","🦋","🐝"] as const
 type PrivateRoom={id:string;kind:'class'|'direct';title:string;owner:string;invite:string;meeting_url:string|null;meeting_at:number|null}
 const roomId=(value:unknown):value is string=>typeof value==='string'&&/^r-[a-f0-9]{32}$/.test(value)
 async function memberRoom(db:D1Database,id:string,owner:string){
