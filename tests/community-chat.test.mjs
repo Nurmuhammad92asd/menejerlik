@@ -2,11 +2,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {communityChatApi,validateChatText,purgeCommunityChat} from '../lib/community-chat.ts'
+import {communityChatApi,validateChatText,purgeCommunityChat,meetingLink} from '../lib/community-chat.ts'
 import {personalPanel,personalPanelKeyboard,personalPeriod,ownPrivateChat} from '../lib/bot-personal-panel.ts'
 function database(){
  const sql=new DatabaseSync(':memory:')
  sql.exec(readFileSync(new URL('../migrations/0003_community_chat.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0004_classroom_chat.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -61,4 +62,54 @@ test('private panel guards identity and shows authentic numbers, escapes HTML',(
  assert.match(personalPanel(summary,'30',true),/40%/)
  assert.match(personalPanel({...summary,total:0,items:[],accuracy:null},'all'),/Hozircha/)
  assert.ok(personalPanelKeyboard('7','https://test').inline_keyboard.flat().some(x=>x.callback_data==='pm:results:30'))
+})
+
+test('invite-only rooms, private two-person cap and access isolation',async()=>{
+ const {db}=database()
+ const direct=await (await post(db,a,{action:'create-room',kind:'direct',title:'Hamkasb bilan suhbat'})).json()
+ assert.match(direct.invite,/^[a-f0-9]{32}$/)
+ assert.equal((await get(db,b,'room='+direct.id)).status,403)
+ assert.equal((await post(db,b,{action:'join-room',invite:direct.invite})).status,200)
+ assert.equal((await post(db,c,{action:'join-room',invite:direct.invite})).status,409)
+ assert.equal((await get(db,b,'room='+direct.id)).status,200)
+ assert.equal((await post(db,c,{action:'send',room:direct.id,text:'Salom'})).status,403)
+ const sent=await (await post(db,a,{action:'send',room:direct.id,text:'👍',kind:'sticker'})).json()
+ const data=await (await get(db,b,'room='+direct.id)).json()
+ assert.equal(data.items[0].kind,'sticker');assert.equal(data.items[0].body,'👍')
+ assert.equal(data.room.invite,null)
+ const list=await (await get(db,a,'view=rooms')).json();assert.equal(list.rooms[0].own,1)
+ assert.equal((await post(db,c,{action:'report',id:sent.id})).status,404)
+ assert.equal((await post(db,b,{action:'leave-room',room:direct.id})).status,200)
+ assert.equal((await get(db,a,'room='+direct.id)).status,403)
+ assert.equal((await post(db,c,{action:'join-room',invite:direct.invite})).status,404)
+})
+test('classrooms support rotating invite and owner-only Zoom/Meet meeting links',async()=>{
+ const {db}=database()
+ const created=await (await post(db,a,{action:'create-room',kind:'class',title:'7-A sinf'})).json()
+ assert.equal((await post(db,b,{action:'join-room',invite:created.invite})).status,200)
+ const rotated=await (await post(db,a,{action:'rotate-invite',room:created.id})).json()
+ assert.equal((await post(db,c,{action:'join-room',invite:created.invite})).status,404)
+ assert.equal((await post(db,c,{action:'join-room',invite:rotated.invite})).status,200)
+ assert.equal((await post(db,b,{action:'meeting',room:created.id,url:'https://zoom.us/j/12345678',at:null})).status,403)
+ assert.equal((await post(db,a,{action:'meeting',room:created.id,url:'https://zoom.us.evil.example/j/12345678',at:null})).status,400)
+ assert.equal((await post(db,a,{action:'meeting',room:created.id,url:'https://us02web.zoom.us/j/12345678?pwd=abc',at:Date.now()+3600000})).status,200)
+ const detail=(await (await get(db,c,'room='+created.id)).json()).room
+ assert.match(detail.meetingUrl,/^https:\/\/us02web\.zoom\.us/)
+ assert.equal(meetingLink('https://meet.google.com/abc-defg-hij'),'https://meet.google.com/abc-defg-hij')
+ assert.equal(meetingLink('https://zoom.us@evil.example/j/123'),null)
+ const msg=await (await post(db,b,{action:'send',room:created.id,text:'Sinfdagi savol'})).json()
+ assert.equal((await post(db,c,{action:'kick',id:msg.id})).status,403)
+ assert.equal((await post(db,a,{action:'kick',id:msg.id})).status,200)
+ assert.equal((await get(db,b,'room='+created.id)).status,403)
+ assert.equal((await post(db,b,{action:'join-room',invite:rotated.invite})).status,404)
+})
+
+test('small TXT attachments are exchanged only within permitted rooms',async()=>{
+ const {db}=database()
+ const result=await post(db,a,{action:'send',room:'study',kind:'document',filename:'dars.txt',text:'Dars rejasi\nBirinchi mavzu'})
+ assert.equal(result.status,201)
+ const item=(await (await get(db,b)).json()).items[0]
+ assert.equal(item.kind,'document'); assert.equal(item.filename,'dars.txt'); assert.match(item.body,/Dars rejasi/)
+ assert.equal((await post(db,b,{action:'send',room:'study',kind:'document',filename:'virus.exe',text:'hello'})).status,400)
+ assert.equal((await post(db,b,{action:'send',room:'study',kind:'document',filename:'aloqa.txt',text:'+998 90 123 45 67'})).status,400)
 })
