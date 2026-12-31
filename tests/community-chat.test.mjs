@@ -12,6 +12,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0006_chat_workspace.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0007_chat_room_tools.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0008_classroom_member_names.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0009_chat_engagement.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -283,4 +284,37 @@ test('all 72 stickers are accepted and client catalog matches server validation'
   sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-120000,id)
  }
  assert.equal((await post(db,a,{action:'send',room:'study',kind:'sticker',text:'Not a sticker'})).status,400)
+})
+
+test('reactions are idempotent, replaceable, and saved messages stay private',async()=>{
+ const {db,sql}=database();const message=await (await post(db,a,{action:'send',room:'study',text:'Muhim mavzu'})).json()
+ const reaction=(actor,emoji)=>post(db,actor,{action:'react',id:message.id,emoji})
+ assert.equal((await reaction(b,'👍')).status,200);await reaction(b,'👍');await reaction(c,'👍')
+ const item=async actor=>(await (await get(db,actor)).json()).items[0]
+ assert.deepEqual((await item(b)).reactions,[{emoji:'👍',count:2,mine:1}])
+ assert.equal((await item(a)).reactions[0].mine,0)
+ await reaction(b,'❤️');assert.equal((await item(a)).reactions.length,2)
+ await reaction(b,null);assert.equal((await item(a)).reactions[0].count,1)
+ assert.equal((await reaction(b,'invalid')).status,400)
+ assert.equal((await post(db,b,{action:'save',id:message.id,enabled:true})).status,200)
+ assert.equal((await item(b)).saved,true);assert.equal((await item(a)).saved,false)
+ assert.equal((await (await get(db,b,'view=saved')).json()).items.length,1)
+ assert.equal((await (await get(db,c,'view=saved')).json()).items.length,0)
+ await post(db,b,{action:'mute',id:message.id});assert.equal((await (await get(db,b,'view=saved')).json()).items.length,0)
+ assert.equal((await reaction(b,'👍')).status,404)
+ await post(db,b,{action:'save',id:message.id,enabled:false});assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_saved_messages').get().n,0)
+})
+test('announcement mode is owner-only, enforced server side and allows safe reactions',async()=>{
+ const {db}=database();const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Sinf'})).json();await post(db,b,{action:'join-room',invite:room.invite})
+ assert.equal((await post(db,b,{action:'room-mode',room:room.id,enabled:true})).status,403)
+ assert.equal((await post(db,a,{action:'room-mode',room:room.id,enabled:true})).status,200)
+ const detail=await (await get(db,b,'room='+room.id)).json();assert.equal(detail.canSend,false);assert.equal(detail.canReact,true)
+ assert.equal((await post(db,b,{action:'send',room:room.id,text:'Savol'})).status,403)
+ const sent=await (await post(db,a,{action:'send',room:room.id,text:'E’lon'})).json()
+ assert.equal((await post(db,b,{action:'react',id:sent.id,emoji:'✅'})).status,200)
+ assert.equal((await post(db,c,{action:'react',id:sent.id,emoji:'✅'})).status,404)
+ assert.equal((await post(db,admin,{action:'save',id:sent.id,enabled:true})).status,404)
+ await post(db,b,{action:'save',id:sent.id,enabled:true});assert.equal((await (await get(db,b,'view=saved')).json()).items.length,1)
+ await post(db,a,{action:'room-mode',room:room.id,enabled:false});assert.equal((await (await get(db,b,'room='+room.id)).json()).canSend,true)
+ await post(db,b,{action:'leave-room',room:room.id});assert.equal((await (await get(db,b,'view=saved')).json()).items.length,0)
 })

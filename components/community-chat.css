@@ -171,3 +171,9 @@
 .bc-sticker-picker{min-width:0}.bc-sticker-tabs{display:flex;overflow-x:auto;gap:5px;padding:2px 0 5px;scrollbar-width:thin}
 .bc-sticker-tabs button{background:var(--bc-surface);color:var(--bc-muted);border:1px solid var(--bc-line);border-radius:20px;padding:6px 10px;white-space:nowrap;font-size:11px;font-weight:650;flex:none}
 .bc-sticker-tabs button[data-active="true"]{background:var(--bc-accent);color:var(--bc-accent-text);border-color:var(--bc-accent)}
+
+.bc-reaction-row,.bc-quick-reactions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:5px 0}
+.bc-reaction-row button,.bc-quick-reactions button{display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:16px;border:1px solid var(--bc-line);background:var(--bc-surface);color:var(--bc-ink);font-size:15px;padding:3px 8px;min-height:27px}
+.bc-quick-reactions{padding:5px 0 9px}.bc-quick-reactions button{font-size:22px;min-width:38px;min-height:38px;padding:4px}
+.bc-reaction-row button[data-mine="true"],.bc-quick-reactions button[data-mine="true"]{border-color:var(--bc-accent);background:color-mix(in srgb,var(--bc-accent) 14%,var(--bc-panel))}
+.bc-reaction-row small{font-size:11px;font-weight:700}.bc-side-footer{flex-wrap:wrap}
