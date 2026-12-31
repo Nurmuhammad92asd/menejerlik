@@ -4,6 +4,7 @@ type Room=typeof CHAT_ROOMS[number]
 export const CHAT_STICKERS=["👏","🎉","👍","💡","📚","✅","🏆","😊","🤔","🙌","⭐","💯","😀","😄","😂","🥳","😍","😎","🤩","😉","😇","😅","😮","😴","📝","✏️","📖","📐","🔬","🧪","🧬","🌍","💻","🧮","🎓","🎨","🔥","🚀","💪","🎯","🥇","🏅","🌟","✨","🎁","💎","🤝","🫶","❤️","💙","💚","💛","❗","❓","💬","🔔","📌","⏰","📅","✔️","🌈","☀️","🌙","☁️","🌻","🌷","🍀","🌿","🐱","🐶","🦋","🐝"] as const
 export const CHAT_REACTIONS=['👍','❤️','👏','🔥','😂','🤔','🎉','✅'] as const
 type PrivateRoom={id:string;kind:'class'|'direct';title:string;owner:string;invite:string;meeting_url:string|null;meeting_at:number|null;announce_only:number}
+function normalizeInvite(value:unknown){if(typeof value!=='string')return '';const code=value.trim().toLowerCase();return /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(code)?code.replace(/-/g,''):code}
 const roomId=(value:unknown):value is string=>typeof value==='string'&&/^r-[a-f0-9]{32}$/.test(value)
 async function memberRoom(db:D1Database,id:string,owner:string){
  return db.prepare(`SELECT r.* FROM community_rooms r JOIN community_room_members m ON m.room_id=r.id WHERE r.id=? AND m.owner=? AND r.closed=0`).bind(id,owner).first<PrivateRoom>()
@@ -486,17 +487,32 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(!created.meta.changes)return response({error:'15 ta xona chegarasiga yetdingiz.'},429)
   return response({ok:true,id,invite},201)
  }
+ if(body.action==='invite-lookup'){
+  const invite=normalizeInvite(body.invite)
+  if(!/^[a-f0-9]{32}$/.test(invite))return response({error:'Taklif kodini to‘g‘ri kiriting.'},400)
+  const target=await db.prepare(`SELECT r.id,r.kind,r.title,r.owner,
+    EXISTS(SELECT 1 FROM community_room_members m WHERE m.room_id=r.id AND m.owner=?) member,
+    (SELECT COUNT(*) FROM community_room_members m WHERE m.room_id=r.id) members
+    FROM community_rooms r WHERE r.invite=? AND r.closed=0`).bind(actor.owner,invite).first<{id:string;kind:'class'|'direct';title:string;owner:string;member:number;members:number}>()
+  if(!target)return response({error:'Taklif kodi yaroqsiz yoki almashtirilgan.'},404)
+  if(!target.member){
+   if(target.kind==='direct'&&await db.prepare("SELECT 1 FROM community_contact_settings WHERE mode='block' AND ((owner=? AND target=?) OR (owner=? AND target=?))").bind(actor.owner,target.owner,target.owner,actor.owner).first())return response({error:'Taklif orqali qo‘shilish imkoni yo‘q.'},404)
+   const rooms=await db.prepare('SELECT COUNT(*) n FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE m.owner=? AND r.closed=0').bind(actor.owner).first<{n:number}>()
+   if(await suspension(db,actor.owner,now)||(rooms?.n??0)>=100||target.members>=(target.kind==='direct'?2:100))return response({error:'Xonaga qo‘shilish imkoni yo‘q.'},409)
+  }
+  return response({room:{title:target.title,kind:target.kind,member:!!target.member,...(target.member?{id:target.id}:{})}})
+ }
  if(body.action==='join-room'){
-  const invite=typeof body.invite==='string'?body.invite.trim().toLowerCase():''
+  const invite=normalizeInvite(body.invite)
   if(!/^[a-f0-9]{32}$/.test(invite))return response({error:'Taklif kodini to‘g‘ri kiriting.'},400)
   const target=await db.prepare('SELECT * FROM community_rooms WHERE invite=? AND closed=0').bind(invite).first<PrivateRoom>()
   if(!target)return response({error:'Taklif kodi yaroqsiz.'},404)
   if(await memberRoom(db,target.id,actor.owner))return response({ok:true,id:target.id})
   const result=await db.prepare(`INSERT OR IGNORE INTO community_room_members(room_id,owner,joined_at,member_token)
-   SELECT r.id,?,?,? FROM community_rooms r WHERE r.id=? AND r.closed=0
+   SELECT r.id,?,?,? FROM community_rooms r WHERE r.id=? AND r.invite=? AND r.closed=0
    AND (SELECT COUNT(*) FROM community_room_members m WHERE m.room_id=r.id)<CASE WHEN r.kind='direct' THEN 2 ELSE 100 END
    AND (r.kind<>'direct' OR NOT EXISTS(SELECT 1 FROM community_contact_settings b WHERE b.mode='block' AND ((b.owner=r.owner AND b.target=?) OR (b.owner=? AND b.target=r.owner))))
-   AND (SELECT COUNT(*) FROM community_room_members m JOIN community_rooms x ON x.id=m.room_id WHERE m.owner=? AND x.closed=0)<100`).bind(actor.owner,now,crypto.randomUUID().replace(/-/g,''),target.id,actor.owner,actor.owner,actor.owner).run()
+   AND (SELECT COUNT(*) FROM community_room_members m JOIN community_rooms x ON x.id=m.room_id WHERE m.owner=? AND x.closed=0)<100`).bind(actor.owner,now,crypto.randomUUID().replace(/-/g,''),target.id,invite,actor.owner,actor.owner,actor.owner).run()
   if(!result.meta.changes)return response({error:'Xona to‘lgan yoki qo‘shilish cheklangan.'},409)
   return response({ok:true,id:target.id})
  }
