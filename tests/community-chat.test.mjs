@@ -14,6 +14,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0008_classroom_member_names.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0009_chat_engagement.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0010_class_activities.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0011_chat_productivity.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -358,4 +359,42 @@ test('direct read receipts require mutual consent and only apply to new messages
  const items=async()=>(await (await get(db,a,'room='+room.id)).json()).items
  assert.equal((await items()).find(m=>m.id===first.id).seen,false);assert.equal((await items()).find(m=>m.id===second.id).seen,true)
  await post(db,b,{action:'receipt-setting',room:room.id,enabled:false});assert.equal((await items()).find(m=>m.id===second.id).seen,false)
+})
+
+test('favorites are private and available rooms are sorted first',async()=>{
+ const {db}=database()
+ assert.equal((await post(db,a,{action:'favorite-room',room:'technical',enabled:true})).status,200)
+ const dir=async actor=>(await (await get(db,actor,'view=directory')).json()).rooms
+ assert.equal((await dir(a))[0].id,'technical');assert.equal((await dir(a))[0].favorite,1)
+ assert.equal((await dir(b)).find(r=>r.id==='technical').favorite,0)
+ const room=await (await post(db,b,{action:'create-room',kind:'class',title:'Sinf'})).json()
+ assert.equal((await post(db,a,{action:'favorite-room',room:room.id,enabled:true})).status,403)
+ await post(db,a,{action:'favorite-room',room:'technical',enabled:false});assert.equal((await dir(a)).find(r=>r.id==='technical').favorite,0)
+})
+test('typing indicators expire, honor privacy and stay within the room',async()=>{
+ const {db,sql}=database();const room=await (await post(db,a,{action:'create-room',kind:'direct',title:'Suhbat'})).json();await post(db,b,{action:'join-room',invite:room.invite})
+ assert.equal((await post(db,b,{action:'typing',room:room.id})).status,200)
+ const names=async actor=>(await (await get(db,actor,'view=typing&room='+room.id)).json()).names
+ assert.deepEqual(await names(a),['Bilimdon BBBB2222']);assert.deepEqual(await names(b),[])
+ assert.equal((await get(db,c,'view=typing&room='+room.id)).status,403)
+ await post(db,b,{action:'typing-setting',room:room.id,enabled:false});await post(db,b,{action:'typing',room:room.id});assert.deepEqual(await names(a),[])
+ await post(db,b,{action:'typing-setting',room:room.id,enabled:true});await post(db,b,{action:'typing',room:room.id});assert.equal((await names(a)).length,1)
+ sql.prepare('UPDATE community_typing SET expires_at=?').run(Date.now()-1);assert.deepEqual(await names(a),[])
+})
+test('grades and feedback are private, owner-only, and stale grading cannot overwrite changed answers',async()=>{
+ const {db,sql}=database();const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Sinf'})).json();await post(db,b,{action:'join-room',invite:room.invite});await post(db,c,{action:'join-room',invite:room.invite})
+ const p=await (await post(db,a,{action:'activity-create',room:room.id,kind:'assignment',title:'Masala'})).json()
+ const submit=answer=>post(db,b,{action:'activity-submit',room:room.id,id:p.id,answer})
+ await submit('Javob')
+ const list=async actor=>(await (await get(db,actor,'view=activities&room='+room.id)).json()).items[0]
+ const s=(await (await get(db,a,'view=submissions&room='+room.id+'&activity='+p.id)).json()).items[0]
+ const grade={action:'activity-grade',room:room.id,id:p.id,token:s.token,version:s.at,score:95,feedback:'Barakalla'}
+ assert.equal((await post(db,b,grade)).status,403)
+ assert.equal((await post(db,a,{...grade,score:101})).status,400)
+ assert.equal((await post(db,a,grade)).status,200)
+ assert.equal((await list(b)).myScore,95);assert.equal((await list(b)).myFeedback,'Barakalla');assert.equal((await list(c)).myScore,null)
+ sql.prepare('UPDATE community_activity_responses SET updated_at=?').run(s.at-100)
+ await submit('Yangi javob');assert.equal((await list(b)).myScore,null)
+ // Explicit stale version fails even after the answer changed.
+ assert.equal((await post(db,a,{...grade,version:s.at-100})).status,409)
 })
