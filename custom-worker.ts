@@ -5898,8 +5898,12 @@ export default {
         const init=getInitData(request),user=init?await validateTelegramInitData(init,env.TELEGRAM_BOT_TOKEN):null;
         if(!user||user.is_bot||!(await getAccessStatus(env,user.id)).phoneVerified)return json({error:'Chat uchun @topmenejerbot orqali telefon raqamingizni tasdiqlang.'},401)
         const owner=await pisaOwner('community:'+String(user.id),env.TELEGRAM_BOT_TOKEN)
-        const admin=String(user.id)===(env.MARKET_ADMIN_TELEGRAM_ID||env.AI_ADMIN_TELEGRAM_ID)
-        return await communityChatApi(request,env.DB,{owner,admin})
+        const adminId=env.MARKET_ADMIN_TELEGRAM_ID||env.AI_ADMIN_TELEGRAM_ID;
+        const admin=String(user.id)===adminId
+        return await communityChatApi(request,env.DB,{owner,admin},()=>{
+          if(!adminId||!/^\d+$/.test(adminId))return
+          ctx.waitUntil(sendMessage(env,adminId,'🛡 <b>Bilim Chat: yangi shikoyat</b>\n\nXabar avtomatik bloklanmadi. Shikoyatni ko‘rib chiqib, qaror qabul qiling.',{inline_keyboard:[[{text:'Shikoyatni ko‘rish',web_app:{url:MINI_APP_URL+'?section=chat&moderation=1'}}]]}).catch(()=>console.error('Chat report notification failed')))
+        })
       }catch(error){console.error('Community chat failed',error);return json({error:'Chat vaqtincha mavjud emas.'},503)}
     }
     if(url.pathname==="/api/market"){

@@ -22,7 +22,15 @@ const publicRoom=(value:unknown):value is Room=>typeof value==='string'&&(CHAT_R
 async function permittedRoom(db:D1Database,channel:unknown,owner:string){
  return publicRoom(channel)||(roomId(channel)&&!!await memberRoom(db,channel,owner))
 }
-const week=7*86400000
+const week=7*86400000,reviewRetention=30*86400000
+const reportReasons=['spam','abuse','unsafe','personal-info','other'] as const
+const aliasFor=(owner:string)=>'Bilimdon '+owner.slice(0,8).toUpperCase()
+async function suspension(db:D1Database,owner:string,now:number){return (await db.prepare('SELECT until_at FROM community_chat_suspensions WHERE owner=? AND until_at>?').bind(owner,now).first<{until_at:number}>())?.until_at??null}
+async function directBlocked(db:D1Database,channel:unknown,owner:string){
+ if(!roomId(channel))return false
+ const result=await db.prepare(`SELECT 1 blocked FROM community_rooms r JOIN community_room_members m ON m.room_id=r.id JOIN community_contact_settings s ON ((s.owner=? AND s.target=m.owner) OR (s.owner=m.owner AND s.target=?)) WHERE r.id=? AND r.kind='direct' AND m.owner<>? AND s.mode='block' LIMIT 1`).bind(owner,owner,channel,owner).first()
+ return !!result
+}
 export function validateChatText(value:unknown,max=500){
  if(typeof value!=='string')return null
  const text=value.normalize('NFKC').replace(/[\p{Cf}\p{Cc}]/gu,' ').replace(/\s+/g,' ').trim()
@@ -33,15 +41,30 @@ export function validateChatText(value:unknown,max=500){
 }
 export async function purgeCommunityChat(db:D1Database){
  const before=Date.now()-week
- // Remove reports first, then expired messages in one atomic batch.
- await db.batch([db.prepare('DELETE FROM community_reports WHERE message_id IN (SELECT id FROM community_messages WHERE created_at<?)').bind(before),db.prepare('DELETE FROM community_messages WHERE created_at<?').bind(before)])
+ // Preserve pending reports for up to 30 days; ordinary chat history stays seven days.
+ const expired="created_at<? AND (created_at<? OR NOT EXISTS(SELECT 1 FROM community_report_tickets t WHERE t.message_id=community_messages.id AND t.status='pending'))"
+ await db.batch([
+  db.prepare('DELETE FROM community_reports WHERE message_id IN (SELECT id FROM community_messages WHERE '+expired+')').bind(before,Date.now()-reviewRetention),
+  db.prepare('DELETE FROM community_messages WHERE '+expired).bind(before,Date.now()-reviewRetention),
+  db.prepare('DELETE FROM community_report_tickets WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_report_tickets.message_id)'),
+  db.prepare('DELETE FROM community_chat_suspensions WHERE until_at<=?').bind(Date.now())
+ ])
 }
-type Row={id:string;room:string;alias:string;body:string;created_at:number;mine:number;reports?:number;kind?:string;attachment_name?:string|null}
-function show(row:Row){return {id:row.id,room:row.room,alias:row.alias,body:row.body,at:row.created_at,mine:!!row.mine,reports:row.reports,kind:row.kind??'text',filename:row.attachment_name??null}}
-export async function communityChatApi(request:Request,db:D1Database,actor:Actor|null){
+type Row={id:string;room:string;alias:string;body:string;created_at:number;mine:number;reports?:number;kind?:string;attachment_name?:string|null;report_status?:string|null;reasons?:string|null}
+function show(row:Row){return {id:row.id,room:row.room,alias:row.alias,body:row.body,at:row.created_at,mine:!!row.mine,reports:row.reports,kind:row.kind??'text',filename:row.attachment_name??null,reportStatus:row.report_status??null,reasons:row.reasons??null}}
+export async function communityChatApi(request:Request,db:D1Database,actor:Actor|null,onNewReport?:()=>void){
  if(!actor)return response({error:'Chat uchun Telegram telefon raqamingizni tasdiqlang.'},401)
  const url=new URL(request.url),now=Date.now()
  if(request.method==='GET'){
+  if(url.searchParams.get('view')==='contacts'){
+   const rows=(await db.prepare('SELECT id,target,mode FROM community_contact_settings WHERE owner=? ORDER BY created_at DESC LIMIT 200').bind(actor.owner).all<{id:string;target:string;mode:string}>()).results??[]
+   return response({contacts:rows.map(r=>({id:r.id,alias:aliasFor(r.target),mode:r.mode}))})
+  }
+  if(url.searchParams.get('view')==='suspensions'){
+   if(!actor.admin)return response({error:'Ruxsat yo‘q.'},403)
+   const rows=(await db.prepare('SELECT id,alias,until_at FROM community_chat_suspensions WHERE until_at>? ORDER BY until_at DESC LIMIT 100').bind(now).all()).results??[]
+   return response({suspensions:rows})
+  }
   if(url.searchParams.get('view')==='rooms'){
    const rows=(await db.prepare(`SELECT r.id,r.kind,r.title,r.owner=? AS own,CASE WHEN r.owner=? THEN r.invite ELSE NULL END invite,r.meeting_url,r.meeting_at,
     (SELECT COUNT(*) FROM community_room_members n WHERE n.room_id=r.id) members
@@ -50,24 +73,40 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   }
   if(url.searchParams.get('view')==='reports'){
    if(!actor.admin)return response({error:'Ruxsat yo‘q.'},403)
-   const rows=(await db.prepare(`SELECT m.id,m.room,m.alias,m.body,m.created_at,m.kind,m.attachment_name,0 mine,COUNT(r.reporter) reports
-     FROM community_messages m JOIN community_reports r ON r.message_id=m.id WHERE m.created_at>=? GROUP BY m.id ORDER BY reports DESC,m.created_at DESC LIMIT 50`).bind(now-week).all<Row>()).results??[]
+   const resolved=url.searchParams.get('status')==='resolved'
+   const rows=(await db.prepare(`SELECT m.id,m.room,m.alias,m.body,m.created_at,m.kind,m.attachment_name,0 mine,COUNT(r.reporter) reports,t.status report_status,GROUP_CONCAT(DISTINCT r.reason) reasons
+     FROM community_messages m JOIN community_reports r ON r.message_id=m.id JOIN community_report_tickets t ON t.message_id=m.id
+     WHERE m.created_at>=? AND (CASE WHEN ?=1 THEN t.status<>'pending' ELSE t.status='pending' END)
+     GROUP BY m.id ORDER BY t.created_at ASC LIMIT 50`).bind(now-reviewRetention,resolved?1:0).all<Row>()).results??[]
    return response({items:rows.map(show),admin:true})
   }
   const channel=url.searchParams.get('room')??'study'
   if(!await permittedRoom(db,channel,actor.owner))return response({error:'Xona topilmadi yoki siz a’zo emassiz.'},403)
-  const rows=(await db.prepare(`SELECT m.id,m.room,m.alias,m.body,m.created_at,m.kind,m.attachment_name,m.owner=? mine FROM community_messages m
+  const rows=(await db.prepare(`SELECT m.id,m.room,m.alias,m.body,m.created_at,m.kind,m.attachment_name,m.owner=? mine,
+    (SELECT t.status FROM community_reports r JOIN community_report_tickets t ON t.message_id=r.message_id WHERE r.reporter=? AND r.message_id=m.id) report_status FROM community_messages m
     WHERE m.room=? AND m.created_at>=? AND m.hidden=0
-    AND NOT EXISTS(SELECT 1 FROM community_blocks b WHERE b.owner=? AND b.blocked=m.owner)
-    AND NOT EXISTS(SELECT 1 FROM community_reports r WHERE r.reporter=? AND r.message_id=m.id)
-    ORDER BY m.created_at DESC,m.id DESC LIMIT 50`).bind(actor.owner,channel,now-week,actor.owner,actor.owner).all<Row>()).results??[]
+    AND NOT EXISTS(SELECT 1 FROM community_contact_settings b WHERE b.owner=? AND b.target=m.owner)
+    ORDER BY m.created_at DESC,m.id DESC LIMIT 50`).bind(actor.owner,actor.owner,channel,now-week,actor.owner).all<Row>()).results??[]
   const detail=roomId(channel)?await memberRoom(db,channel,actor.owner):null
-  return response({items:rows.reverse().map(show),admin:actor.admin,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at}:null})
+  const suspendedUntil=await suspension(db,actor.owner,now),blocked=await directBlocked(db,channel,actor.owner)
+  return response({items:rows.reverse().map(show),admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at}:null})
  }
  if(request.method!=='POST')return response({error:'Usul noto‘g‘ri.'},405)
  if(Number(request.headers.get('content-length')??0)>16000)return response({error:'Xabar juda uzun.'},413)
  let body: Record<string,unknown>
  try{const raw=await request.text();if(raw.length>16000)return response({error:'Xabar juda uzun.'},413);const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error();body=parsed}catch{return response({error:'Noto‘g‘ri so‘rov.'},400)}
+ if(body.action==='contact-update'){
+  if(typeof body.id!=='string'||!(/^[a-f0-9-]{32,36}$/i.test(body.id))||!['mute','block','none'].includes(String(body.mode)))return response({error:'Sozlama noto‘g‘ri.'},400)
+  const res=body.mode==='none'?await db.prepare('DELETE FROM community_contact_settings WHERE id=? AND owner=?').bind(body.id,actor.owner).run():await db.prepare('UPDATE community_contact_settings SET mode=? WHERE id=? AND owner=?').bind(body.mode,body.id,actor.owner).run()
+  return res.meta.changes?response({ok:true}):response({error:'Sozlama topilmadi.'},404)
+ }
+ if(body.action==='lift-suspension'){
+  if(!actor.admin)return response({error:'Ruxsat yo‘q.'},403)
+  if(typeof body.id!=='string')return response({error:'Cheklov topilmadi.'},400)
+  const res=await db.prepare('DELETE FROM community_chat_suspensions WHERE id=?').bind(body.id).run()
+  return res.meta.changes?response({ok:true}):response({error:'Cheklov topilmadi.'},404)
+ }
+ if(['send','create-room','join-room','meeting','rotate-invite'].includes(String(body.action))&&await suspension(db,actor.owner,now))return response({error:'Administrator chat yozish va xona boshqaruvini vaqtincha cheklagan.'},403)
  if(body.action==='create-room'){
   const kind=body.kind==='direct'?'direct':body.kind==='class'?'class':null
   const title=validateChatText(body.title)
@@ -90,7 +129,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const result=await db.prepare(`INSERT OR IGNORE INTO community_room_members(room_id,owner,joined_at)
    SELECT r.id,?,? FROM community_rooms r WHERE r.id=? AND r.closed=0
    AND (SELECT COUNT(*) FROM community_room_members m WHERE m.room_id=r.id)<CASE WHEN r.kind='direct' THEN 2 ELSE 100 END
-   AND NOT EXISTS(SELECT 1 FROM community_blocks b WHERE (b.owner=r.owner AND b.blocked=?) OR (b.owner=? AND b.blocked=r.owner))
+   AND (r.kind<>'direct' OR NOT EXISTS(SELECT 1 FROM community_contact_settings b WHERE b.mode='block' AND ((b.owner=r.owner AND b.target=?) OR (b.owner=? AND b.target=r.owner))))
    AND (SELECT COUNT(*) FROM community_room_members m JOIN community_rooms x ON x.id=m.room_id WHERE m.owner=? AND x.closed=0)<100`).bind(actor.owner,now,target.id,actor.owner,actor.owner,actor.owner).run()
   if(!result.meta.changes)return response({error:'Xona to‘lgan yoki qo‘shilish cheklangan.'},409)
   return response({ok:true,id:target.id})
@@ -120,6 +159,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
  }
  if(body.action==='send'){
   if(!await permittedRoom(db,body.room,actor.owner))return response({error:'Xona topilmadi yoki siz a’zo emassiz.'},403)
+  if(await directBlocked(db,body.room,actor.owner))return response({error:'Bu alohida suhbatda yozish cheklangan.'},403)
   const sticker=body.kind==='sticker'&&typeof body.text==='string'&&(CHAT_STICKERS as readonly string[]).includes(body.text)
   const document=body.kind==='document'
   const fileName=document&&typeof body.filename==='string'&&/^[\p{L}\p{N} _.-]{1,75}\.txt$/iu.test(body.filename)?body.filename:null
@@ -134,8 +174,23 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
  }
  const id=body.id
  if(typeof id!=='string'||!(/^[a-f0-9-]{36}$/i.test(id)))return response({error:'Xabar topilmadi.'},400)
- const target=await db.prepare('SELECT owner,room FROM community_messages WHERE id=? AND created_at>=?').bind(id,now-week).first<{owner:string;room:string}>()
+ const target=await db.prepare('SELECT owner,room,hidden FROM community_messages WHERE id=? AND created_at>=?').bind(id,now-(actor.admin&&body.action==='review-report'?reviewRetention:week)).first<{owner:string;room:string;hidden:number}>()
  if(!target||(!actor.admin&&!await permittedRoom(db,target.room,actor.owner)))return response({error:'Xabar topilmadi.'},404)
+ if(body.action==='review-report'){
+  if(!actor.admin)return response({error:'Ruxsat yo‘q.'},403)
+  const decision=String(body.decision)
+  if(!['dismissed','removed','suspended24','suspended7'].includes(decision))return response({error:'Qaror noto‘g‘ri.'},400)
+  const token=crypto.randomUUID()
+  const commands=[
+   db.prepare("UPDATE community_report_tickets SET status=?,reviewed_at=?,reviewed_by=?,decision_id=? WHERE message_id=? AND status='pending'").bind(decision,now,actor.owner,token,id)
+  ]
+  if(decision!=='dismissed')commands.push(db.prepare('UPDATE community_messages SET hidden=1 WHERE id=? AND EXISTS(SELECT 1 FROM community_report_tickets WHERE message_id=? AND decision_id=?)').bind(id,id,token))
+  if(decision==='suspended24'||decision==='suspended7')commands.push(db.prepare(`INSERT INTO community_chat_suspensions(id,owner,alias,until_at,created_at)
+    SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM community_report_tickets WHERE message_id=? AND decision_id=?)
+    ON CONFLICT(owner) DO UPDATE SET until_at=MAX(community_chat_suspensions.until_at,excluded.until_at),created_at=excluded.created_at`).bind(crypto.randomUUID(),target.owner,aliasFor(target.owner),now+(decision==='suspended24'?86400000:7*86400000),now,id,token))
+  const [result]=await db.batch(commands)
+  return result.meta.changes?response({ok:true}):response({error:'Shikoyat allaqachon ko‘rib chiqilgan yoki topilmadi.'},409)
+ }
  if(body.action==='kick'){
   const current=roomId(target.room)?await memberRoom(db,target.room,actor.owner):null
   if(!current||current.kind!=='class'||current.owner!==actor.owner||target.owner===actor.owner)return response({error:'Faqat sinf egasi boshqa a’zoni chiqarishi mumkin.'},403)
@@ -155,17 +210,19 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   return response({ok:true})
  }
  if(target.owner===actor.owner)return response({error:'O‘z xabaringizni o‘chirish mumkin.'},400)
- if(body.action==='block'){
-  await db.prepare('INSERT OR IGNORE INTO community_blocks(owner,blocked) VALUES(?,?)').bind(actor.owner,target.owner).run()
-  if(roomId(target.room)){const current=await memberRoom(db,target.room,actor.owner);if(current?.kind==='direct')await db.prepare('UPDATE community_rooms SET closed=1 WHERE id=?').bind(current.id).run()}
+ if(body.action==='block'||body.action==='mute'){
+  await db.prepare('INSERT INTO community_contact_settings(id,owner,target,mode,created_at) VALUES(?,?,?,?,?) ON CONFLICT(owner,target) DO UPDATE SET mode=excluded.mode,created_at=excluded.created_at').bind(crypto.randomUUID(),actor.owner,target.owner,body.action,now).run()
   return response({ok:true})
  }
  if(body.action==='report'){
-  await db.batch([
-   db.prepare('INSERT OR IGNORE INTO community_reports(message_id,reporter,created_at) VALUES(?,?,?)').bind(id,actor.owner,now),
-   db.prepare('UPDATE community_messages SET hidden=1 WHERE id=? AND (SELECT COUNT(*) FROM community_reports WHERE message_id=?)>=2').bind(id,id)
+  if(target.hidden)return response({error:'Xabar allaqachon yashirilgan.'},409)
+  const reason=(reportReasons as readonly string[]).includes(String(body.reason))?String(body.reason):'other'
+  const [saved,ticket]=await db.batch([
+   db.prepare("INSERT OR IGNORE INTO community_reports(message_id,reporter,created_at,reason) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM community_report_tickets WHERE message_id=? AND status<>'pending')").bind(id,actor.owner,now,reason,id),
+   db.prepare("INSERT OR IGNORE INTO community_report_tickets(message_id,created_at) SELECT ?,? WHERE EXISTS(SELECT 1 FROM community_reports WHERE message_id=?)").bind(id,now,id)
   ])
-  return response({ok:true})
+  if(ticket.meta.changes&&onNewReport){try{onNewReport()}catch{}}
+  return response({ok:true,duplicate:!saved.meta.changes,status:'submitted'})
  }
  return response({error:'Noto‘g‘ri amal.'},400)
 }
