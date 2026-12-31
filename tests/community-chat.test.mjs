@@ -11,6 +11,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0005_chat_review.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0006_chat_workspace.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0007_chat_room_tools.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0008_classroom_member_names.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -249,4 +250,22 @@ test('pin permissions and visibility follow room membership and moderation',asyn
  assert.equal((await (await get(db,c)).json()).pinned,null)
  await post(db,admin,{action:'pin',id:msg.id});sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-8*86400000,msg.id)
  await purgeCommunityChat(db);assert.equal((await (await get(db,c)).json()).pinned,null)
+})
+
+test('classroom names are owner-managed, scoped, reversible and never leak into moderation',async()=>{
+ const {db,sql}=database();const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Sinf'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const token=(await (await get(db,a,'view=members&room='+room.id)).json()).members.find(m=>!m.own).token
+ const msg=await (await post(db,b,{action:'send',room:room.id,text:'Salom'})).json()
+ assert.equal((await post(db,b,{action:'rename-member',room:room.id,token,name:'Ali'})).status,403)
+ assert.equal((await post(db,a,{action:'rename-member',room:room.id,token,name:'@kontakt'})).status,400)
+ assert.equal((await post(db,a,{action:'rename-member',room:room.id,token,name:'Ali'})).status,200)
+ assert.equal((await (await get(db,a,'room='+room.id)).json()).items[0].alias,'Ali')
+ assert.equal((await (await get(db,b,'view=members&room='+room.id)).json()).members.find(m=>m.own).alias,'Ali')
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id===room.id).latestAlias,'Ali')
+ await post(db,a,{action:'report',id:msg.id});assert.equal((await (await get(db,admin,'view=reports')).json()).items[0].alias,'Bilimdon BBBB2222')
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-5000)
+ await post(db,b,{action:'send',room:'study',text:'Umumiy'});assert.equal((await (await get(db,a)).json()).items[0].alias,'Bilimdon BBBB2222')
+ assert.equal((await post(db,a,{action:'rename-member',room:room.id,token,name:''})).status,200)
+ assert.equal((await (await get(db,a,'room='+room.id)).json()).items[0].alias,'Bilimdon BBBB2222')
 })
