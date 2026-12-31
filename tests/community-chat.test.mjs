@@ -17,6 +17,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0011_chat_productivity.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0012_chat_discovery.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0013_chat_notifications.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0014_chat_voice.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -470,4 +471,33 @@ test('invitation notification fires only once and accepted invitation notifies o
  const id=(await (await get(db,bb,'view=requests')).json()).items[0].id
  const accepted=await (await action(bb,{action:'intro-answer',id,decision:'accept'})).json()
  assert.deepEqual(logs[1],['10001','accepted',accepted.room])
+})
+
+test('voice messages require mutual consent and private authorized retrieval',async()=>{
+ const {db,sql}=database()
+ await post(db,b,{action:'discovery-setting',enabled:true,alias:'Bilimdon B'})
+ const token=(await (await get(db,a,'view=people')).json()).items[0].token
+ await post(db,a,{action:'intro-send',token})
+ const incoming=(await (await get(db,b,'view=requests')).json()).items[0]
+ const {room}=await (await post(db,b,{action:'intro-answer',id:incoming.id,decision:'accept'})).json()
+ const audio=btoa(String.fromCharCode(0x1a,0x45,0xdf,0xa3)+'x'.repeat(20))
+ const voice={action:'send',room,kind:'voice',audio,mime:'audio/webm',duration:3}
+ assert.equal((await post(db,a,voice)).status,403)
+ assert.equal((await post(db,a,{...voice,room:'study'})).status,403)
+ assert.equal((await post(db,a,{action:'voice-setting',room,enabled:true})).status,200)
+ assert.equal((await post(db,a,voice)).status,403)
+ assert.equal((await post(db,b,{action:'voice-setting',room,enabled:true})).status,200)
+ assert.equal((await post(db,a,{...voice,mime:'text/html'})).status,400)
+ assert.equal((await post(db,a,{...voice,duration:21})).status,400)
+ const sent=await post(db,a,voice);assert.equal(sent.status,201);const {id}=await sent.json()
+ const r=await get(db,b,'view=voice&id='+id);assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'audio/webm');assert.equal((await r.arrayBuffer()).byteLength,24)
+ assert.equal((await get(db,c,'view=voice&id='+id)).status,404)
+ assert.equal((await get(db,admin,'view=voice&id='+id)).status,404)
+ const list=await (await get(db,b,'room='+room)).json()
+ assert.equal(list.items[0].kind,'voice');assert.equal(list.items[0].body,'Ovozli xabar');assert.ok(!JSON.stringify(list).includes(audio))
+ assert.equal((await post(db,b,{action:'report',id,reason:'abuse'})).status,200)
+ assert.equal((await get(db,admin,'view=voice&id='+id)).status,200)
+ await post(db,b,{action:'voice-setting',room,enabled:false})
+ sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-5000,id)
+ assert.equal((await post(db,a,voice)).status,403)
 })

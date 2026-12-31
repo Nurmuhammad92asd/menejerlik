@@ -33,6 +33,13 @@ async function roomPinAllowed(db:D1Database,channel:unknown,actor:Actor){
 }
 const week=7*86400000,reviewRetention=30*86400000
 const activityRetention=30*86400000
+const MAX_VOICE_BYTES=128*1024
+const MAX_CHAT_BODY=180000
+const VOICE_MIMES=['audio/webm','audio/ogg','audio/mp4'] as const
+function voicePayload(data:unknown,mime:unknown,duration:unknown){
+ if(typeof mime!=='string'||!(VOICE_MIMES as readonly string[]).includes(mime)||typeof data!=='string'||data.length>Math.ceil(MAX_VOICE_BYTES/3)*4||data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(data)||typeof duration!=='number'||!Number.isFinite(duration)||duration<1||duration>20)return null
+ try{const raw=atob(data);if(raw.length<16||raw.length>MAX_VOICE_BYTES)return null;const valid=mime==='audio/webm'?raw.charCodeAt(0)===0x1a&&raw.charCodeAt(1)===0x45&&raw.charCodeAt(2)===0xdf&&raw.charCodeAt(3)===0xa3:mime==='audio/ogg'?raw.slice(0,4)==='OggS':raw.slice(4,8)==='ftyp';return valid?{data,mime,duration:Math.ceil(duration)}:null}catch{return null}
+}
 const reportReasons=['spam','abuse','unsafe','personal-info','other'] as const
 const aliasFor=(owner:string)=>'Bilimdon '+owner.slice(0,8).toUpperCase()
 async function suspension(db:D1Database,owner:string,now:number){return (await db.prepare('SELECT until_at FROM community_chat_suspensions WHERE owner=? AND until_at>?').bind(owner,now).first<{until_at:number}>())?.until_at??null}
@@ -58,6 +65,7 @@ export async function purgeCommunityChat(db:D1Database){
   db.prepare('DELETE FROM community_messages WHERE '+expired).bind(before,Date.now()-reviewRetention),
   db.prepare('DELETE FROM community_report_tickets WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_report_tickets.message_id)'),
   db.prepare('DELETE FROM community_chat_suspensions WHERE until_at<=?').bind(Date.now()),
+  db.prepare("DELETE FROM community_voice_clips WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_voice_clips.message_id AND (m.hidden=0 OR EXISTS(SELECT 1 FROM community_report_tickets t WHERE t.message_id=m.id AND t.status='pending')))"),
   db.prepare('DELETE FROM community_message_reactions WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_message_reactions.message_id AND m.hidden=0 AND m.created_at>=?)').bind(before),
   db.prepare("DELETE FROM community_intro_requests WHERE status<>'accepted' AND updated_at<?").bind(Date.now()-30*86400000),
   db.prepare('DELETE FROM community_typing WHERE expires_at<=?').bind(Date.now()),
@@ -84,6 +92,16 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
  if(!actor)return response({error:'Chat uchun Telegram telefon raqamingizni tasdiqlang.'},401)
  const url=new URL(request.url),now=Date.now()
  if(request.method==='GET'){
+  if(url.searchParams.get('view')==='voice'){
+   const id=url.searchParams.get('id')
+   if(typeof id!=='string'||!(/^[a-f0-9-]{36}$/i.test(id)))return response({error:'Ovozli xabar topilmadi.'},404)
+   const row=await db.prepare(`SELECT m.owner,m.room,m.hidden,m.created_at,v.mime,v.data FROM community_messages m JOIN community_voice_clips v ON v.message_id=m.id WHERE m.id=? AND m.kind='voice'`).bind(id).first<{owner:string;room:string;hidden:number;created_at:number;mime:string;data:string}>()
+   if(!row)return response({error:'Ovozli xabar topilmadi.'},404)
+   const memberAccess=!row.hidden&&row.created_at>=now-week&&await permittedRoom(db,row.room,actor.owner)&&!await db.prepare('SELECT 1 FROM community_contact_settings WHERE owner=? AND target=?').bind(actor.owner,row.owner).first()
+   const reportAccess=actor.admin&&row.created_at>=now-reviewRetention&&!!await db.prepare("SELECT 1 FROM community_report_tickets WHERE message_id=? AND status='pending'").bind(id).first()
+   if(!memberAccess&&!reportAccess)return response({error:'Ovozli xabar topilmadi.'},404)
+   return new Response(Uint8Array.from(atob(row.data),c=>c.charCodeAt(0)),{headers:{'Content-Type':row.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'inline'}})
+  }
   if(url.searchParams.get('view')==='notification-settings'){
    const row=await db.prepare('SELECT enabled FROM community_chat_notifications WHERE owner=?').bind(actor.owner).first<{enabled:number}>()
    return response({enabled:!!row?.enabled})
@@ -218,6 +236,11 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const pinned=await db.prepare(`SELECT m.id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.kind,CASE WHEN m.kind='document' THEN m.attachment_name ELSE SUBSTR(m.body,1,140) END body FROM community_room_pins p JOIN community_messages m ON m.id=p.message_id AND m.room=p.room
     WHERE p.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)`).bind(channel,now-week,actor.owner).first<{id:string;alias:string;kind:string;body:string}>()
   const announcementsOnly=!!detail?.announce_only&&detail.kind==='class'&&detail.owner!==actor.owner
+  let voiceEnabled=false,voiceMutual=false
+  if(detail?.kind==='direct'){
+   const voicePrefs=await db.prepare('SELECT COUNT(*) total,SUM(voice_enabled=1) enabled,MAX(CASE WHEN owner=? THEN voice_enabled ELSE 0 END) own FROM community_room_members WHERE room_id=?').bind(actor.owner,channel).first<{total:number;enabled:number;own:number}>()
+   voiceEnabled=!!voicePrefs?.own;voiceMutual=voicePrefs?.total===2&&voicePrefs?.enabled===2
+  }
   const notificationMuted=detail?!!(await db.prepare('SELECT notification_muted FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{notification_muted:number}>())?.notification_muted:false
   const typingEnabled=detail?!!(await db.prepare('SELECT typing_enabled FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{typing_enabled:number}>())?.typing_enabled:false
   let receiptsEnabled=false,receiptsMutual=false,seenAt=0,receiptSince=0
@@ -230,12 +253,12 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    }
   }
   const canPin=!suspendedUntil&&!blocked&&(publicRoom(channel)?actor.admin:!!detail&&(detail.kind==='direct'||detail.owner===actor.owner||actor.admin))
-  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,typingEnabled,notificationMuted,receiptsEnabled,receiptsMutual}:null})
+  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,typingEnabled,notificationMuted,voiceEnabled,voiceMutual,receiptsEnabled,receiptsMutual}:null})
  }
  if(request.method!=='POST')return response({error:'Usul noto‘g‘ri.'},405)
- if(Number(request.headers.get('content-length')??0)>16000)return response({error:'Xabar juda uzun.'},413)
+ if(Number(request.headers.get('content-length')??0)>MAX_CHAT_BODY)return response({error:'Xabar juda uzun.'},413)
  let body: Record<string,unknown>
- try{const raw=await request.text();if(raw.length>16000)return response({error:'Xabar juda uzun.'},413);const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error();body=parsed}catch{return response({error:'Noto‘g‘ri so‘rov.'},400)}
+ try{const raw=await request.text();if(raw.length>MAX_CHAT_BODY)return response({error:'Xabar juda uzun.'},413);const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error();if(raw.length>16000&&!(parsed.action==='send'&&parsed.kind==='voice'))return response({error:'Xabar juda uzun.'},413);body=parsed}catch{return response({error:'Noto‘g‘ri so‘rov.'},400)}
  if(body.action==='mark-read'){
   const at=Number(body.at)
   if(!await permittedRoom(db,body.room,actor.owner)||!Number.isSafeInteger(at)||at<=0||at>now)return response({error:'Xona yoki vaqt noto‘g‘ri.'},400)
@@ -257,6 +280,12 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
  if(body.action==='unpin'){
   if(!await roomPinAllowed(db,body.room,actor)||await directBlocked(db,body.room,actor.owner))return response({error:'Mahkamlashni boshqarishga ruxsat yo‘q.'},403)
   await db.prepare('DELETE FROM community_room_pins WHERE room=?').bind(body.room).run()
+  return response({ok:true})
+ }
+ if(body.action==='voice-setting'){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='direct'||typeof body.enabled!=='boolean')return response({error:'Ovozli xabar sozlamasi shaxsiy suhbat uchun.'},403)
+  await db.prepare('UPDATE community_room_members SET voice_enabled=? WHERE room_id=? AND owner=?').bind(body.enabled?1:0,detail.id,actor.owner).run()
   return response({ok:true})
  }
  if(body.action==='notification-setting'){
@@ -474,10 +503,21 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(!await permittedRoom(db,body.room,actor.owner))return response({error:'Xona topilmadi yoki siz a’zo emassiz.'},403)
   if(await directBlocked(db,body.room,actor.owner))return response({error:'Bu alohida suhbatda yozish cheklangan.'},403)
   if(roomId(body.room)){const detail=await memberRoom(db,body.room,actor.owner);if(detail?.announce_only&&detail.kind==='class'&&detail.owner!==actor.owner)return response({error:'Bu sinfda faqat egasi e’lon yuboradi.'},403)}
+  let voice:ReturnType<typeof voicePayload>=null
+  if(body.kind==='voice'){
+   const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+   if(!detail||detail.kind!=='direct')return response({error:'Ovozli xabar faqat shaxsiy suhbat uchun.'},403)
+   const consent=await db.prepare('SELECT COUNT(*) n FROM community_room_members WHERE room_id=? AND voice_enabled=1').bind(detail.id).first<{n:number}>()
+   if(consent?.n!==2)return response({error:'Ovozli xabarlarga ikkala tomon ruxsat berishi kerak.'},403)
+   voice=voicePayload(body.audio,body.mime,body.duration)
+   if(!voice)return response({error:'Ovozli xabar 20 soniya, 128 KB gacha va qo‘llanadigan audio formatida bo‘lishi kerak.'},400)
+   const daily=await db.prepare("SELECT COUNT(*) n FROM community_messages WHERE owner=? AND kind='voice' AND created_at>=?").bind(actor.owner,now-86400000).first<{n:number}>()
+   if((daily?.n??0)>=20)return response({error:'Kunlik 20 ta ovozli xabar chegarasiga yetdingiz.'},429)
+  }
   const sticker=body.kind==='sticker'&&typeof body.text==='string'&&(CHAT_STICKERS as readonly string[]).includes(body.text)
   const document=body.kind==='document'
   const fileName=document&&typeof body.filename==='string'&&/^[\p{L}\p{N} _.-]{1,75}\.txt$/iu.test(body.filename)?body.filename:null
-  const text=sticker?String(body.text):document&&typeof body.text==='string'&&new TextEncoder().encode(body.text).length<=8192&&validateChatText(body.text,8192)?body.text.normalize('NFKC').replace(/[\p{Cf}\x00-\x08\x0B\x0C\x0E-\x1F]/gu,''):validateChatText(body.text)
+  const text=voice?'Ovozli xabar':sticker?String(body.text):document&&typeof body.text==='string'&&new TextEncoder().encode(body.text).length<=8192&&validateChatText(body.text,8192)?body.text.normalize('NFKC').replace(/[\p{Cf}\x00-\x08\x0B\x0C\x0E-\x1F]/gu,''):validateChatText(body.text)
   if(!text||body.kind==='sticker'&&!sticker||document&&!fileName)return response({error:'Xabarni tekshiring. TXT fayl 8 KB gacha; aloqa ma’lumotlari va havolalar taqiqlangan.'},400)
   let replyId:string|null=null
   if(body.replyTo!==undefined&&body.replyTo!==null){
@@ -487,9 +527,10 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    replyId=body.replyTo
   }
   const id=crypto.randomUUID(),alias='Bilimdon '+actor.owner.slice(0,8).toUpperCase()
-  const saved=await db.prepare(`INSERT INTO community_messages(id,room,owner,alias,body,created_at,kind,attachment_name,reply_to)
+  const messageInsert=db.prepare(`INSERT INTO community_messages(id,room,owner,alias,body,created_at,kind,attachment_name,reply_to)
     SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM community_messages WHERE owner=? AND created_at>?)
-    AND (SELECT COUNT(*) FROM community_messages WHERE owner=? AND created_at>?)<8`).bind(id,body.room,actor.owner,alias,text,now,sticker?'sticker':document?'document':'text',fileName,replyId,actor.owner,now-4000,actor.owner,now-60000).run()
+    AND (SELECT COUNT(*) FROM community_messages WHERE owner=? AND created_at>?)<8`).bind(id,body.room,actor.owner,alias,text,now,voice?'voice':sticker?'sticker':document?'document':'text',fileName,replyId,actor.owner,now-4000,actor.owner,now-60000)
+  const saved=voice?(await db.batch([messageInsert,db.prepare('INSERT INTO community_voice_clips(message_id,mime,data,duration) SELECT id,?,?,? FROM community_messages WHERE id=?').bind(voice.mime,voice.data,voice.duration,id)]))[0]:await messageInsert.run()
   if(!saved.meta.changes)return response({error:'Biroz kutib, qayta yuboring.'},429)
   if(onNotify&&roomId(body.room)){const peer=await db.prepare("SELECT m.owner FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE r.id=? AND r.kind='direct' AND r.closed=0 AND m.owner<>? LIMIT 1").bind(body.room,actor.owner).first<{owner:string}>();if(peer)await notifyChat(db,peer.owner,actor.owner,'message',now,onNotify,body.room)}
   return response({ok:true,id},201)
