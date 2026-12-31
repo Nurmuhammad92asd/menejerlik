@@ -70,6 +70,7 @@ export async function purgeCommunityChat(db:D1Database){
   db.prepare("DELETE FROM community_intro_requests WHERE status<>'accepted' AND updated_at<?").bind(Date.now()-30*86400000),
   db.prepare('DELETE FROM community_typing WHERE expires_at<=?').bind(Date.now()),
   db.prepare('DELETE FROM community_room_favorites WHERE room NOT IN (\'study\',\'school\',\'preschool\',\'technical\') AND NOT EXISTS(SELECT 1 FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE m.owner=community_room_favorites.owner AND m.room_id=community_room_favorites.room AND r.closed=0)'),
+  db.prepare('DELETE FROM community_room_archive WHERE room NOT IN (\'study\',\'school\',\'preschool\',\'technical\') AND NOT EXISTS(SELECT 1 FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE m.owner=community_room_archive.owner AND m.room_id=community_room_archive.room AND r.closed=0)'),
   db.prepare('DELETE FROM community_activity_responses WHERE activity_id IN (SELECT a.id FROM community_class_activities a LEFT JOIN community_rooms r ON r.id=a.room WHERE a.created_at<? OR r.closed=1 OR r.id IS NULL)').bind(Date.now()-activityRetention),
   db.prepare('DELETE FROM community_class_activities WHERE created_at<? OR room IN (SELECT id FROM community_rooms WHERE closed=1) OR NOT EXISTS(SELECT 1 FROM community_rooms r WHERE r.id=community_class_activities.room)').bind(Date.now()-activityRetention),
   db.prepare('DELETE FROM community_saved_messages WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_saved_messages.message_id AND m.hidden=0 AND m.created_at>=?)').bind(before),
@@ -146,6 +147,22 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    const rows=(await db.prepare(`SELECT COALESCE(m.display_name,'Bilimdon '||UPPER(SUBSTR(v.owner,1,8))) alias,v.answer,v.updated_at at,m.member_token token,v.score,v.feedback FROM community_activity_responses v JOIN community_class_activities a ON a.id=v.activity_id JOIN community_room_members m ON m.room_id=a.room AND m.owner=v.owner WHERE a.room=? AND a.id=? AND a.kind='assignment' AND a.created_at>=? ORDER BY v.updated_at DESC LIMIT 100`).bind(id,activity,now-activityRetention).all()).results??[]
    return response({items:rows})
   }
+  if(url.searchParams.get('view')==='global-search'){
+   const search=(url.searchParams.get('q')??'').normalize('NFKC').trim(),rawBefore=url.searchParams.get('before'),cursor=rawBefore?.match(/^(\d{1,15}):([a-f0-9-]{36})$/i)
+   const kind=url.searchParams.get('kind')??'all'
+   if(!['all','text','document','voice','sticker'].includes(kind)||search.length>100||(!search&&kind==='all')||rawBefore&&!cursor)return response({error:'Qidiruv so‘rovini tekshiring.'},400)
+   const beforeAt=cursor?Number(cursor[1]):now+1,beforeId=cursor?.[2]??'ffffffff-ffff-ffff-ffff-ffffffffffff'
+   const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine
+     FROM community_messages m WHERE m.hidden=0 AND m.created_at>=?
+     AND (m.room IN ('study','school','preschool','technical') OR EXISTS(SELECT 1 FROM community_room_members n JOIN community_rooms r ON r.id=n.room_id WHERE n.owner=? AND n.room_id=m.room AND r.closed=0))
+     AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)
+     AND (m.created_at<? OR (m.created_at=? AND m.id<?))
+     AND (?='all' OR m.kind=?)
+     AND (?='' OR instr(lower(m.body),lower(?))>0 OR instr(lower(COALESCE(m.attachment_name,'')),lower(?))>0)
+     ORDER BY m.created_at DESC,m.id DESC LIMIT 31`).bind(actor.owner,now-week,actor.owner,actor.owner,beforeAt,beforeAt,beforeId,kind,kind,search,search,search).all<Row>()).results??[]
+   const page=rows.slice(0,30),last=page.at(-1)
+   return response({items:page.map(show),nextCursor:rows.length>30&&last?last.created_at+':'+last.id:null})
+  }
   if(url.searchParams.get('view')==='saved'){
    const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine,1 saved
      FROM community_saved_messages s JOIN community_messages m ON m.id=s.message_id
@@ -178,8 +195,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
     )
     SELECT s.id,s.kind,CASE WHEN s.kind='direct' THEN COALESCE((SELECT COALESCE(d.alias,'Bilimdon '||UPPER(SUBSTR(p.owner,1,8))) FROM community_intro_requests i JOIN community_room_members p ON p.room_id=i.room AND p.owner<>? LEFT JOIN community_discovery d ON d.owner=p.owner WHERE i.room=s.id AND i.status='accepted'),s.title) ELSE s.title END title,s.own,s.members,s.unread,m.created_at latestAt,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) latestAlias,
       CASE WHEN m.kind='document' THEN COALESCE(m.attachment_name,'TXT fayl') ELSE SUBSTR(m.body,1,140) END preview,
-      m.kind latestKind,m.owner=? latestMine,EXISTS(SELECT 1 FROM community_room_favorites f WHERE f.owner=? AND f.room=s.id) favorite FROM summaries s LEFT JOIN community_messages m ON m.id=s.last_id
-    ORDER BY favorite DESC,COALESCE(m.created_at,0) DESC,s.title ASC LIMIT 104`).bind(actor.owner,actor.owner,now-week,actor.owner,now-week,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner).all()).results??[]
+      m.kind latestKind,m.owner=? latestMine,EXISTS(SELECT 1 FROM community_room_favorites f WHERE f.owner=? AND f.room=s.id) favorite,EXISTS(SELECT 1 FROM community_room_archive ar WHERE ar.owner=? AND ar.room=s.id) archived FROM summaries s LEFT JOIN community_messages m ON m.id=s.last_id
+    ORDER BY favorite DESC,COALESCE(m.created_at,0) DESC,s.title ASC LIMIT 104`).bind(actor.owner,actor.owner,now-week,actor.owner,now-week,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner).all()).results??[]
    const invites=await db.prepare("SELECT COUNT(*) n FROM community_intro_requests WHERE recipient=? AND status='pending' AND created_at>=?").bind(actor.owner,now-30*86400000).first<{n:number}>()
    return response({rooms:rows,admin:actor.admin,invitations:invites?.n??0})
   }
@@ -341,6 +358,13 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   ])
   if(created.meta.changes)await notifyChat(db,req.sender,actor.owner,'accepted',now,onNotify,id)
   return created.meta.changes?response({ok:true,status:'accepted',room:id}):response({error:'Taklif yakunlangan yoki xona chegarasi to‘lgan.'},409)
+ }
+ if(body.action==='archive-room'){
+  if(typeof body.enabled!=='boolean'||typeof body.room!=='string')return response({error:'Sozlama noto‘g‘ri.'},400)
+  if(!await permittedRoom(db,body.room,actor.owner))return response({error:'Xona topilmadi.'},403)
+  if(body.enabled)await db.prepare('INSERT OR IGNORE INTO community_room_archive(owner,room) VALUES(?,?)').bind(actor.owner,body.room).run()
+  else await db.prepare('DELETE FROM community_room_archive WHERE owner=? AND room=?').bind(actor.owner,body.room).run()
+  return response({ok:true})
  }
  if(body.action==='favorite-room'){
   if(typeof body.enabled!=='boolean'||typeof body.room!=='string')return response({error:'Sozlama noto‘g‘ri.'},400)

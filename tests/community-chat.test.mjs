@@ -18,6 +18,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0012_chat_discovery.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0013_chat_notifications.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0014_chat_voice.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0015_chat_archive.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -500,4 +501,51 @@ test('voice messages require mutual consent and private authorized retrieval',as
  await post(db,b,{action:'voice-setting',room,enabled:false})
  sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-5000,id)
  assert.equal((await post(db,a,voice)).status,403)
+})
+
+test('archive is personal, reversible and does not change message access or unread count',async()=>{
+ const {db}=database()
+ const room=(await (await post(db,a,{action:'create-room',kind:'class',title:'Arxiv sinfi'})).json()).id
+ assert.equal((await post(db,b,{action:'archive-room',room,enabled:true})).status,403)
+ assert.equal((await post(db,a,{action:'archive-room',room:'study',enabled:true})).status,200)
+ await post(db,b,{action:'send',room:'study',text:'Arxivdagi yangi xabar'})
+ const mine=(await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id==='study')
+ assert.equal(mine.archived,1);assert.equal(mine.unread,1)
+ assert.equal((await (await get(db,b,'view=directory')).json()).rooms.find(r=>r.id==='study').archived,0)
+ assert.equal((await (await get(db,a,'room=study')).json()).items.length,1)
+ assert.equal((await post(db,a,{action:'archive-room',room:'study',enabled:false})).status,200)
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id==='study').archived,0)
+})
+test('global search includes only accessible unexpired visible messages and supports file filters',async()=>{
+ const {db,sql}=database()
+ const classroom=await (await post(db,a,{action:'create-room',kind:'class',title:'Yopiq sinf'})).json()
+ await post(db,b,{action:'join-room',invite:classroom.invite})
+ const sent=await (await post(db,a,{action:'send',room:classroom.id,text:'Maxsus mashq'})).json()
+ await post(db,b,{action:'send',room:'study',kind:'document',filename:'mashq.txt',text:'Maxsus topshiriq'})
+ const query='view=global-search&q=mashq'
+ const found=await (await get(db,b,query)).json()
+ assert.equal(found.items.length,2)
+ assert.equal((await (await get(db,c,query)).json()).items.length,1)
+ assert.equal((await (await get(db,admin,query)).json()).items.length,1)
+ assert.equal((await (await get(db,b,'view=global-search&kind=document')).json()).items.length,1)
+ assert.equal((await (await get(db,b,'view=global-search&kind=voice')).json()).items.length,0)
+ assert.equal((await get(db,b,'view=global-search')).status,400)
+ await post(db,a,{action:'archive-room',room:classroom.id,enabled:true})
+ assert.equal((await (await get(db,a,query)).json()).items.length,2)
+ await post(db,b,{action:'mute',id:sent.id})
+ assert.equal((await (await get(db,b,query)).json()).items.length,1)
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-8*86400000)
+ assert.equal((await (await get(db,a,query)).json()).items.length,0)
+})
+
+test('global search pagination is stable for same-time messages and hides removed messages',async()=>{
+ const {db,sql}=database()
+ const at=Date.now()-2000
+ for(let i=0;i<35;i++)sql.prepare("INSERT INTO community_messages(id,room,owner,alias,body,created_at,hidden,kind) VALUES(?,?,?,?,?,?,?,?)").run('00000000-0000-4000-8000-'+String(i).padStart(12,'0'),i%2?'study':'school',a.owner,'Bilimdon A','Takror mashq',at,i===0?1:0,'text')
+ const first=await (await get(db,b,'view=global-search&q=mashq')).json()
+ assert.equal(first.items.length,30);assert.ok(first.nextCursor)
+ const next=await (await get(db,b,'view=global-search&q=mashq&before='+encodeURIComponent(first.nextCursor))).json()
+ assert.equal(next.items.length,4);assert.equal(next.nextCursor,null)
+ assert.equal(new Set([...first.items,...next.items].map(m=>m.id)).size,34)
+ assert.equal((await get(db,b,'view=global-search&q=mashq&before=bad')).status,400)
 })
