@@ -2,7 +2,7 @@
 import {QuizProgress,QuizNavigator,QuizOutcome} from '@/components/quiz-ui'
 import {AnswerReview} from '@/components/answer-review'
 import {IconBadge,institutionVisuals,serviceVisual,type LearningVisual} from '@/components/learning-icons'
-import { ClipboardList, BrainCircuit, BookOpen, Radio, ChartNoAxesCombined, UserRound, School, Baby, Wrench, ChevronRight, GraduationCap, Presentation, Brain, Calculator, Award, LayoutGrid, Clock3, CalendarDays, Trophy, ListChecks, Layers3, ArrowUpRight, Search, ShoppingBag, History } from 'lucide-react'
+import { ClipboardList, BrainCircuit, BookOpen, Radio, ChartNoAxesCombined, UserRound, School, Baby, Wrench, ChevronRight, GraduationCap, Presentation, Brain, Calculator, Award, LayoutGrid, Clock3, CalendarDays, Trophy, ListChecks, Layers3, ArrowUpRight, Search, ShoppingBag, History, MessageCircle } from 'lucide-react'
 import { IMTIHON_TESTLARI, takeExamQuestions } from '@/lib/imtihon-testlari'
 import {useState,useEffect,useMemo,useRef,type ReactNode} from 'react'
 import {CATEGORIES,PRESCHOOL_CATEGORIES,TECHNICAL_CATEGORIES,getTopicQuestions,type Question} from '@/lib/quiz-data'
@@ -16,6 +16,7 @@ import RankedSyncNotice from '@/components/ranked-sync-notice'
 import MttCourseMaterials from '@/components/mtt-course-materials'
 import TechnicalCourseMaterials from '@/components/technical-course-materials'
 
+const CommunityChat=dynamic(()=>import('@/components/community-chat'),{loading:()=> <div className="platform-card p-4" role="status">Chat yuklanmoqda…</div>})
 const BilimMarket=dynamic(()=>import('@/components/bilim-market'),{loading:()=> <div className="platform-card p-4" role="status">Bilim Market yuklanmoqda…</div>})
 const CertificateGallery=dynamic(()=>import('@/components/certificate-gallery'),{loading:()=> <div className="platform-card p-4">Sertifikatlar yuklanmoqda…</div>})
 const PersonalCabinet=dynamic(()=>import('@/components/personal-cabinet'),{loading:()=> <div className="platform-card p-4">Yuklanmoqda…</div>})
@@ -81,7 +82,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
 
  const [reviewQueue,setReviewQueue]=useState<Q[]>([])
  const [evidence,setEvidence]=useState<SkillEvidence[]>([])
- const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false),[marketOpen,setMarketOpen]=useState(false),[certificatesOpen,setCertificatesOpen]=useState(false),[recent,setRecent]=useState<string[]>([])
+ const [homeQuery,setHomeQuery]=useState(''),[cabinetOpen,setCabinetOpen]=useState(false),[marketOpen,setMarketOpen]=useState(false),[chatOpen,setChatOpen]=useState(false),[certificatesOpen,setCertificatesOpen]=useState(false),[recent,setRecent]=useState<string[]>([])
  const [query,setQuery]=useState(''),[session,setSession]=useState<Session|null>(null),[result,setResult]=useState<Result|null>(null)
  const [answers,setAnswers]=useState<Record<string,number>>({}),[idx,setIdx]=useState(0),[deadline,setDeadline]=useState(0),[now,setNow]=useState(Date.now()),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const started=useRef(0),finishing=useRef(false),didLaunch=useRef(false),seenHomeRequest=useRef(homeRequest)
@@ -108,7 +109,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
   try{const r=await fetch('/api/access',{headers:{'X-Telegram-Init-Data':data}});const j=await r.json();setGate(!r.ok?'error':j.access?.phoneVerified?'ok':'phone')}catch{setGate('error')}
  }
  useEffect(()=>{const s=read<Sector|null>('sector',null);if(s&&Object.hasOwn(sectors,s))setLastSector(s);const items=read<unknown>('recent-services',[]);if(Array.isArray(items))setRecent(items.filter((x):x is string=>typeof x==='string').slice(0,6));setReady(true);void checkAccess()},[])
- useEffect(()=>{if(seenHomeRequest.current===homeRequest)return;seenHomeRequest.current=homeRequest;if(busy)return;if(session&&!confirm('Sinovni yakunlamasdan chiqasizmi?'))return;setSession(null);setResult(null);setCabinetOpen(false);setMarketOpen(false);setCertificatesOpen(false);onDirectorySectorChange(null);openDirectory()},[homeRequest])
+ useEffect(()=>{if(seenHomeRequest.current===homeRequest)return;seenHomeRequest.current=homeRequest;if(busy)return;if(session&&!confirm('Sinovni yakunlamasdan chiqasizmi?'))return;setSession(null);setResult(null);setCabinetOpen(false);setMarketOpen(false);setChatOpen(false);setCertificatesOpen(false);onDirectorySectorChange(null);openDirectory()},[homeRequest])
  useEffect(()=>{
   if(!ready||sector)return
   if(gate==='checking')return
@@ -126,7 +127,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  },[ready,sector,gate])
  const timerActive=Boolean(session)
  useEffect(()=>{setNow(Date.now());const t=setInterval(()=>setNow(Date.now()),timerActive?1000:60000);return()=>clearInterval(t)},[timerActive])
- useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start.startsWith('challenge=')){choose('school');setTab('live');void startLive(start.slice(10))}},[ready])
+ useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start==='chat'||new URLSearchParams(window.location.search).get('section')==='chat'){setChatOpen(true)}else if(start.startsWith('challenge=')){choose('school');setTab('live');void startLive(start.slice(10))}},[ready])
  function begin(s:Session){
   if(s.kind!=='live'){
    const questions=s.questions.filter(q=>q.question?.trim()&&q.options.length===4&&Number.isInteger(q.answer)&&(q.answer??-1)>=0&&(q.answer??-1)<q.options.length).map(q=>{
@@ -202,8 +203,10 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  const openTeacher=onTeacher??onLegacy,openMttTeacher=onMttTeacher??onLegacy
  function openCabinet(){setCabinetOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  function practiceFromCabinet(direction:string){setCabinetOpen(false);if(direction==='teacher'){onDirectorySectorChange('school');openTeacher()}else if(direction==='mtt-teacher'){onDirectorySectorChange('preschool');openMttTeacher()}else if(direction==='school'||direction==='preschool'||direction==='technical'){choose(direction)}else{onDirectorySectorChange('school');onStudent()}}
+ function openChat(){setChatOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  function openMarket(){setMarketOpen(true);window.scrollTo({top:0,behavior:'auto'})}
  const services=[
+  {title:'Bilim Chat',meta:'Ta’limga oid mavzuli suhbat xonalari',keywords:'chat suhbat savol javob foydalanuvchilar muloqot',open:openChat},
   {title:'Bilim Market',meta:'Ijodiy ishlar, auksion va buyurtmalar',keywords:'auksion savdo market mahsulot ijod loyiha sotib olish narx som',open:openMarket},
   {title:'O‘quvchilar akademiyasi',meta:'1–11-sinf · Matematika, fanlar va testlar',keywords:'maktab oquvchi matematika algebra geometriya fizika kimyo biologiya tarix ingliz tili ona tili sinf',open:onStudent},
   {title:'Maktab o‘qituvchilari',meta:'Fanlar bo‘yicha toifa attestatsiyasi',keywords:'oqituvchi pedagog toifa attestatsiya malaka fan',open:openTeacher},
@@ -225,16 +228,17 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  ]
  const searchTerms=searchable(homeQuery).split(/\s+/).filter(Boolean)
  const serviceScopes:Record<string,Sector>={'O‘quvchilar akademiyasi':'school','Maktab o‘qituvchilari':'school','MTT pedagoglari':'preschool','Maktab direktorlari':'school','Maktabgacha ta’lim':'preschool','MTT hamshiralari':'preschool','Texnikum':'technical','PISA':'school','Mantiq va IQ':'school','Prezident maktabi':'school','Respublika onlayn olimpiadasi':'school'}
- const commonServices=new Set(['Reyting','Muassasam va ro‘yxatdan o‘tish','Sertifikatlarim','Shaxsiy kabinet','Bilim Market'])
+ const commonServices=new Set(['Reyting','Muassasam va ro‘yxatdan o‘tish','Sertifikatlarim','Shaxsiy kabinet','Bilim Market','Bilim Chat'])
  const visibleService=(title:string)=>!directorySector||serviceScopes[title]===directorySector||commonServices.has(title)
  function openService(title:string){
   const service=services.find(x=>x.title===title);if(!service)return
   const next=[title,...recent.filter(x=>x!==title)].slice(0,6);setRecent(next);save('recent-services',next)
   setHomeQuery('');if(serviceScopes[title])onDirectorySectorChange(serviceScopes[title]);service.open()
  }
- const quick=[{title:'Shaxsiy kabinet',label:'Natijalarim',Icon:ClipboardList},{title:'Sertifikatlarim',label:'Sertifikatlarim',Icon:Award},{title:'Reyting',label:'Reyting',Icon:Trophy},{title:'Bilim Market',label:'Bilim Market',Icon:ShoppingBag}]
+ const quick=[{title:'Shaxsiy kabinet',label:'Natijalarim',Icon:ClipboardList},{title:'Sertifikatlarim',label:'Sertifikatlarim',Icon:Award},{title:'Reyting',label:'Reyting',Icon:Trophy},{title:'Bilim Market',label:'Bilim Market',Icon:ShoppingBag},{title:'Bilim Chat',label:'Bilim Chat',Icon:MessageCircle}]
  const recentServices=recent.filter(title=>visibleService(title)&&!quick.some(x=>x.title===title)).map(title=>services.find(s=>s.title===title)).filter((s):s is typeof services[number]=>!!s).slice(0,3)
  const searchResults=searchTerms.length?services.filter(service=>visibleService(service.title)&&searchTerms.every(term=>searchable(service.title+' '+service.meta+' '+service.keywords).includes(term))):[]
+ if(chatOpen)return <CommunityChat onBack={()=>setChatOpen(false)}/>
  if(certificatesOpen)return <CertificateGallery onBack={()=>setCertificatesOpen(false)}/>
  if(marketOpen)return <BilimMarket initialSector={directorySector} onBack={()=>setMarketOpen(false)} onProfile={()=>{setMarketOpen(false);onSchoolRanking()}}/>
  if(cabinetOpen)return <PersonalCabinet onBack={()=>setCabinetOpen(false)} onProfile={onSchoolRanking} onCertificate={openCertificate} onRanking={onRanking} onPractice={practiceFromCabinet}/>
@@ -348,7 +352,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  {tab==='mentor'&&<><Section title="Shaxsiy murabbiy"><div className={panel}><p>Natijangiz: {sectorStats.average}%. {sectorStats.count===0?'Avval diagnostik sinov ishlang.':sectorStats.average<70?'Xato javoblarni tahlil qilib, mavzu darslarini qayta o‘qing.':'Murakkab savollar va vaqtli sinovlar bilan mashq qiling.'}</p><button className={action+' mt-4 w-full'} onClick={()=>startExam(exams[0])}>Diagnostik sinov</button></div><button className={panel+' w-full text-left'} onClick={onAI}><b>AI murabbiy</b><p className="text-sm mt-1">Savolingizni yozing, tushuntirish oling.</p></button><button className={panel+' w-full text-left'} onClick={()=>begin({title:'Interaktiv keys mashqi',questions:sample(pool.filter(q=>q.level==='case'),10),minutes:30,kind:'practice'})}><b>Interaktiv keyslar</b><p className="text-sm mt-1">Boshqaruv vaziyatlari va javob tahlili.</p></button></Section></>}
  {tab==='live'&&<Section title="Jonli bilim sinovi"><div className={panel+' space-y-3'}><b>Maktab boshqaruvi — jonli test</b><p className="text-sm">Toshkent vaqti bilan 05:00–22:00 oralig‘ida soatlik testlar, 23:00 da kunlik natijalar.</p>{sector==='school'?<button className={action+' w-full'} disabled={busy} onClick={()=>startLive()}>{busy?'Tekshirilmoqda…':'Faol testga qo‘shilish'}</button>:<><p className="text-sm text-muted-foreground">Jonli sinovlar hozircha maktab boshqaruvi yo‘nalishiga tegishli.</p><button className={action+' w-full'} onClick={()=>{choose('school');setTab('live')}}>Maktab jonli testiga o‘tish</button></>}</div><button className={secondary+' w-full'} onClick={onRanking}>Umumiy reyting</button></Section>}
  {tab==='results'&&<div className="inner-flow"><StudyActivity attempts={sectorHistory} now={now} onPractice={()=>{navigate('tests');startExam(exams[0])}}/><Section title="Mavzular bo‘yicha tayyorgarlik"><p className="text-xs text-muted-foreground">Har bir alohida savolga eng so‘nggi javob hisoblanadi. Bu rasmiy malaka bahosi emas.</p>{skills.length?<SkillRows skills={skills} names={topicNames} available={availableTopics} onPractice={startFocus}/>:<EmptyNotice title="Mavzular hali baholanmagan" description="Keyingi mashqlar natijalari shu yerda jamlanadi."/>}</Section><Section title="Mening natijalarim"><div className="grid grid-cols-3 gap-2">{[['Sinov',sectorStats.count],['O‘rtacha',sectorStats.average+'%'],['Eng yaxshi',sectorStats.best+'%']].map(([label,value])=><div key={label} className="platform-card text-center px-2 py-4"><b className="block text-xl tabular-nums text-primary">{value}</b><small className="text-muted-foreground">{label}</small></div>)}</div></Section><button type="button" className={action+' w-full'} onClick={onRanking}><Trophy size={19}/> Umumiy reyting</button><Section title="Sinovlar tarixi">{!sectorHistory.length?<EmptyNotice title="Hali sinov ishlanmadi" description="Birinchi sinovni tugatsangiz, natija shu yerda ko‘rinadi."/>:[...sectorHistory].sort((a,b)=>b.at-a.at).map(a=><div className="platform-card p-4 flex items-center gap-3" key={a.id}><span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-primary"><ClipboardList size={24}/></span><span className="min-w-0 flex-1"><b className="block break-words">{a.categoryId}</b><small className="block mt-1 text-muted-foreground">{new Date(a.at).toLocaleDateString('uz-UZ')} · {a.correct}/{a.total}</small></span><b className="text-primary tabular-nums">{Math.round(a.correct/Math.max(1,a.total)*100)}%</b></div>)}</Section>{unassignedHistory.length>0&&<details className={panel}><summary className="cursor-pointer font-semibold">Avvalgi natijalar ({unassignedHistory.length})</summary><p className="my-2 text-sm text-muted-foreground">Yo‘nalishi ko‘rsatilmagan avvalgi natijalar.</p>{unassignedHistory.map(a=><div key={a.id} className="flex justify-between gap-3 border-t py-2 text-sm"><span>{a.categoryId}</span><b>{a.correct}/{a.total}</b></div>)}</details>}</div>}
- {tab==='profile'&&<Section title="Profil"><div className={panel+' space-y-3'}><h2 className="text-xl font-bold">{[getTelegramUser()?.first_name,getTelegramUser()?.last_name].filter(Boolean).join(' ')||'Mehmon'}</h2><p>{gate==='ok'&&getInitData()?'Telefon raqami tasdiqlangan':getInitData()?'Telegram akkaunti':'Brauzer orqali mashq rejimi'}</p><p className="text-emerald-700 font-bold">Barcha xizmatlar bepul</p><button className={action+' w-full'} onClick={openCabinet}>Shaxsiy natijalarim</button><button className={secondary+' w-full'} onClick={onSchoolRanking}>Muassasam va hudud reytingi</button><button className={secondary+' w-full'} onClick={openCertificate}>Sertifikatlarim</button><button className={secondary+' w-full'} onClick={openDirectory}>Muassasa bo‘limlari</button></div><div className={panel}><b>Kunlik seriya: {streak} kun</b><div className="grid grid-cols-7 gap-1 mt-3">{Array.from({length:7},(_,i)=>{let d=isoDate(Date.parse(today+'T12:00:00Z')-(6-i)*86400000);return <div key={d} title={d} className={'rounded-lg p-2 text-center '+(daily[d]?'bg-emerald-600 text-white':'bg-muted text-muted-foreground')}>{d.slice(-2)}<br/>{daily[d]?'✓':'·'}</div>})}</div></div></Section>}
+ {tab==='profile'&&<Section title="Profil"><div className={panel+' space-y-3'}><h2 className="text-xl font-bold">{[getTelegramUser()?.first_name,getTelegramUser()?.last_name].filter(Boolean).join(' ')||'Mehmon'}</h2><p>{gate==='ok'&&getInitData()?'Telefon raqami tasdiqlangan':getInitData()?'Telegram akkaunti':'Brauzer orqali mashq rejimi'}</p><p className="text-emerald-700 font-bold">Barcha xizmatlar bepul</p><button className={action+' w-full'} onClick={openCabinet}>Shaxsiy natijalarim</button><button className={secondary+' w-full'} onClick={onSchoolRanking}>Muassasam va hudud reytingi</button><button className={secondary+' w-full'} onClick={openCertificate}>Sertifikatlarim</button><button className={secondary+' w-full'} onClick={openChat}>Bilim Chat</button><button className={secondary+' w-full'} onClick={openDirectory}>Muassasa bo‘limlari</button></div><div className={panel}><b>Kunlik seriya: {streak} kun</b><div className="grid grid-cols-7 gap-1 mt-3">{Array.from({length:7},(_,i)=>{let d=isoDate(Date.parse(today+'T12:00:00Z')-(6-i)*86400000);return <div key={d} title={d} className={'rounded-lg p-2 text-center '+(daily[d]?'bg-emerald-600 text-white':'bg-muted text-muted-foreground')}>{d.slice(-2)}<br/>{daily[d]?'✓':'·'}</div>})}</div></div></Section>}
  {error&&<p className="rounded-xl border border-red-200 p-3 text-destructive" role="alert">{error}</p>}
 
  </div>

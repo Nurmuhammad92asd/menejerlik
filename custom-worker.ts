@@ -1,4 +1,6 @@
 import { personalHistory } from './lib/personal-history';
+import { communityChatApi, purgeCommunityChat } from './lib/community-chat';
+import { personalPeriod, personalPanel, personalPanelKeyboard, ownPrivateChat, type PersonalSummary } from './lib/bot-personal-panel';
 import {presidentSubmission,presidentAwardLabel} from './lib/president-ranked'
 import { CHALLENGE_TYPES, CHALLENGE_LEVELS, challengeKinds, challengeLevels, readChallenge, challengeJson, challengeCode, challengeFromCode, challengeLabel, selectChallenge, type ChallengeKind, type ChallengeLevel } from './lib/group-challenges';
 import { marketApi } from './lib/market-api';
@@ -662,7 +664,14 @@ async function sendGrowthGuide(env:Env,chatId:number) {
   await sendMessage(env,chatId,GROUP_GUIDE+'\n\nKunlik bepul musobaqa e’lonlarini istasangiz, obuna bo‘ling.',{inline_keyboard:[...growthButtons(),announcementOptInRow()]});
 }
 function accessKeyboard() {
-  return { inline_keyboard: [[{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],...growthButtons(),announcementOptInRow()] };
+  return { inline_keyboard: [
+    [{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],
+    [{text:'📊 Natijalarim',callback_data:'pm:results:7'},{text:'🎯 Tayyorlanish rejam',callback_data:'pm:plan:7'}],
+    [{text:'🎓 Sertifikatlarim',callback_data:'pm:certs:1'},{text:'🏆 Olimpiada',callback_data:'pm:olympiad'}],
+    [{text:'💬 Bilim Chat',web_app:{url:MINI_APP_URL+'?section=chat'}}],
+    [{text:'📚 Imkoniyatlar',callback_data:'pm:services'},{text:'🔔 E’lonlar',callback_data:'pm:announcements'}],
+    ...growthButtons()
+  ] };
 }
 
 
@@ -1194,16 +1203,15 @@ async function sendAudienceStats(env:Env,chatId:number){
 }
 async function sendAccessPanel(env: Env, telegramUser: TelegramUser, chatId: number, intro?: string) {
   const status = await getAccessStatus(env, telegramUser.id);
-  let countLine='';
-  try{const stats=await botStatistics(env);countLine='\n\n👥 Jami foydalanuvchilar: '+stats.totalUsers.toLocaleString('uz-UZ')+' ta';}catch{}
+  // Global audience aggregation is expensive on every /start; /stats remains available.
   if (!status.phoneVerified) {
     await sendMessage(env, chatId,
-      "<b>🎓 BILIM AI — MENEJERLIK</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\n📚 Testlar, attestatsiya, olimpiada va AI yordamchi. Barcha bo‘limlar: /imkoniyatlar.\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi."+countLine,
+      "<b>🎓 BILIM AI — MENEJERLIK</b>\n\nPlatformadan foydalanish mutlaqo bepul!\n\n📚 Testlar, attestatsiya, olimpiada va AI yordamchi. Barcha bo‘limlar: /imkoniyatlar.\n\nPastdagi «TELEFON RAQAMIMNI YUBORISH» tugmasini bosing. Faqat o‘zingizning Telegram raqamingiz yuboriladi. Raqam ro‘yxatdan o‘tish va natijalarni akkauntingizga bog‘lash uchun saqlanadi.",
       phoneKeyboard());
     return;
   }
   await sendMessage(env, chatId,
-    (intro ? intro + "\n\n" : "") + "<b>🎉 Xush kelibsiz!</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\nPastdagi «DASTURGA KIRISH» tugmasini bosing. Barcha xizmatlar bepul.\n📚 Platforma bo‘limlari: /imkoniyatlar.\n\n🏆 Yangilik: botni guruhga qo‘shib bepul musobaqa o‘tkazing! Botni admin qiling, guruhda /start bosing. Batafsil: /guruh.\n\n🎓 Sertifikat va diplomlar: «Sertifikatlarim» bo‘limida.\n🛍 Ijodiy ishlaringizni «Bilim Market»da narx yoki auksion orqali joylashtiring."+countLine,
+    (intro ? intro + "\n\n" : "") + "<b>🎓 BILIM AI | Shaxsiy menyu</b>\n\n✅ Telefon raqamingiz tasdiqlangan.\n\nO‘zingizga kerakli xizmatni tanlang. Testlar, natijalar, sertifikatlar va guruh musobaqalari bir joyda.\n\nJami foydalanuvchilar soni: /stats",
     accessKeyboard());
 }
 
@@ -1345,6 +1353,27 @@ async function handleReferral(env: Env, message: TelegramMessage) {
    TEXT HANDLER
 ========================================================= */
 
+async function sendPersonalPanel(env:Env,user:TelegramUser,chatId:number,rawPeriod:unknown,plan=false,messageId?:number){
+  if(user.is_bot||user.id!==chatId)return
+  if(!await requireAnnouncementPhone(env,chatId))return
+  const period=personalPeriod(rawPeriod)
+  try{
+    await ensureGroupSettings(env);await ensureGroupMath(env)
+    const result=await personalHistory(new Request('https://internal/my-history?period='+period),env.DB,String(user.id),appAwardLabel,timedGroupLabel)
+    if(!result.ok)throw new Error('Personal history unavailable')
+    const summary=await result.json() as PersonalSummary
+    const text=personalPanel(summary,period,plan),keyboard=personalPanelKeyboard(period,MINI_APP_URL,plan)
+    if(messageId&&await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:messageId,text,parse_mode:'HTML',reply_markup:keyboard},false,true))return
+    await sendMessage(env,chatId,text,keyboard)
+  }catch(error){
+    console.error('Private dashboard failed',error)
+    await sendMessage(env,chatId,'Natijalarni hozir yuklab bo‘lmadi. Birozdan so‘ng yana urinib ko‘ring.',accessKeyboard())
+  }
+}
+async function showPrivateServices(env:Env,chatId:number){
+ await sendMessage(env,chatId,'<b>📚 BILIM AI — imkoniyatlar</b>\n\n• 1–11-sinf fanlari, PISA, mantiq, IQ va Prezident maktabi\n• Pedagoglar attestatsiyasi va MTT tarbiyachilari\n• Maktab, MTT va texnikum rahbarlari\n• MTT hamshiralari uchun kasbiy testlar\n• Olimpiada, reyting, sertifikat va diplomlar\n• AI yordamchi, taqdimotlar va Bilim Market',accessKeyboard())
+}
+
 async function handleText(
   env: Env,
   message: TelegramMessage
@@ -1367,7 +1396,9 @@ async function handleText(
       .split("@")[0]
       .toLowerCase();
 
-  if(await handleCertDraft(env,message,text))return;
+  if(!ownPrivateChat(message.chat,message.from))return;
+  // Slash commands do not need to initialize or read certificate drafts.
+  if((!text.startsWith('/')||command==='/cancel')&&await handleCertDraft(env,message,text))return;
   switch (command) {
     case "/sertifikat": {
       const code=text.split(/\s+/)[1]?.toLowerCase()
@@ -1425,11 +1456,16 @@ async function handleText(
       );
       return;
 
-    case "/reja": {
-      const verified=(await getAccessStatus(env,message.chat.id)).phoneVerified;
-      await sendMessage(env,message.chat.id,'<b>🎯 Shaxsiy tayyorgarlik rejasi</b>\n\n1. Dasturda o‘zingizga mos yo‘nalishni tanlang.\n2. Tezkor sinov ishlab, bilim darajangizni aniqlang.\n3. «Natijalar» orqali mavzular bo‘yicha natijangizni ko‘ring.\n4. Tavsiya etilgan mashq va xatolarni qayta ishlang.\n\nRahbarlar, MTT va texnikum bo‘limlarida reja haqiqiy mashq natijalaringizdan shakllanadi.',verified?accessKeyboard():phoneKeyboard());
+    case "/natijalar":
+    case "/reja":
+      if(message.from)await sendPersonalPanel(env,message.from,message.chat.id,text.split(/\s+/)[1]??'7',command==='/reja');
       return;
-    }
+    case "/menu":
+      if(message.from)await sendAccessPanel(env,message.from,message.chat.id);
+      return;
+    case "/cancel":
+      await sendMessage(env,message.chat.id,'Faol sertifikat anketasi yo‘q. /menu — asosiy menyu.');
+      return;
     case "/imkoniyatlar":
     case "/bilim": {
       const verified=(await getAccessStatus(env,message.chat.id)).phoneVerified;
@@ -1456,6 +1492,9 @@ async function handleText(
 /test — platformani ochish
 /imkoniyatlar — barcha xizmatlar
 /reja — shaxsiy tayyorgarlik rejasi
+/natijalar — shaxsiy natijalar
+/sertifikatlar — sertifikatlar ro‘yxati
+/menu — asosiy menyu
 /help — yordam
 
 Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh testlari uchun botni administrator qiling.
@@ -1563,6 +1602,25 @@ async function handleCallback(
   const user =
     query.from;
 
+  if(data.startsWith('pm:')){
+    if(!ownPrivateChat(query.message?.chat,user)){await answerCallback(env,query.id,'Faqat shaxsiy botda ishlaydi.');return}
+    const chatId=user.id
+    await answerCallback(env,query.id)
+    await ensureAccessTables(env)
+    if(data==='pm:home'){await sendAccessPanel(env,user,chatId);return}
+    if(!await requireAnnouncementPhone(env,chatId))return
+    const result=data.match(/^pm:(results|plan):(7|30|all)$/)
+    if(result){await sendPersonalPanel(env,user,chatId,result[2],result[1]==='plan',query.message?.message_id);return}
+    const page=data.match(/^pm:certs:([1-9][0-9]{0,2})$/)
+    if(page){await listSpecialCertificates(env,chatId,Math.min(100,Number(page[1])));return}
+    const award=data.match(/^pm:award:([a-f0-9]{32})$/)
+    if(award){await resendSpecialCertificate(env,chatId,award[1]);return}
+    if(data==='pm:claim'){await claimSpecialCertificates(env,chatId);return}
+    if(data==='pm:announcements'){await showAnnouncementSettings(env,chatId,'private');return}
+    if(data==='pm:services'){await showPrivateServices(env,chatId);return}
+    if(data==='pm:olympiad'){await sendMessage(env,chatId,'🏆 <b>BILIM AI olimpiadasi</b>\n\nDushanba — maktab, seshanba — tuman, chorshanba — viloyat, payshanba — respublika finali.\n09:00–22:00. Dasturga kirib «Olimpiada» bo‘limini tanlang.',accessKeyboard());return}
+    return
+  }
   if(data.startsWith('cert:')){await handleCertCallback(env,query);return}
 
   if(data==='announce:on'||data==='announce:off'){
@@ -2333,9 +2391,13 @@ async function listSpecialCertificates(env:Env,chatId:number,page:number){
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
  const id=String(chatId);await backfillAppAwards(env,id)
  const rows=(await env.DB.prepare(`SELECT c.*,EXISTS(SELECT 1 FROM special_certificate_personalized p WHERE p.id=c.id) issued FROM special_certificates c WHERE c.user_id=? AND ${specialSourceValid} ORDER BY c.issued_date DESC,c.id LIMIT 6 OFFSET ?`).bind(id,(page-1)*5).all<SpecialCertificate&{issued:number}>()).results??[]
- if(!rows.length){await sendMessage(env,chatId,'Bu sahifada sertifikat yo‘q. /sertifikatlar 1 orqali birinchi sahifani oching yoki yangi sinov ishlang.');return}
- const lines=rows.slice(0,5).map((r,i)=>(i+1)+'. '+certEscape(r.subject)+' — '+r.correct+'/'+r.total+' · '+r.issued_date+'\n'+(r.issued?'✅ Berilgan · qayta olish:':'⏳ Olish:')+' /sertifikat <code>'+r.id+'</code>')
- await sendMessage(env,chatId,'🎓 <b>Mening sertifikatlarim</b>\n\n'+lines.join('\n\n')+(rows.length>5?'\n\nKeyingi sahifa: /sertifikatlar '+(page+1):'')+(page>1?'\nOldingi sahifa: /sertifikatlar '+(page-1):''))
+ const items=rows.slice(0,5)
+ const inline_keyboard=items.map((r,i)=>[{text:(r.issued?'📄 PDF ':'🎓 Olish ')+(i+1)+'. '+r.subject.slice(0,35),callback_data:'pm:award:'+r.id}])
+ const navigation=[...(page>1?[{text:'⬅️ Oldingi',callback_data:'pm:certs:'+(page-1)}]:[]),...(rows.length>5&&page<100?[{text:'Keyingi ➡️',callback_data:'pm:certs:'+(page+1)}]:[])]
+ if(navigation.length)inline_keyboard.push(navigation)
+ inline_keyboard.push([{text:'🎓 Sertifikatlarni olish',callback_data:'pm:claim'}],[{text:'🏠 Asosiy menyu',callback_data:'pm:home'}])
+ const lines=items.map((r,i)=>(i+1)+'. '+certEscape(r.subject.slice(0,180))+' — '+r.correct+'/'+r.total+' · '+r.issued_date+'\n'+(r.issued?'✅ Berilgan':'⏳ Olish mumkin'))
+ await sendMessage(env,chatId,'🎓 <b>Mening sertifikatlarim</b> · '+page+'-sahifa\n\n'+(lines.length?lines.join('\n\n'):'Bu sahifada sertifikat yo‘q. Talabga mos sinovni yakunlang yoki sertifikatlarni olish tugmasini bosing.'),{inline_keyboard})
 }
 async function resendSpecialCertificate(env:Env,chatId:number,code:string){
  await ensureGroupSettings(env);await ensureGroupMath(env);await ensureSpecialCertificates(env);await ensureCertificateProfiles(env)
@@ -5348,7 +5410,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'sertifikat',description:'Sertifikatni olish va profilni to‘ldirish'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'natijalar',description:'Shaxsiy test natijalari'},{command:'sertifikatlar',description:'Sertifikatlarim va PDF'},{command:'menu',description:'Asosiy menyu'},{command:'cancel',description:'Sertifikat anketasini bekor qilish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'sertifikat',description:'Sertifikatni olish va profilni to‘ldirish'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))
@@ -5372,7 +5434,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v13-certificate-profile:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v14-private-dashboard:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
@@ -5581,6 +5643,7 @@ async function scheduledHandler(
     env
   );
   if(hour===9&&minute<=5)await scheduledGroups(env,date);
+  if(hour===3&&minute===0){try{await purgeCommunityChat(env.DB)}catch(error){console.error('Chat cleanup failed',error)}}
 
   /*
    * -------------------------------------------------------
@@ -5829,6 +5892,15 @@ export default {
         if(getInitData(request)&&!auth)return json({success:false,error:"Telegram seansi eskirgan. Botni qayta oching."},401);
         return await combinedRanking(request,env.DB,auth?String(auth.user.id):null);
       }catch(error){console.error("Combined ranking request failed",error);return json({success:false,error:"Reyting vaqtincha mavjud emas."},503)}
+    }
+    if(url.pathname==="/api/community-chat"){
+      try{
+        const init=getInitData(request),user=init?await validateTelegramInitData(init,env.TELEGRAM_BOT_TOKEN):null;
+        if(!user||user.is_bot||!(await getAccessStatus(env,user.id)).phoneVerified)return json({error:'Chat uchun @topmenejerbot orqali telefon raqamingizni tasdiqlang.'},401)
+        const owner=await pisaOwner('community:'+String(user.id),env.TELEGRAM_BOT_TOKEN)
+        const admin=String(user.id)===(env.MARKET_ADMIN_TELEGRAM_ID||env.AI_ADMIN_TELEGRAM_ID)
+        return await communityChatApi(request,env.DB,{owner,admin})
+      }catch(error){console.error('Community chat failed',error);return json({error:'Chat vaqtincha mavjud emas.'},503)}
     }
     if(url.pathname==="/api/market"){
       try {
