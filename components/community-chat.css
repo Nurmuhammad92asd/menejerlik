@@ -223,3 +223,14 @@
 .bc-agenda-summary strong{color:var(--bc-accent);font-size:23px;font-variant-numeric:tabular-nums}
 .bc-agenda-summary small{font-size:11px;color:var(--bc-muted);overflow-wrap:anywhere}
 .bc-activity-card[data-focus=true]{border-color:var(--bc-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--bc-accent) 18%,transparent)}
+
+.bc-quiet-toggle{display:flex!important;align-items:center;gap:9px}
+.bc-quiet-toggle input{width:18px!important;height:18px;accent-color:var(--bc-accent)}
+.bc-quiet-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bc-quiet-times label{display:grid;gap:6px;color:var(--bc-muted);font-size:12px}
+.bc-quiet-times input{min-width:0;width:100%}
+
+.bc-saved-note{display:grid;gap:6px;padding:9px;background:var(--bc-soft);border-radius:10px}
+.bc-saved-note label{display:grid;gap:5px;color:var(--bc-muted);font-size:12px}
+.bc-saved-note textarea{width:100%;min-width:0;resize:vertical}
+.bc-saved-note button{justify-self:start}

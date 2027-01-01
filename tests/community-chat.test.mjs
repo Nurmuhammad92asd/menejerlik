@@ -27,6 +27,8 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0020_chat_direct_meetings.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0021_chat_class_board.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0022_chat_report_receipts.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0023_chat_quiet_hours.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0024_chat_saved_notes.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -1018,4 +1020,102 @@ test('calendar export includes only upcoming incomplete tasks, escapes injection
  assert.ok(result.text.split('\r\n').every(line=>Buffer.byteLength(line,'utf8')<=75))
  const unfolded=result.text.replace(/\r\n /g,'');assert.ok(unfolded.includes('Misol\\; 2\\, 3'))
  assert.ok(unfolded.includes('\\nBEGIN:VEVENT'))
+})
+
+test('quiet hours suppress bot messages, preserve unread messages, and support overnight settings',async()=>{
+ const {db,sql}=database(),logs=[]
+ const aa={...a,notificationId:'10001'},bb={...b,notificationId:'10002'}
+ const action=(actor,body)=>communityChatApi(new Request('https://test/api',{method:'POST',body:JSON.stringify(body)}),db,actor,undefined,(...args)=>logs.push(args))
+ const room=await (await action(aa,{action:'create-room',kind:'direct',title:'Tinch suhbat'})).json()
+ await action(bb,{action:'join-room',invite:room.invite})
+ const minute=Math.floor((Date.now()+5*3600000)/60000)%1440
+ const start=(minute+1430)%1440,end=(minute+10)%1440
+ const setting={action:'quiet-hours',start,end}
+ assert.equal((await action(b,setting)).status,400)
+ assert.equal((await action(bb,{...setting,start:1440})).status,400)
+ assert.equal((await action(bb,{...setting,start:end})).status,400)
+ assert.equal((await action(bb,setting)).status,200)
+ assert.equal((await (await get(db,bb,'view=notification-settings')).json()).enabled,false)
+ await action(bb,{action:'notification-setting',enabled:true})
+ let config=await (await get(db,bb,'view=notification-settings')).json()
+ assert.equal(config.quietStart,start);assert.equal(config.quietEnd,end)
+ assert.equal((await action(aa,{action:'send',room:room.id,text:'Tinch xabar'})).status,201)
+ assert.equal(logs.length,0)
+ const dir=(await (await get(db,bb,'view=directory')).json()).rooms
+ assert.equal(dir.find(r=>r.id===room.id).unread,1)
+ assert.equal((await (await get(db,aa,'view=notification-settings')).json()).quietStart,null)
+ // End of quiet time is exclusive and disabling the preference restores notifications.
+ await action(bb,{action:'quiet-hours',start:null,end:null})
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ assert.equal((await action(aa,{action:'send',room:room.id,text:'Endi ovoz'})).status,201)
+ assert.equal(logs.length,1)
+ config=await (await get(db,bb,'view=notification-settings')).json()
+ assert.equal(config.quietStart,null);assert.equal(config.enabled,true)
+})
+
+test('saved message notes remain private, can be cleared, and respect room membership',async()=>{
+ const {db}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Izohlar sinfi'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const message=await (await post(db,a,{action:'send',room:room.id,text:'Birgalikda dars'})).json()
+ const note={action:'saved-note',id:message.id,note:'Shaxsiy takrorlash rejasi'}
+ assert.equal((await post(db,b,note)).status,404)
+ await post(db,b,{action:'save',id:message.id,enabled:true})
+ await post(db,a,{action:'save',id:message.id,enabled:true})
+ assert.equal((await post(db,b,{...note,note:'x'.repeat(281)})).status,400)
+ assert.equal((await post(db,b,note)).status,200)
+ const saved=async actor=>(await (await get(db,actor,'view=saved')).json()).items
+ assert.equal((await saved(b))[0].personalNote,note.note)
+ assert.equal((await saved(a))[0].personalNote,'')
+ assert.equal((await saved(c)).length,0)
+ assert.equal((await post(db,c,note)).status,404)
+ assert.equal((await post(db,admin,note)).status,404)
+ assert.doesNotMatch(JSON.stringify(await (await get(db,a,'room='+room.id)).json()),/Shaxsiy takrorlash/)
+ await post(db,b,{...note,note:''})
+ assert.equal((await saved(b))[0].personalNote,'')
+ await post(db,b,note);await post(db,b,{action:'save',id:message.id,enabled:false});await post(db,b,{action:'save',id:message.id,enabled:true})
+ assert.equal((await saved(b))[0].personalNote,'')
+ await post(db,b,{action:'leave-room',room:room.id})
+ assert.equal((await saved(b)).length,0)
+ assert.equal((await post(db,b,note)).status,404)
+})
+
+test('block revokes pending introductions and the blocker’s existing media and meeting consent',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'direct',title:'Media rozilik'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ for(const actor of [a,b])for(const action of ['voice-setting','image-setting','direct-meeting-setting'])assert.equal((await post(db,actor,{action,room:room.id,enabled:true})).status,200)
+ const offer=await (await post(db,a,{action:'direct-meeting-offer',room:room.id,url:'https://zoom.us/j/123456789'})).json()
+ await post(db,b,{action:'direct-meeting-answer',room:room.id,id:offer.id,decision:'accept'})
+ await post(db,b,{action:'discovery-setting',enabled:true})
+ const person=(await (await get(db,a,'view=people')).json()).items[0]
+ await post(db,a,{action:'intro-send',token:person.token})
+ const msg=await (await post(db,a,{action:'send',room:'study',text:'Salom'})).json()
+ assert.equal((await post(db,b,{action:'block',id:msg.id})).status,200)
+ assert.equal(sql.prepare('SELECT status FROM community_direct_meetings WHERE id=?').get(offer.id).status,'cancelled')
+ const flags=sql.prepare('SELECT voice_enabled,image_enabled,meeting_enabled FROM community_room_members WHERE room_id=? AND owner=?').get(room.id,b.owner)
+ assert.deepEqual({...flags},{voice_enabled:0,image_enabled:0,meeting_enabled:0})
+ assert.equal((await (await get(db,b,'view=requests')).json()).items[0].status,'cancelled')
+ for(const action of ['voice-setting','image-setting','direct-meeting-setting'])assert.equal((await post(db,b,{action,room:room.id,enabled:true})).status,403)
+ const contact=(await (await get(db,b,'view=contacts')).json()).contacts[0]
+ await post(db,b,{action:'contact-update',id:contact.id,mode:'none'})
+ const detail=(await (await get(db,a,'room='+room.id)).json()).room
+ assert.equal(detail.directMeeting,null);assert.equal(detail.meetingMutual,false);assert.equal(detail.imageMutual,false);assert.equal(detail.voiceMutual,false)
+ assert.equal((await post(db,b,{action:'direct-meeting-setting',room:room.id,enabled:true})).status,200)
+ assert.equal((await (await get(db,a,'room='+room.id)).json()).room.meetingMutual,true)
+})
+test('expired personal invitation is not actionable, not counted, and can be renewed',async()=>{
+ const {db,sql}=database()
+ await post(db,b,{action:'discovery-setting',enabled:true})
+ const token=(await (await get(db,a,'view=people')).json()).items[0].token
+ await post(db,a,{action:'intro-send',token})
+ const old=(await (await get(db,b,'view=requests')).json()).items[0]
+ sql.prepare('UPDATE community_intro_requests SET created_at=?,updated_at=?').run(Date.now()-8*86400000,Date.now()-8*86400000)
+ assert.equal((await (await get(db,b,'view=requests')).json()).items[0].status,'expired')
+ assert.equal((await (await get(db,b,'view=directory')).json()).invitations,0)
+ assert.equal((await post(db,b,{action:'intro-answer',id:old.id,decision:'accept'})).status,404)
+ assert.equal((await post(db,a,{action:'intro-send',token})).status,200)
+ const next=(await (await get(db,b,'view=requests')).json()).items[0]
+ assert.notEqual(next.id,old.id);assert.equal(next.status,'pending')
+ assert.equal((await post(db,b,{action:'intro-answer',id:next.id,decision:'accept'})).status,200)
 })
