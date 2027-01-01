@@ -126,7 +126,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    const id=url.searchParams.get('room'),detail=roomId(id)?await memberRoom(db,id,actor.owner):null
    if(!detail)return response({error:'Xona topilmadi.'},403)
    if(await directBlocked(db,id,actor.owner))return response({names:[]})
-   const rows=(await db.prepare(`SELECT COALESCE(m.display_name,'Bilimdon '||UPPER(SUBSTR(t.owner,1,8))) alias FROM community_typing t JOIN community_room_members m ON m.room_id=t.room AND m.owner=t.owner WHERE t.room=? AND t.owner<>? AND t.expires_at>? AND m.typing_enabled=1 AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE (c.owner=? AND c.target=t.owner) OR (c.owner=t.owner AND c.target=?)) ORDER BY t.expires_at DESC LIMIT 3`).bind(id,actor.owner,now,actor.owner,actor.owner).all<{alias:string}>()).results??[]
+   const rows=(await db.prepare(`SELECT COALESCE(m.display_name,(SELECT d.alias FROM community_discovery d WHERE d.owner=t.owner),'Bilimdon '||UPPER(SUBSTR(t.owner,1,8))) alias FROM community_typing t JOIN community_room_members m ON m.room_id=t.room AND m.owner=t.owner WHERE t.room=? AND t.owner<>? AND t.expires_at>? AND m.typing_enabled=1 AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE (c.owner=? AND c.target=t.owner) OR (c.owner=t.owner AND c.target=?)) ORDER BY t.expires_at DESC LIMIT 3`).bind(id,actor.owner,now,actor.owner,actor.owner).all<{alias:string}>()).results??[]
    return response({names:rows.map(r=>r.alias)})
   }
   if(url.searchParams.get('view')==='activities'){
@@ -145,7 +145,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(url.searchParams.get('view')==='submissions'){
    const id=url.searchParams.get('room'),activity=url.searchParams.get('activity'),detail=roomId(id)?await memberRoom(db,id,actor.owner):null
    if(!detail||detail.kind!=='class'||detail.owner!==actor.owner)return response({error:'Faqat sinf egasi javoblarni ko‘radi.'},403)
-   const rows=(await db.prepare(`SELECT COALESCE(m.display_name,'Bilimdon '||UPPER(SUBSTR(v.owner,1,8))) alias,v.answer,v.updated_at at,m.member_token token,v.score,v.feedback FROM community_activity_responses v JOIN community_class_activities a ON a.id=v.activity_id JOIN community_room_members m ON m.room_id=a.room AND m.owner=v.owner WHERE a.room=? AND a.id=? AND a.kind='assignment' AND a.created_at>=? ORDER BY v.updated_at DESC LIMIT 100`).bind(id,activity,now-activityRetention).all()).results??[]
+   const rows=(await db.prepare(`SELECT COALESCE(m.display_name,(SELECT d.alias FROM community_discovery d WHERE d.owner=v.owner),'Bilimdon '||UPPER(SUBSTR(v.owner,1,8))) alias,v.answer,v.updated_at at,m.member_token token,v.score,v.feedback FROM community_activity_responses v JOIN community_class_activities a ON a.id=v.activity_id JOIN community_room_members m ON m.room_id=a.room AND m.owner=v.owner WHERE a.room=? AND a.id=? AND a.kind='assignment' AND a.created_at>=? ORDER BY v.updated_at DESC LIMIT 100`).bind(id,activity,now-activityRetention).all()).results??[]
    return response({items:rows})
   }
   if(url.searchParams.get('view')==='global-search'){
@@ -153,7 +153,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    const kind=url.searchParams.get('kind')??'all'
    if(!['all','text','document','voice','sticker'].includes(kind)||search.length>100||(!search&&kind==='all')||rawBefore&&!cursor)return response({error:'Qidiruv so‘rovini tekshiring.'},400)
    const beforeAt=cursor?Number(cursor[1]):now+1,beforeId=cursor?.[2]??'ffffffff-ffff-ffff-ffff-ffffffffffff'
-   const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine
+   const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine
      FROM community_messages m WHERE m.hidden=0 AND m.created_at>=?
      AND (m.room IN ('study','school','preschool','technical') OR EXISTS(SELECT 1 FROM community_room_members n JOIN community_rooms r ON r.id=n.room_id WHERE n.owner=? AND n.room_id=m.room AND r.closed=0))
      AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)
@@ -165,7 +165,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    return response({items:page.map(show),nextCursor:rows.length>30&&last?last.created_at+':'+last.id:null})
   }
   if(url.searchParams.get('view')==='saved'){
-   const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine,1 saved
+   const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine,1 saved
      FROM community_saved_messages s JOIN community_messages m ON m.id=s.message_id
      WHERE s.owner=? AND m.hidden=0 AND m.created_at>=? AND (m.room IN ('study','school','preschool','technical') OR EXISTS(SELECT 1 FROM community_room_members n JOIN community_rooms r ON r.id=n.room_id WHERE n.owner=? AND n.room_id=m.room AND r.closed=0))
      AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)
@@ -176,8 +176,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    const id=url.searchParams.get('room')
    const detail=roomId(id)?await memberRoom(db,id,actor.owner):null
    if(!detail)return response({error:'Xonaga a’zo emassiz.'},403)
-   const rows=(await db.prepare('SELECT owner,joined_at,member_token,display_name FROM community_room_members WHERE room_id=? ORDER BY (owner=?) DESC,joined_at ASC LIMIT 100').bind(id,detail.owner).all<{owner:string;joined_at:number;member_token:string;display_name:string|null}>()).results??[]
-   return response({members:rows.map(m=>({alias:m.display_name??aliasFor(m.owner),originalAlias:aliasFor(m.owner),joinedAt:m.joined_at,own:m.owner===actor.owner,role:m.owner===detail.owner?'owner':'member',token:detail.owner===actor.owner&&detail.kind==='class'?m.member_token:null}))})
+   const rows=(await db.prepare('SELECT m.owner,m.joined_at,m.member_token,m.display_name,d.alias profile_alias FROM community_room_members m LEFT JOIN community_discovery d ON d.owner=m.owner WHERE m.room_id=? ORDER BY (m.owner=?) DESC,m.joined_at ASC LIMIT 100').bind(id,detail.owner).all<{owner:string;joined_at:number;member_token:string;display_name:string|null;profile_alias:string|null}>()).results??[]
+   return response({members:rows.map(m=>({alias:m.display_name??m.profile_alias??aliasFor(m.owner),originalAlias:m.profile_alias??aliasFor(m.owner),joinedAt:m.joined_at,own:m.owner===actor.owner,role:m.owner===detail.owner?'owner':'member',token:detail.owner===actor.owner&&detail.kind==='class'?m.member_token:null}))})
   }
   if(url.searchParams.get('view')==='directory'){
    const rows=(await db.prepare(`WITH accessible(id,kind,title,own,members) AS (
@@ -194,7 +194,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
        AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)) unread
      FROM accessible a
     )
-    SELECT s.id,s.kind,CASE WHEN s.kind='direct' THEN COALESCE((SELECT COALESCE(d.alias,'Bilimdon '||UPPER(SUBSTR(p.owner,1,8))) FROM community_intro_requests i JOIN community_room_members p ON p.room_id=i.room AND p.owner<>? LEFT JOIN community_discovery d ON d.owner=p.owner WHERE i.room=s.id AND i.status='accepted'),s.title) ELSE s.title END title,s.own,s.members,s.unread,m.created_at latestAt,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) latestAlias,
+    SELECT s.id,s.kind,CASE WHEN s.kind='direct' THEN COALESCE((SELECT COALESCE(d.alias,'Bilimdon '||UPPER(SUBSTR(p.owner,1,8))) FROM community_intro_requests i JOIN community_room_members p ON p.room_id=i.room AND p.owner<>? LEFT JOIN community_discovery d ON d.owner=p.owner WHERE i.room=s.id AND i.status='accepted'),s.title) ELSE s.title END title,s.own,s.members,s.unread,m.created_at latestAt,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=m.owner),m.alias) latestAlias,
       CASE WHEN m.kind='document' THEN COALESCE(m.attachment_name,'TXT fayl') ELSE SUBSTR(m.body,1,140) END preview,
       m.kind latestKind,m.owner=? latestMine,EXISTS(SELECT 1 FROM community_room_favorites f WHERE f.owner=? AND f.room=s.id) favorite,EXISTS(SELECT 1 FROM community_room_archive ar WHERE ar.owner=? AND ar.room=s.id) archived FROM summaries s LEFT JOIN community_messages m ON m.id=s.last_id
     ORDER BY favorite DESC,COALESCE(m.created_at,0) DESC,s.title ASC LIMIT 104`).bind(actor.owner,actor.owner,now-week,actor.owner,now-week,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner,actor.owner).all()).results??[]
@@ -202,8 +202,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    return response({rooms:rows,admin:actor.admin,invitations:invites?.n??0})
   }
   if(url.searchParams.get('view')==='contacts'){
-   const rows=(await db.prepare('SELECT id,target,mode FROM community_contact_settings WHERE owner=? ORDER BY created_at DESC LIMIT 200').bind(actor.owner).all<{id:string;target:string;mode:string}>()).results??[]
-   return response({contacts:rows.map(r=>({id:r.id,alias:aliasFor(r.target),mode:r.mode}))})
+   const rows=(await db.prepare('SELECT c.id,c.target,c.mode,d.alias profile_alias FROM community_contact_settings c LEFT JOIN community_discovery d ON d.owner=c.target WHERE c.owner=? ORDER BY c.created_at DESC LIMIT 200').bind(actor.owner).all<{id:string;target:string;mode:string;profile_alias:string|null}>()).results??[]
+   return response({contacts:rows.map(r=>({id:r.id,alias:r.profile_alias??aliasFor(r.target),mode:r.mode}))})
   }
   if(url.searchParams.get('view')==='suspensions'){
    if(!actor.admin)return response({error:'Ruxsat yo‘q.'},403)
@@ -233,10 +233,10 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const cursor=rawBefore?.match(/^(\d{1,15}):([a-f0-9-]{36})$/i)
   if(rawBefore&&!cursor)return response({error:'Tarix ko‘rsatkichi noto‘g‘ri.'},400)
   const beforeAt=cursor?Number(cursor[1]):now+1,beforeId=cursor?.[2]??'ffffffff-ffff-ffff-ffff-ffffffffffff'
-  const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine,
+  const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=m.owner),m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.edited_at,m.owner=? mine,
     (SELECT 1 FROM community_saved_messages s WHERE s.owner=? AND s.message_id=m.id) saved,
     (SELECT json_group_array(json_object('emoji',emoji,'count',n,'mine',mine)) FROM (SELECT emoji,COUNT(*) n,MAX(owner=?) mine FROM community_message_reactions z WHERE z.message_id=m.id AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=z.owner) GROUP BY emoji)) reaction_json,
-    q.id reply_id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=q.room AND n.owner=q.owner),q.alias) reply_alias,CASE WHEN q.kind='document' THEN q.attachment_name ELSE SUBSTR(q.body,1,120) END reply_body,q.kind reply_kind,
+    q.id reply_id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=q.room AND n.owner=q.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=q.owner),q.alias) reply_alias,CASE WHEN q.kind='document' THEN q.attachment_name ELSE SUBSTR(q.body,1,120) END reply_body,q.kind reply_kind,
     (SELECT t.status FROM community_reports r JOIN community_report_tickets t ON t.message_id=r.message_id WHERE r.reporter=? AND r.message_id=m.id) report_status
     FROM community_messages m LEFT JOIN community_messages q ON q.id=m.reply_to AND q.room=m.room AND q.hidden=0 AND q.created_at>=?
       AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=q.owner)
@@ -251,7 +251,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(single!==null)return response({items:page.map(show),admin:actor.admin})
   const detail=roomId(channel)?await memberRoom(db,channel,actor.owner):null
   const suspendedUntil=await suspension(db,actor.owner,now),blocked=await directBlocked(db,channel,actor.owner)
-  const pinned=await db.prepare(`SELECT m.id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),m.alias) alias,m.kind,CASE WHEN m.kind='document' THEN m.attachment_name ELSE SUBSTR(m.body,1,140) END body FROM community_room_pins p JOIN community_messages m ON m.id=p.message_id AND m.room=p.room
+  const pinned=await db.prepare(`SELECT m.id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=m.owner),m.alias) alias,m.kind,CASE WHEN m.kind='document' THEN m.attachment_name ELSE SUBSTR(m.body,1,140) END body FROM community_room_pins p JOIN community_messages m ON m.id=p.message_id AND m.room=p.room
     WHERE p.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)`).bind(channel,now-week,actor.owner).first<{id:string;alias:string;kind:string;body:string}>()
   const announcementsOnly=!!detail?.announce_only&&detail.kind==='class'&&detail.owner!==actor.owner
   let voiceEnabled=false,voiceMutual=false
@@ -317,9 +317,17 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   await db.prepare('UPDATE community_room_members SET notification_muted=? WHERE room_id=? AND owner=?').bind(body.muted?1:0,detail.id,actor.owner).run()
   return response({ok:true})
  }
+ if(body.action==='alias-setting'){
+  if(typeof body.alias!=='string')return response({error:'Taxallus noto‘g‘ri.'},400)
+  const alias=body.alias.trim()?validateChatText(body.alias,40):aliasFor(actor.owner)
+  if(!alias)return response({error:'Taxallus 1–40 belgida bo‘lsin; aloqa ma’lumotlarini yozmang.'},400)
+  await db.prepare('INSERT INTO community_discovery(owner,token,alias,enabled,updated_at) VALUES(?,?,?,0,?) ON CONFLICT(owner) DO UPDATE SET alias=excluded.alias,updated_at=excluded.updated_at').bind(actor.owner,crypto.randomUUID().replace(/-/g,''),alias,now).run()
+  return response({ok:true,alias})
+ }
  if(body.action==='discovery-setting'){
   if(typeof body.enabled!=='boolean')return response({error:'Sozlama noto‘g‘ri.'},400)
-  const alias=typeof body.alias==='string'&&body.alias.trim()?validateChatText(body.alias,40):aliasFor(actor.owner)
+  const existing=await db.prepare('SELECT alias FROM community_discovery WHERE owner=?').bind(actor.owner).first<{alias:string}>()
+  const alias=body.alias===undefined?existing?.alias??aliasFor(actor.owner):typeof body.alias==='string'&&body.alias.trim()?validateChatText(body.alias,40):aliasFor(actor.owner)
   if(!alias)return response({error:'Taxallus 1–40 belgida bo‘lsin; aloqa ma’lumotlarini yozmang.'},400)
   await db.prepare('INSERT INTO community_discovery(owner,token,alias,enabled,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET alias=excluded.alias,enabled=excluded.enabled,updated_at=excluded.updated_at').bind(actor.owner,crypto.randomUUID().replace(/-/g,''),alias,body.enabled?1:0,now).run()
   return response({ok:true})
