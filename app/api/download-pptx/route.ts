@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server'
 import PptxGenJS from 'pptxgenjs'
 import {resolveSlidePalette} from '@/components/slides/slide-palette'
+import {slideSpeech} from '@/lib/presentation-rehearsal'
 import {LIMITS} from '@/lib/presentation-content'
 import type {SlideData} from '@/components/slides/slide-types'
 
@@ -18,6 +19,7 @@ export async function POST(req:Request){
   const topic=str(data.topic,LIMITS.topic),author=str(data.author,LIMITS.author),group=str(data.group,LIMITS.group),city=str(data.city,LIMITS.city),year=str(String(data.year??''),4)
   if(!topic?.trim()||author===undefined||group===undefined||city===undefined||year===undefined)return bad('Titul ma’lumotlari noto‘g‘ri.')
   for(const s of slides){
+   if(str(s.speakerNotes,LIMITS.speakerNotes)===undefined)return bad('Ma’ruzachi eslatmasi juda uzun.')
    if(str(s.title,s.type==='title'?LIMITS.topic:LIMITS.title)===undefined||str(s.content,LIMITS.content)===undefined)return bad('Slayd matni juda uzun.')
    if(s.bullets!==undefined&&(!Array.isArray(s.bullets)||s.bullets.length>4||s.bullets.some((b:unknown)=>typeof b!=='string'||b.length>LIMITS.bullet)))return bad('Bandlar soni yoki uzunligi chegaradan oshgan.')
    if(s.foreignData!==undefined&&(!Array.isArray(s.foreignData)||s.foreignData.length>3||s.foreignData.some((f:{country?:unknown;text?:unknown})=>!f||typeof f.country!=='string'||typeof f.text!=='string'||f.country.length>LIMITS.country||f.text.length>LIMITS.foreign)))return bad('Xorijiy tajriba shakli noto‘g‘ri.')
@@ -30,6 +32,7 @@ export async function POST(req:Request){
   const fontFace='Aptos'
   slides.forEach((slide:SlideData,i:number)=>{
    const s=pptx.addSlide(),title=slide.type==='title',final=slide.type==='final'
+   s.addNotes(slideSpeech(slide,topic))
    const box=(text:string,x:number,y:number,w:number,h:number,opts:{size?:number;color?:string;bold?:boolean;fill?:string;border?:boolean;align?:'left'|'center'|'right'}={})=>s.addText(text,{x,y,w,h,fontFace,fontSize:opts.size??18,color:opts.color??fg,bold:opts.bold??false,align:opts.align??'left',fit:'shrink',margin:opts.size===undefined&&opts.fill?0:5,...(opts.fill?{fill:{color:opts.fill}}:{}),...(opts.border?{line:{color:accent,width:0.6}}:{})})
    s.background={color:title||final?primary:secondary}
    if(title||final){

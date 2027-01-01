@@ -20,6 +20,7 @@ export function validateDraft(raw:unknown):PresentationData{
   seen.add(id)
   const slide:SlideData={id,type,title:text(s.title,type==='title'?LIMITS.topic:LIMITS.title)}
   if(s.content!==undefined)slide.content=text(s.content,LIMITS.content)
+  if(s.speakerNotes!==undefined)slide.speakerNotes=text(s.speakerNotes,LIMITS.speakerNotes)
   if(s.bullets!==undefined)slide.bullets=arr(s.bullets,4).map(v=>text(v,LIMITS.bullet))
   if(s.foreignData!==undefined)slide.foreignData=arr(s.foreignData,3).map(v=>{const f=obj(v);return {country:text(f.country,LIMITS.country),text:text(f.text,LIMITS.foreign)}})
   if(s.tableData!==undefined){

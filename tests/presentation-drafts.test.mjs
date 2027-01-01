@@ -113,3 +113,15 @@ test('editable backup round-trips the entire deck under a new identifier',()=>{
  const malformed=JSON.parse(backup);malformed.deck.slides[1].content='x'.repeat(441)
  assert.throws(()=>restorePresentationBackup(JSON.stringify(malformed)))
 })
+
+test('speaker notes survive backup and cloud storage and reject excessive text',async()=>{
+ const database=db(),deck=newDeck()
+ deck.slides[1].speakerNotes='Mavzuni aniq dalil bilan izohlayman.'
+ const restored=restorePresentationBackup(presentationBackup(deck))
+ assert.equal(restored.slides[1].speakerNotes,deck.slides[1].speakerNotes)
+ assert.equal((await call(database,'owner','PUT','',{deck,revision:0})).status,201)
+ const stored=await (await call(database,'owner','GET','?id='+deck.id)).json()
+ assert.equal(stored.deck.slides[1].speakerNotes,deck.slides[1].speakerNotes)
+ deck.slides[1].speakerNotes='x'.repeat(1201)
+ assert.throws(()=>validateDraft(deck))
+})

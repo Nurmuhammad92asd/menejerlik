@@ -26,6 +26,7 @@ export type SlideData = {
   type: SlideType
   title?: string
   content?: string
+  speakerNotes?: string
   bullets?: string[]
   imageUrl?: string // Slaydga tushadigan rasm (URL)
   foreignData?: {country:string;flag?:string;text:string}[]

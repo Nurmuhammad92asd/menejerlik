@@ -10,7 +10,7 @@ export const PRESENTATION_SECTIONS: {type:SlideType;title:string}[] = [
 ]
 export const COMPARISON_HEADERS=['O‘zbekistonda','Xorijiy tajriba','Taklif']
 export const ACTION_HEADERS=['№','Muammo','Amalga oshirish mexanizmi','Mas’ullar','Muddati','Natija']
-export const LIMITS={topic:160,author:100,group:100,city:60,notes:1800,title:100,content:440,bullet:175,cell:155,foreign:190,country:55}
+export const LIMITS={topic:160,author:100,group:100,city:60,notes:1800,title:100,content:440,bullet:175,cell:155,foreign:190,country:55,speakerNotes:1200}
 export type PresentationInput={topic:string;author:string;group:string;city:string;year:string;notes:string;mode:'ai'|'template'}
 export type PresentationDocument=PresentationData&{source:'ai'|'template'}
 const readString=(v:unknown,max:number,required=false)=>{
