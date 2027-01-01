@@ -30,6 +30,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0023_chat_quiet_hours.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0024_chat_saved_notes.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0025_chat_forward.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0026_chat_global_search_index.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -1176,4 +1177,16 @@ test('final message insertion rechecks room access and media consent against con
  assert.equal((await post(db,b,{action:'send',room:room.id,kind:'image',image:testJpeg})).status,429)
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_image_clips').get().n,0)
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_messages').get().n,0)
+})
+
+test('global search index supports visible chronological lookup without changing directory room index',async()=>{
+ const {db,sql}=database()
+ const index=sql.prepare("EXPLAIN QUERY PLAN SELECT id FROM community_messages WHERE hidden=0 AND created_at>=? ORDER BY created_at DESC,id DESC LIMIT 31").all(Date.now()-86400000)
+ assert.ok(index.some(x=>x.detail.includes('community_global_visible_time')))
+ const roomIndex=sql.prepare("EXPLAIN QUERY PLAN SELECT id FROM community_messages INDEXED BY community_room_visible_time WHERE room=? AND hidden=0 AND created_at>=? ORDER BY created_at DESC LIMIT 1").all('study',Date.now()-86400000)
+ assert.ok(roomIndex.some(x=>x.detail.includes('community_room_visible_time')))
+ await post(db,a,{action:'send',room:'study',text:'Qidiruv sinovi'})
+ const result=await (await get(db,b,'view=global-search&q=Qidiruv')).json()
+ assert.equal(result.items.length,1)
+ assert.equal((await (await get(db,b,'view=directory')).json()).rooms.find(r=>r.id==='study').unread,1)
 })

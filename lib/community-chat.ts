@@ -290,10 +290,10 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
       UNION ALL SELECT r.id,r.kind,r.title,r.owner=?, (SELECT COUNT(*) FROM community_room_members m WHERE m.room_id=r.id)
       FROM community_rooms r JOIN community_room_members m ON m.room_id=r.id WHERE m.owner=? AND r.closed=0
     ), summaries AS (
-     SELECT a.*, (SELECT m.id FROM community_messages m WHERE m.room=a.id AND m.hidden=0 AND m.created_at>=?
+     SELECT a.*, (SELECT m.id FROM community_messages m INDEXED BY community_room_visible_time WHERE m.room=a.id AND m.hidden=0 AND m.created_at>=?
        AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)
        ORDER BY m.created_at DESC,m.id DESC LIMIT 1) last_id,
-      (SELECT COUNT(*) FROM community_messages m WHERE m.room=a.id AND m.hidden=0 AND m.created_at>=? AND m.owner<>?
+      (SELECT COUNT(*) FROM community_messages m INDEXED BY community_room_visible_time WHERE m.room=a.id AND m.hidden=0 AND m.created_at>=? AND m.owner<>?
        AND m.created_at>COALESCE((SELECT s.read_at FROM community_read_state s WHERE s.owner=? AND s.room=a.id),0)
        AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)) unread
      FROM accessible a
