@@ -8,6 +8,7 @@ export const TEST_SHORTCUTS = [
 ] as const
 export function shortcutService(section:unknown):string|undefined {
   if(typeof section!=='string')return undefined
+  if(section==='presentation')return 'Taqdimot yaratish'
   return TEST_SHORTCUTS.flat().find(item=>item.id===section)?.service
 }
 export function shortcutKeyboard(baseUrl:string) {

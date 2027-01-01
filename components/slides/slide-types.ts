@@ -42,6 +42,7 @@ export type SlideData = {
  */
 export type PresentationData = {
   id: string
+  source?: 'ai' | 'template'
   topic: string       // Mavzu nomi
   author: string      // Muallif ismi
   group: string       // Guruh / Kurs

@@ -1,3 +1,4 @@
+import { presentationApi } from './lib/presentation-api';
 import { personalHistory } from './lib/personal-history';
 import { processDelivery, purgeDeliveries } from './lib/telegram-delivery';
 import { shortcutKeyboard } from './lib/telegram-shortcuts';
@@ -671,7 +672,7 @@ function accessKeyboard() {
     [{text:"📝 Test yo‘nalishlari",callback_data:"pm:tests"}],
     [{text:'📊 Natijalarim',callback_data:'pm:results:7'},{text:'🎯 Tayyorlanish rejam',callback_data:'pm:plan:7'}],
     [{text:'🎓 Sertifikatlarim',callback_data:'pm:certs:1'},{text:'🏆 Olimpiada',callback_data:'pm:olympiad'}],
-    [{text:'💬 Bilim Chat',web_app:{url:MINI_APP_URL+'?section=chat'}}],
+    [{text:'💬 Bilim Chat',web_app:{url:MINI_APP_URL+'?section=chat'}},{text:'📽 Taqdimot',web_app:{url:MINI_APP_URL+'?section=presentation'}}],
     [{text:'📚 Imkoniyatlar',callback_data:'pm:services'},{text:'🔔 E’lonlar',callback_data:'pm:announcements'}],
     ...growthButtons()
   ] };
@@ -1494,6 +1495,7 @@ async function handleText(
 /sertifikat — yuqori natija sertifikatlarini olish
 /test — platformani ochish
 /testlar — test yo‘nalishlarini bevosita ochish
+/taqdimot — taqdimot studiyasi
 /imkoniyatlar — barcha xizmatlar
 /reja — shaxsiy tayyorgarlik rejasi
 /natijalar — shaxsiy natijalar
@@ -1521,6 +1523,10 @@ Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh tes
       );
       return;
 
+    case "/taqdimot": {
+      if(await requireAnnouncementPhone(env,message.chat.id))await sendMessage(env,message.chat.id,'<b>📽 Taqdimot studiyasi</b>\n\n12 slayd · AI yoki tahrirlanuvchi qolip · PowerPoint yuklash',{inline_keyboard:[[{text:'Taqdimot studiyasini ochish',web_app:{url:MINI_APP_URL+'?section=presentation'}}]]});
+      return;
+    }
     case "/testlar": {
       if(await requireAnnouncementPhone(env,message.chat.id))await sendMessage(env,message.chat.id,"📝 <b>Test yo‘nalishini tanlang</b>\n\nKerakli bo‘limni bevosita oching.",shortcutKeyboard(MINI_APP_URL));
       return;
@@ -5419,7 +5425,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'natijalar',description:'Shaxsiy test natijalari'},{command:'sertifikatlar',description:'Sertifikatlarim va PDF'},{command:'menu',description:'Asosiy menyu'},{command:'cancel',description:'Sertifikat anketasini bekor qilish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'sertifikat',description:'Sertifikatni olish va profilni to‘ldirish'},{command:'help',description:'Yordam'},{command:'testlar',description:'Test yo‘nalishlarini tanlash'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'natijalar',description:'Shaxsiy test natijalari'},{command:'sertifikatlar',description:'Sertifikatlarim va PDF'},{command:'menu',description:'Asosiy menyu'},{command:'cancel',description:'Sertifikat anketasini bekor qilish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'sertifikat',description:'Sertifikatni olish va profilni to‘ldirish'},{command:'help',description:'Yordam'},{command:'taqdimot',description:'Taqdimot studiyasi'},{command:'testlar',description:'Test yo‘nalishlarini tanlash'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))
@@ -5443,7 +5449,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v15-test-shortcuts:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v16-presentation-studio:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
@@ -5969,6 +5975,13 @@ export default {
         }
         return result;
       }catch(error){console.error("PISA ranking request failed",error);return json({error:"PISA reytingi vaqtincha mavjud emas."},503)}
+    }
+    if(url.pathname==="/api/generate-slides"&&request.method==="POST"){
+      try{
+        const authenticated=await authenticateMiniAppUser(request,env)
+        if(!authenticated?.access.phoneVerified)return json({error:"AI taqdimot uchun Telegram botida telefon raqamingizni tasdiqlang."},401)
+        return await presentationApi(request,env,String(authenticated.user.id))
+      }catch{return json({error:"Taqdimot xizmati vaqtincha mavjud emas."},503)}
     }
     if(url.pathname==="/api/ai"){
       try {

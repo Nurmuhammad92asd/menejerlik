@@ -189,3 +189,21 @@ export async function generateDailyPractice(env:OmniRouteEnv,date:Date){
     await env.DB.prepare("UPDATE ai_daily_practice SET state='failed' WHERE day=?").bind(batchKey).run()
   }
 }
+
+// Presentation generation uses the same authenticated daily budget as the AI tutor.
+export async function presentationAIText(env:OmniRouteEnv,userId:string,prompt:string):Promise<{text:string}|{error:string;status:number}>{
+ if(!sharedReady(env))return {error:'AI taqdimot xizmati hali ulanmagan. Tahrirlanuvchi qolipdan foydalaning.',status:503}
+ await ensure(env)
+ const caps=await limits(env),workerOnly=!omniReady(env)&&workerReady(env)
+ if(!await limit(env,userId,workerOnly?Math.min(3,caps.userLimit):caps.userLimit,workerOnly?Math.min(20,caps.globalLimit):caps.globalLimit))return {error:'Bugungi AI limiti tugadi. Qolip orqali davom etishingiz mumkin.',status:429}
+ const system='Sen Bilim AI taqdimot muharririsan. O‘zbek lotin tilida aniq va amaliy slayd matni yoz. Manba yoki dalilni o‘ylab topma. Faqat JSON obyekt qaytar.'
+ try{
+  if(workerOnly){
+   const data=await env.AI!.run('@cf/google/gemma-4-26b-a4b-it',{messages:[{role:'system',content:system},{role:'user',content:prompt}],max_completion_tokens:4000,stream:false,store:false}) as {response?:unknown;choices?:{message?:{content?:unknown}}[]}
+   const text=data.choices?.[0]?.message?.content??data.response
+   if(typeof text!=='string'||!text.trim()||text.length>30000)throw Error('AI output invalid')
+   return {text}
+  }
+  return {text:await requestOmniRoute(env,env.OMNIROUTE_USER_KEY!,system,prompt,4000)}
+ }catch{return {error:'AI vaqtincha javob bermadi. Qolipdan foydalaning yoki keyinroq qayta urinib ko‘ring.',status:502}}
+}

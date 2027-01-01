@@ -10,6 +10,8 @@ test('every bot shortcut maps to an existing mini app service',()=>{
   assert.equal(shortcutService(item.id),item.service)
   assert.ok(source.includes("title:'"+item.service+"'"),item.service)
  }
+ assert.equal(shortcutService('presentation'),'Taqdimot yaratish')
+ assert.ok(source.includes("title:'Taqdimot yaratish'"))
  for(const bad of ['__proto__','chat','unknown',null,1])assert.equal(shortcutService(bad),undefined)
  assert.equal(shortcutKeyboard('https://example.com').inline_keyboard[0][0].web_app.url,'https://example.com?section=students')
 })

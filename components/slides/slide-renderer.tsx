@@ -11,6 +11,7 @@ export function TitleSlide({data}:{data:PresentationData}){
 }
 export function ContentSlide({slide,design}:{slide:SlideData;design:PresentationData['design']}){
  const d=resolveSlidePalette(design)
+ if(slide.type==='final')return <div className="slide-art slide-title-art" style={{background:d.primary,color:d.onPrimary}}><div className="slide-title-brand">Bilim AI</div><div className="slide-title-main"><h1>{slide.title}</h1><div className="slide-accent-line" style={{background:d.accent}}/></div><div className="slide-title-meta">{slide.content}</div></div>
  return <div className="slide-art slide-content-art" style={{background:d.secondary,color:d.textColor}}>
   <header style={{borderColor:d.accent,color:d.heading}}><h2>{slide.title||'Ma’lumot'}</h2></header>
   <div className="slide-content-body">
