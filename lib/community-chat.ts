@@ -108,6 +108,23 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    const row=await db.prepare('SELECT enabled FROM community_chat_notifications WHERE owner=?').bind(actor.owner).first<{enabled:number}>()
    return response({enabled:!!row?.enabled})
   }
+  if(url.searchParams.get('view')==='profile-card'){
+   const message=url.searchParams.get('message'),token=url.searchParams.get('token')
+   let target:{owner:string;alias:string;displayAlias:string}|null=null
+   if(message&&/^[a-f0-9-]{36}$/i.test(message)){
+    const row=await db.prepare(`SELECT m.owner,m.room,COALESCE(d.alias,m.alias) alias,COALESCE(n.display_name,d.alias,m.alias) displayAlias
+      FROM community_messages m LEFT JOIN community_discovery d ON d.owner=m.owner LEFT JOIN community_room_members n ON n.room_id=m.room AND n.owner=m.owner
+      WHERE m.id=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)`).bind(message,now-week,actor.owner).first<{owner:string;room:string;alias:string;displayAlias:string}>()
+    if(row&&await permittedRoom(db,row.room,actor.owner))target=row
+   }else if(token&&/^[a-f0-9]{32}$/i.test(token)){
+    target=await db.prepare('SELECT owner,alias,alias displayAlias FROM community_discovery d WHERE token=? AND enabled=1 AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE (c.owner=? AND c.target=d.owner) OR (c.mode=\'block\' AND c.owner=d.owner AND c.target=?))').bind(token,actor.owner,actor.owner).first<{owner:string;alias:string;displayAlias:string}>()
+   }
+   if(!target||target.owner===actor.owner)return response({error:'Profil mavjud emas.'},404)
+   const blocked=!!await db.prepare("SELECT 1 FROM community_contact_settings WHERE mode='block' AND ((owner=? AND target=?) OR (owner=? AND target=?))").bind(actor.owner,target.owner,target.owner,actor.owner).first()
+   const direct=blocked?null:await db.prepare("SELECT r.id FROM community_rooms r JOIN community_room_members a ON a.room_id=r.id AND a.owner=? JOIN community_room_members b ON b.room_id=r.id AND b.owner=? WHERE r.kind='direct' AND r.closed=0 ORDER BY r.created_at DESC LIMIT 1").bind(actor.owner,target.owner).first<{id:string}>()
+   const profile=blocked||direct?null:await db.prepare('SELECT token FROM community_discovery WHERE owner=? AND enabled=1').bind(target.owner).first<{token:string}>()
+   return response({profile:{alias:target.alias,displayAlias:target.displayAlias,directRoom:direct?.id??null,contactToken:profile?.token??null}})
+  }
   if(url.searchParams.get('view')==='people'){
    const q=(url.searchParams.get('q')??'').trim().slice(0,40),offset=Math.max(0,Math.min(3000,Math.floor(Number(url.searchParams.get('offset'))||0)))
    const mine=await db.prepare('SELECT alias,enabled FROM community_discovery WHERE owner=?').bind(actor.owner).first<{alias:string;enabled:number}>()
@@ -176,8 +193,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    const id=url.searchParams.get('room')
    const detail=roomId(id)?await memberRoom(db,id,actor.owner):null
    if(!detail)return response({error:'Xonaga a’zo emassiz.'},403)
-   const rows=(await db.prepare('SELECT m.owner,m.joined_at,m.member_token,m.display_name,d.alias profile_alias FROM community_room_members m LEFT JOIN community_discovery d ON d.owner=m.owner WHERE m.room_id=? ORDER BY (m.owner=?) DESC,m.joined_at ASC LIMIT 100').bind(id,detail.owner).all<{owner:string;joined_at:number;member_token:string;display_name:string|null;profile_alias:string|null}>()).results??[]
-   return response({members:rows.map(m=>({alias:m.display_name??m.profile_alias??aliasFor(m.owner),originalAlias:m.profile_alias??aliasFor(m.owner),joinedAt:m.joined_at,own:m.owner===actor.owner,role:m.owner===detail.owner?'owner':'member',token:detail.owner===actor.owner&&detail.kind==='class'?m.member_token:null}))})
+   const rows=(await db.prepare('SELECT m.owner,m.joined_at,m.member_token,m.display_name,d.alias profile_alias,CASE WHEN d.enabled=1 AND m.owner<>? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE (c.owner=? AND c.target=m.owner) OR (c.mode=\'block\' AND c.owner=m.owner AND c.target=?)) THEN d.token ELSE NULL END contact_token FROM community_room_members m LEFT JOIN community_discovery d ON d.owner=m.owner WHERE m.room_id=? ORDER BY (m.owner=?) DESC,m.joined_at ASC LIMIT 100').bind(actor.owner,actor.owner,actor.owner,id,detail.owner).all<{owner:string;joined_at:number;member_token:string;display_name:string|null;profile_alias:string|null;contact_token:string|null}>()).results??[]
+   return response({members:rows.map(m=>({alias:m.display_name??m.profile_alias??aliasFor(m.owner),originalAlias:m.profile_alias??aliasFor(m.owner),joinedAt:m.joined_at,own:m.owner===actor.owner,role:m.owner===detail.owner?'owner':'member',token:detail.owner===actor.owner&&detail.kind==='class'?m.member_token:null,contactToken:m.contact_token}))})
   }
   if(url.searchParams.get('view')==='directory'){
    const rows=(await db.prepare(`WITH accessible(id,kind,title,own,members) AS (
