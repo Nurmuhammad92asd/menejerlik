@@ -25,7 +25,7 @@ jobs:
         run: node --test tests/community-chat.test.mjs
 
       - name: Test Telegram delivery and shortcuts
-        run: node --test tests/telegram-delivery.test.mjs tests/telegram-shortcuts.test.mjs
+        run: node --test tests/telegram-delivery.test.mjs tests/telegram-shortcuts.test.mjs tests/personal-insights.test.mjs
 
       - name: Next.js build
         run: npm run build

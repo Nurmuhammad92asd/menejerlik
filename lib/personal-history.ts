@@ -37,8 +37,17 @@ export async function personalHistory(request:Request,db:D1Database,id:string,la
  const u=new URL(request.url),rawSource=u.searchParams.get('source')??'all',source=['all','app','group'].includes(rawSource)?rawSource:'all',rawDirection=u.searchParams.get('direction')??'all',direction=Object.hasOwn(HISTORY_DIRECTIONS,rawDirection)?rawDirection:'all',period=u.searchParams.get('period')??'all',sort=u.searchParams.get('sort')??'recent'
  const page=Math.max(1,Math.min(1000,Math.floor(Number(u.searchParams.get('page'))||1))),size=12,now=Date.now(),since=period==='7'?now-7*86400000:period==='30'?now-30*86400000:0
  const order=sort==='best'?'score DESC,created_at DESC,id':sort==='lowest'?'score ASC,created_at DESC,id':'created_at DESC,id'
- const rows=(await db.prepare(PERSONAL_HISTORY_SQL+' SELECT * FROM measured ORDER BY '+order+' LIMIT ? OFFSET ?').bind(id,id,id,since,source,source,direction,direction,size,(page-1)*size).all<Row>()).results??[]
- const r=rows[0],count=r?.population??0
+ const params=[id,id,id,since,source,source,direction,direction] as const
+ const rows=(await db.prepare(PERSONAL_HISTORY_SQL+' SELECT * FROM measured ORDER BY '+order+' LIMIT ? OFFSET ?').bind(...params,size,(page-1)*size).all<Row>()).results??[]
+ // A page outside the current range should not erase the aggregate totals.
+ const aggregate=rows[0]??(page>1?await db.prepare(PERSONAL_HISTORY_SQL+" SELECT COUNT(*) population,SUM(correct) sum_correct,SUM(total) sum_total,SUM(source='group') group_count,SUM(source='app') app_count FROM filtered").bind(...params).first<Pick<Row,'population'|'sum_correct'|'sum_total'|'group_count'|'app_count'>>():null)
+ const count=aggregate?.population??0
+ // Opt-in breakdown across the whole selected period, not just the current page.
+ let directionStats: {direction:Direction;label:string;attempts:number;correct:number;questions:number;accuracy:number}[]|undefined
+ if(u.searchParams.get('summary')==='1'){
+  const grouped=count?(await db.prepare(PERSONAL_HISTORY_SQL+" SELECT direction,COUNT(*) attempts,SUM(correct) correct,SUM(total) questions FROM filtered GROUP BY direction ORDER BY SUM(correct)*1.0/SUM(total),direction").bind(...params).all<{direction:Direction;attempts:number;correct:number;questions:number}>()).results??[]:[]
+  directionStats=grouped.map(g=>({...g,label:HISTORY_DIRECTIONS[g.direction],accuracy:Math.round(100*g.correct/g.questions)}))
+ }
  const items=rows.map(a=>({id:a.id,source:a.source,direction:a.direction,title:a.source==='group'?(a.grade===null?'Texnikum · Guruh sinovi':labelGroup(a.grade)):labelApp(a)??fallback(a),correct:a.correct,total:a.total,answered:a.answered,at:a.created_at,durationSec:a.duration_sec,score:a.score}))
- return Response.json({items,total:count,page,hasNext:page*size<count,groupCount:r?.group_count??0,appCount:r?.app_count??0,accuracy:r?.sum_total?Math.round(100*r.sum_correct/r.sum_total):null},{headers:{'Cache-Control':'private, no-store'}})
+ return Response.json({items,total:count,page,hasNext:page*size<count,groupCount:aggregate?.group_count??0,appCount:aggregate?.app_count??0,accuracy:aggregate?.sum_total?Math.round(100*aggregate.sum_correct/aggregate.sum_total):null,...(directionStats?{directionStats}:{})},{headers:{'Cache-Control':'private, no-store'}})
 }

@@ -1362,7 +1362,7 @@ async function sendPersonalPanel(env:Env,user:TelegramUser,chatId:number,rawPeri
   const period=personalPeriod(rawPeriod)
   try{
     await ensureGroupSettings(env);await ensureGroupMath(env)
-    const result=await personalHistory(new Request('https://internal/my-history?period='+period),env.DB,String(user.id),appAwardLabel,timedGroupLabel)
+    const result=await personalHistory(new Request('https://internal/my-history?period='+period+(plan?'&summary=1':'')),env.DB,String(user.id),appAwardLabel,timedGroupLabel)
     if(!result.ok)throw new Error('Personal history unavailable')
     const summary=await result.json() as PersonalSummary
     const text=personalPanel(summary,period,plan),keyboard=personalPanelKeyboard(period,MINI_APP_URL,plan)
