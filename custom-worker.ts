@@ -1,3 +1,4 @@
+import { presentationDraftsApi } from './lib/presentation-drafts-api';
 import { presentationApi } from './lib/presentation-api';
 import { personalHistory } from './lib/personal-history';
 import { processDelivery, purgeDeliveries } from './lib/telegram-delivery';
@@ -5975,6 +5976,14 @@ export default {
         }
         return result;
       }catch(error){console.error("PISA ranking request failed",error);return json({error:"PISA reytingi vaqtincha mavjud emas."},503)}
+    }
+    if(url.pathname==="/api/presentation-drafts"){
+      try{
+        const authenticated=await authenticateMiniAppUser(request,env)
+        if(!authenticated?.access.phoneVerified)return json({error:"Taqdimotlarni bulutda saqlash uchun telefon raqamingizni tasdiqlang."},401)
+        const owner=await pisaOwner('presentation:'+String(authenticated.user.id),env.TELEGRAM_BOT_TOKEN)
+        return await presentationDraftsApi(request,env.DB,owner)
+      }catch{return json({error:"Saqlangan taqdimotlar vaqtincha mavjud emas."},503)}
     }
     if(url.pathname==="/api/generate-slides"&&request.method==="POST"){
       try{

@@ -6,17 +6,21 @@ import {LIMITS,parsePresentationInput,templatePresentation} from '@/lib/presenta
 import {useState} from 'react'
 import type {PresentationData} from './slide-types'
 import SlideViewer from './slide-viewer'
+import DraftLibrary from './draft-library'
+import type {DraftRecord} from '@/lib/presentation-draft-shape'
 
 const field='w-full rounded-xl border bg-background p-3 outline-none focus:border-primary'
 export default function SlideCreator({onBack}:{onBack:()=>void}){
  const [topic,setTopic]=useState(''),[author,setAuthor]=useState(''),[group,setGroup]=useState('')
  const [city,setCity]=useState(''),[year,setYear]=useState(String(new Date().getFullYear())),[notes,setNotes]=useState('')
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[presentation,setPresentation]=useState<PresentationData|null>(null)
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[presentation,setPresentation]=useState<PresentationData|null>(null),[initialRevision,setInitialRevision]=useState(0),[view,setView]=useState<'new'|'library'>('new')
+ const openDraft=(record:DraftRecord)=>{setInitialRevision(record.revision);setPresentation(record.deck)}
  async function generate(mode:'ai'|'template'){
   if(busy)return
   setError('')
   let input
   try{input=parsePresentationInput({topic,author,group,city,year,notes,mode})}catch{setError('Mavzu va yilni to‘g‘ri kiriting.');return}
+  setInitialRevision(0)
   if(mode==='template'){setPresentation(templatePresentation(input));return}
   const init=getInitData();if(!init){setError('AI uchun bot orqali kiring. Tahrirlanuvchi qolip hozir ham mavjud.');return}
   setBusy(true)
@@ -30,13 +34,14 @@ export default function SlideCreator({onBack}:{onBack:()=>void}){
   }catch(e){setError(e instanceof Error&&e.name==='AbortError'?'AI javobi uzoq davom etdi. Qolip orqali davom etishingiz mumkin.':e instanceof Error?e.message:'Taqdimotni tayyorlab bo‘lmadi.')}
   finally{clearTimeout(timer);setBusy(false)}
  }
- if(presentation)return <SlideViewer data={presentation} onBack={()=>setPresentation(null)}/>
+ if(presentation)return <SlideViewer key={presentation.id} data={presentation} initialRevision={initialRevision} onBack={()=>{setPresentation(null);setView('library')}}/>
  return <section className="mx-auto w-full max-w-2xl space-y-4">
   <button type="button" onClick={onBack} className="platform-link flex items-center gap-2"><ArrowLeft size={18}/>Orqaga</button>
   <div className="brand-hero p-5 sm:p-7">
    <div className="flex gap-3 items-center"><IconBadge visual={serviceVisual('Taqdimot yaratish')} large/><div><h1 className="text-2xl font-bold">Taqdimot studiyasi</h1><p className="hero-muted text-sm">12 slayd · Menejerlik va ta’lim · PPTX</p></div></div>
   </div>
-  <form className="platform-card p-5 space-y-5" onSubmit={e=>{e.preventDefault();void generate('ai')}}>
+  <div className="grid grid-cols-2 gap-2" aria-label="Taqdimot bo‘limi"><button type="button" disabled={busy} onClick={()=>setView('new')} aria-pressed={view==='new'} className={view==='new'?'platform-action':'platform-secondary'}>Yangi taqdimot</button><button type="button" disabled={busy} onClick={()=>setView('library')} aria-pressed={view==='library'} className={view==='library'?'platform-action':'platform-secondary'}>Taqdimotlarim</button></div>
+  {view==='library'?<DraftLibrary onOpen={openDraft}/>:<form className="platform-card p-5 space-y-5" onSubmit={e=>{e.preventDefault();void generate('ai')}}>
    <div><label htmlFor="slide-topic" className="font-semibold text-sm block mb-2">Mavzu nomi</label><textarea id="slide-topic" rows={2} required maxLength={LIMITS.topic} value={topic} onChange={e=>setTopic(e.target.value)} placeholder="Maktab rivojida manfaatdor tomonlar hamkorligi" className={field}/><p className="text-xs text-muted-foreground text-right">{topic.length}/{LIMITS.topic}</p></div>
    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
     <div><label htmlFor="slide-author" className="font-semibold text-sm block mb-2">Muallif</label><input id="slide-author" maxLength={LIMITS.author} value={author} onChange={e=>setAuthor(e.target.value)} placeholder="Ism-familiya" className={field}/></div>
@@ -50,6 +55,6 @@ export default function SlideCreator({onBack}:{onBack:()=>void}){
     <button type="submit" aria-busy={busy} disabled={busy||!topic.trim()} className="platform-action w-full">{busy?<LoaderCircle size={18} className="animate-spin"/>:<Sparkles size={18}/>} {busy?'AI mazmun tayyorlamoqda…':'AI yordamida yaratish'}</button>
     <button type="button" disabled={busy||!topic.trim()} onClick={()=>void generate('template')} className="platform-secondary w-full flex items-center justify-center gap-2"><FileText size={18}/> Tahrirlanuvchi bo‘sh qolip</button>
    </div>
-  </form>
+  </form>}
  </section>
 }
