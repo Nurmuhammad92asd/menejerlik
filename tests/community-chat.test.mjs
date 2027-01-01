@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {communityChatApi,validateChatText,purgeCommunityChat,meetingLink,CHAT_STICKERS} from '../lib/community-chat.ts'
+import {communityCalendar} from '../lib/community-calendar.ts'
 import {personalPanel,personalPanelKeyboard,personalPeriod,ownPrivateChat} from '../lib/bot-personal-panel.ts'
 function database(){
  const sql=new DatabaseSync(':memory:')
@@ -800,6 +801,8 @@ test('image sharing is opt-in, validates JPEG dimensions and metadata, and remai
  assert.equal((await (await get(db,b,'room='+room.id)).json()).room.imageMutual,true)
  const raw=atob(testJpeg),exif=btoa(raw.slice(0,2)+String.fromCharCode(255,225,0,6)+'EXIF'+raw.slice(2))
  assert.equal((await post(db,a,{...payload,image:exif})).status,400)
+ const laterExif=btoa(raw.slice(0,-2)+String.fromCharCode(255,225,0,6)+'EXIF'+raw.slice(-2))
+ assert.equal((await post(db,a,{...payload,image:laterExif})).status,400)
  assert.equal((await post(db,a,{...payload,image:btoa('not an image')})).status,400)
  const sent=await post(db,a,payload);assert.equal(sent.status,201)
  const {id}=await sent.json()
@@ -946,4 +949,73 @@ test('moderation filters and priority order remain admin-only and do not automat
  sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-31*86400000)
  await purgeCommunityChat(db)
  assert.equal((await (await get(db,b,'view=my-reports')).json()).items[0].status,'expired')
+})
+
+test('rotating classroom invite revokes pending requests and requires use of the new code',async()=>{
+ const {db}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Yangilangan sinf'})).json()
+ await post(db,a,{action:'class-join-setting',room:room.id,enabled:true})
+ const old=await (await post(db,b,{action:'join-room',invite:room.invite})).json()
+ const rotated=await (await post(db,a,{action:'rotate-invite',room:room.id})).json()
+ assert.equal((await post(db,a,{action:'class-join-review',id:old.requestId,decision:'accept'})).status,404)
+ assert.equal((await (await get(db,b,'view=class-join-requests')).json()).items[0].status,'cancelled')
+ assert.equal((await post(db,b,{action:'join-room',invite:room.invite})).status,404)
+ const next=await (await post(db,b,{action:'join-room',invite:rotated.invite})).json()
+ assert.notEqual(next.requestId,old.requestId)
+ assert.equal((await post(db,a,{action:'class-join-review',id:next.requestId,decision:'accept'})).status,200)
+})
+test('nonmember moderator cannot arbitrarily remove or inspect a private message; a reported one can be reviewed',async()=>{
+ const {db}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Yopiq sinf'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const msg=await (await post(db,a,{action:'send',room:room.id,text:'Sinfdagi xususiy xabar'})).json()
+ assert.equal((await post(db,admin,{action:'remove',id:msg.id})).status,404)
+ await post(db,b,{action:'report',id:msg.id,reason:'abuse'})
+ assert.equal((await post(db,admin,{action:'review-report',id:msg.id,decision:'removed'})).status,200)
+})
+
+test('class agenda aggregates only active memberships and hides other responses and meeting links',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Matematika'})).json()
+ const secret=await (await post(db,c,{action:'create-room',kind:'class',title:'Maxfiy sinf'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ await post(db,c,{action:'join-room',invite:room.invite})
+ const due=Date.now()+86400000
+ const task=await (await post(db,a,{action:'activity-create',room:room.id,kind:'assignment',title:'Masalani yeching',dueAt:due})).json()
+ const poll=await (await post(db,a,{action:'activity-create',room:room.id,kind:'poll',title:'Qaysi fan?',options:['A','B']})).json()
+ await post(db,c,{action:'activity-create',room:secret.id,kind:'assignment',title:'Maxfiy topshiriq'})
+ await post(db,a,{action:'meeting',room:room.id,url:'https://zoom.us/j/12345678?pwd=secret',at:Date.now()+3600000})
+ await post(db,b,{action:'activity-submit',room:room.id,id:task.id,answer:'Shaxsiy javob'})
+ await post(db,c,{action:'activity-vote',room:room.id,id:poll.id,choice:0})
+ const s=(await (await get(db,a,'view=submissions&room='+room.id+'&activity='+task.id)).json()).items[0]
+ await post(db,a,{action:'activity-grade',room:room.id,id:task.id,token:s.token,version:s.at,score:95,feedback:'Yaxshi'})
+ const list=async actor=>(await (await get(db,actor,'view=class-agenda')).json()).items
+ const student=await list(b);assert.equal(student.length,3)
+ assert.equal(student.find(x=>x.id===task.id).completed,true)
+ assert.equal(student.find(x=>x.id===task.id).score,95)
+ assert.equal(student.find(x=>x.id===poll.id).completed,false)
+ assert.equal(student.find(x=>x.id===poll.id).responseCount,null)
+ assert.ok(student.some(x=>x.kind==='meeting'))
+ assert.doesNotMatch(JSON.stringify(student),/secret|Shaxsiy javob|Yaxshi|Maxfiy/)
+ const owner=await list(a);assert.equal(owner.find(x=>x.id===task.id).responseCount,1)
+ assert.equal(owner.find(x=>x.id===poll.id).responseCount,1)
+ assert.equal(owner.find(x=>x.id===task.id).score,null)
+ assert.equal((await list(admin)).length,0)
+ sql.prepare('UPDATE community_class_activities SET due_at=? WHERE id=?').run(Date.now()-1000,task.id)
+ assert.equal((await list(b)).find(x=>x.id===task.id).closed,true)
+ await post(db,b,{action:'leave-room',room:room.id})
+ assert.equal((await list(b)).length,0)
+ await post(db,a,{action:'leave-room',room:room.id})
+ assert.equal((await list(a)).length,0)
+})
+
+test('calendar export includes only upcoming incomplete tasks, escapes injection and folds UTF-8 lines',()=>{
+ const now=Date.UTC(2027,0,1,0,0,0),base={id:'task-one',room:'r-one',kind:'assignment',title:'Misol; 2, 3\\nBEGIN:VEVENT '+('poytaxt oʻquvchi '.repeat(20)),roomTitle:'9-A sinf',dueAt:now+3600000,closed:false,completed:false}
+ const items=[base,{...base,id:'task-two',completed:true},{...base,id:'task-three',closed:true},{...base,id:'task-four',dueAt:now-1000},{...base,id:'task-five',dueAt:null},{...base,id:'meeting-one',kind:'meeting',title:'Video dars',meetingUrl:'https://zoom.us/j/secret'},base]
+ const result=communityCalendar(items,now)
+ assert.equal(result.count,2);assert.equal((result.text.match(/^BEGIN:VEVENT$/gm)||[]).length,2)
+ assert.match(result.text,/DTSTART:20270101T010000Z/);assert.doesNotMatch(result.text,/secret|task-two|task-three|task-four|task-five/)
+ assert.ok(result.text.split('\r\n').every(line=>Buffer.byteLength(line,'utf8')<=75))
+ const unfolded=result.text.replace(/\r\n /g,'');assert.ok(unfolded.includes('Misol\\; 2\\, 3'))
+ assert.ok(unfolded.includes('\\nBEGIN:VEVENT'))
 })

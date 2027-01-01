@@ -213,3 +213,13 @@
 .bc-class-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bc-class-tools button{min-width:0}.bc-class-tools button>span{min-width:0}.bc-class-tools button svg{flex-shrink:0}.bc-board-preview{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:13px}.bc-board-add{display:grid;gap:5px;padding:8px;border:1px solid var(--bc-line);border-radius:12px}.bc-board-add label{display:grid;gap:5px;font-size:12px;color:var(--bc-muted)}.bc-board-add select{border:1px solid var(--bc-line);border-radius:8px;padding:8px;background:var(--bc-surface);color:var(--bc-ink)}
 
 .bc-report-filters{display:flex;gap:5px;flex-wrap:wrap;flex-basis:100%;padding:4px 0}.bc-report-filters select{min-width:0;flex:1;border:1px solid var(--bc-line);background:var(--bc-panel);color:var(--bc-ink);padding:6px;border-radius:8px;font-size:11px}.bc-report-filters .bc-inline-input{flex-basis:100%}
+
+/* A compact navigation grid and classroom agenda. */
+.bc-side-footer{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bc-side-footer button{min-width:0;overflow-wrap:anywhere;min-height:38px}
+.bc-side-footer button svg{flex-shrink:0}
+.bc-agenda-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bc-agenda-summary>div{display:grid;gap:5px;text-align:center;padding:12px 4px;border:1px solid var(--bc-line);border-radius:13px;background:var(--bc-panel)}
+.bc-agenda-summary strong{color:var(--bc-accent);font-size:23px;font-variant-numeric:tabular-nums}
+.bc-agenda-summary small{font-size:11px;color:var(--bc-muted);overflow-wrap:anywhere}
+.bc-activity-card[data-focus=true]{border-color:var(--bc-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--bc-accent) 18%,transparent)}
