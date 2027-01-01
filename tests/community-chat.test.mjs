@@ -29,6 +29,7 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0022_chat_report_receipts.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0023_chat_quiet_hours.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0024_chat_saved_notes.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0025_chat_forward.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -1118,4 +1119,61 @@ test('expired personal invitation is not actionable, not counted, and can be ren
  const next=(await (await get(db,b,'view=requests')).json()).items[0]
  assert.notEqual(next.id,old.id);assert.equal(next.status,'pending')
  assert.equal((await post(db,b,{action:'intro-answer',id:next.id,decision:'accept'})).status,200)
+})
+
+test('forwarding copies only the sender’s own text or sticker, never the source room or identity',async()=>{
+ const {db,sql}=database()
+ const source=await (await post(db,a,{action:'create-room',kind:'class',title:'Yopiq manba'})).json()
+ const dest=await (await post(db,c,{action:'create-room',kind:'class',title:'Yangi sinf'})).json()
+ await post(db,a,{action:'join-room',invite:dest.invite})
+ await post(db,b,{action:'join-room',invite:source.invite})
+ const sent=await (await post(db,a,{action:'send',room:source.id,text:'O‘zimning dars rejam'})).json()
+ const f={action:'forward',sourceId:sent.id,room:dest.id,clientId:crypto.randomUUID()}
+ assert.equal((await post(db,b,f)).status,404)
+ assert.equal((await post(db,c,f)).status,404)
+ assert.equal((await post(db,a,{...f,room:source.id})).status,400)
+ sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-6000,sent.id)
+ const res=await post(db,a,{...f,text:'Yolg‘on matn',kind:'image'});assert.equal(res.status,201)
+ const {id}=await res.json()
+ const duplicate=await (await post(db,a,f)).json()
+ assert.equal(duplicate.id,id);assert.equal(duplicate.duplicate,true)
+ const list=await (await get(db,c,'room='+dest.id)).json()
+ assert.equal(list.items[0].body,'O‘zimning dars rejam');assert.equal(list.items[0].forwarded,true)
+ assert.equal(list.items[0].reply,null);assert.doesNotMatch(JSON.stringify(list),new RegExp(source.id))
+ assert.equal((await (await get(db,a,'room='+source.id)).json()).items[0].forwarded,false)
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ await post(db,c,{action:'room-mode',room:dest.id,enabled:true})
+ assert.equal((await post(db,a,{...f,clientId:crypto.randomUUID()})).status,403)
+ await post(db,c,{action:'room-mode',room:dest.id,enabled:false})
+ await post(db,a,{action:'remove',id:sent.id})
+ assert.equal((await post(db,a,{...f,clientId:crypto.randomUUID()})).status,404)
+})
+test('forwarding cannot copy attachments or third-party messages and keeps sticker type',async()=>{
+ const {db,sql}=database()
+ const msg=await (await post(db,a,{action:'send',room:'study',kind:'sticker',text:'👏'})).json()
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ assert.equal((await post(db,b,{action:'forward',sourceId:msg.id,room:'school'})).status,404)
+ assert.equal((await post(db,a,{action:'forward',sourceId:msg.id,room:'school'})).status,201)
+ const forwarded=(await (await get(db,c,'room=school')).json()).items[0]
+ assert.equal(forwarded.kind,'sticker');assert.equal(forwarded.body,'👏');assert.equal(forwarded.forwarded,true)
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-6000)
+ const file=await (await post(db,a,{action:'send',room:'study',kind:'document',filename:'test.txt',text:'Fayl'})).json()
+ assert.equal((await post(db,a,{action:'forward',sourceId:file.id,room:'school'})).status,404)
+})
+
+test('final message insertion rechecks room access and media consent against concurrent revocation',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Parallel sinf'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const prepare=db.prepare.bind(db)
+ let beforeInsert=()=>sql.prepare('DELETE FROM community_room_members WHERE room_id=? AND owner=?').run(room.id,b.owner)
+ db.prepare=query=>{if(query.includes('INSERT OR IGNORE INTO community_messages')&&beforeInsert){const fn=beforeInsert;beforeInsert=null;fn()}return prepare(query)}
+ assert.equal((await post(db,b,{action:'send',room:room.id,text:'Bekor qilingan a’zolik'})).status,429)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_messages').get().n,0)
+ await post(db,b,{action:'join-room',invite:room.invite})
+ await post(db,a,{action:'image-setting',room:room.id,enabled:true})
+ beforeInsert=()=>sql.prepare('UPDATE community_rooms SET images_allowed=0 WHERE id=?').run(room.id)
+ assert.equal((await post(db,b,{action:'send',room:room.id,kind:'image',image:testJpeg})).status,429)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_image_clips').get().n,0)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_messages').get().n,0)
 })

@@ -234,3 +234,11 @@
 .bc-saved-note label{display:grid;gap:5px;color:var(--bc-muted);font-size:12px}
 .bc-saved-note textarea{width:100%;min-width:0;resize:vertical}
 .bc-saved-note button{justify-self:start}
+
+.bc-forward-label{display:flex;align-items:center;gap:4px;color:var(--bc-muted);font-size:11px;margin:2px 0 5px}
+.bc-forward-label svg{transform:scaleX(-1)}
+.bc-forward-rooms{display:grid;gap:5px;max-height:260px;overflow:auto}
+.bc-forward-room{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--bc-line);border-radius:11px;background:var(--bc-panel);color:var(--bc-ink);text-align:left}
+.bc-forward-room[data-active=true]{border-color:var(--bc-accent);background:var(--bc-soft)}
+.bc-forward-room>span:not(.bc-avatar){flex:1;min-width:0;overflow-wrap:anywhere;display:grid;font-size:13px;gap:3px}
+.bc-forward-room small{font-size:11px;color:var(--bc-muted)}
