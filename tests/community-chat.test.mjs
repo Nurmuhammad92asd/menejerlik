@@ -19,6 +19,8 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0013_chat_notifications.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0014_chat_voice.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0015_chat_archive.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0016_chat_join_approval.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0017_chat_room_reminders.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -277,11 +279,11 @@ test('classroom names are owner-managed, scoped, reversible and never leak into 
  assert.equal((await (await get(db,a,'room='+room.id)).json()).items[0].alias,'Bilimdon BBBB2222')
 })
 
-test('all 72 stickers are accepted and client catalog matches server validation',async()=>{
+test('all 120 stickers are accepted and client catalog matches server validation',async()=>{
  const {db,sql}=database()
  const ui=readFileSync(new URL('../components/community-chat.tsx',import.meta.url),'utf8')
  const groups=JSON.parse(ui.match(/const stickerGroups=(.*) as const/)[1])
- assert.deepEqual(groups.flatMap(g=>g.slice(1)),[...CHAT_STICKERS]);assert.equal(new Set(CHAT_STICKERS).size,72)
+ assert.deepEqual(groups.flatMap(g=>g.slice(1)),[...CHAT_STICKERS]);assert.equal(new Set(CHAT_STICKERS).size,120)
  for(const sticker of CHAT_STICKERS){
   const result=await post(db,a,{action:'send',room:'study',kind:'sticker',text:sticker});assert.equal(result.status,201,sticker)
   const id=(await result.json()).id
@@ -667,4 +669,92 @@ test('profile cards cannot expose sender of hidden or expired messages, or block
  assert.equal((await get(db,c,query)).status,404)
  sql.prepare('UPDATE community_messages SET hidden=0,created_at=? WHERE id=?').run(Date.now()-8*86400000,msg.id)
  assert.equal((await get(db,c,query)).status,404)
+})
+
+test('optional classroom approval keeps code search and enrollment private until owner accepts',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Nazorat xonasi'})).json()
+ const lookup={action:'invite-lookup',invite:room.invite}
+ assert.equal((await post(db,a,{action:'class-join-setting',room:room.id,enabled:true})).status,200)
+ assert.equal((await post(db,b,{action:'class-join-setting',room:room.id,enabled:false})).status,403)
+ let preview=await (await post(db,b,lookup)).json();assert.equal(preview.room.approvalRequired,true);assert.equal(preview.room.pending,false)
+ const pending=await (await post(db,b,{action:'join-room',invite:room.invite})).json()
+ assert.equal(pending.status,'pending');assert.equal(pending.id,undefined)
+ assert.equal((await (await post(db,b,{action:'join-room',invite:room.invite})).json()).requestId,pending.requestId)
+ assert.equal((await get(db,b,'room='+room.id)).status,403)
+ assert.equal((await get(db,c,'view=class-join-requests&room='+room.id)).status,403)
+ const inbox=(await (await get(db,a,'view=class-join-requests&room='+room.id)).json()).items
+ assert.equal(inbox.length,1);assert.equal(inbox[0].id,pending.requestId);assert.ok(!('requester' in inbox[0]))
+ assert.equal((await (await get(db,c,'view=class-join-requests')).json()).items.length,0)
+ assert.equal((await post(db,c,{action:'class-join-review',id:pending.requestId,decision:'accept'})).status,403)
+ assert.equal((await post(db,a,{action:'class-join-review',id:pending.requestId,decision:'accept'})).status,200)
+ assert.equal((await get(db,b,'room='+room.id)).status,200)
+ assert.equal((await (await get(db,b,'view=class-join-requests')).json()).items[0].room,room.id)
+ assert.equal((await (await get(db,a,'view=class-join-requests&room='+room.id)).json()).items.length,0)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_room_members WHERE room_id=?').get(room.id).n,2)
+ const pendingC=await (await post(db,c,{action:'join-room',invite:room.invite})).json()
+ assert.equal((await post(db,a,{action:'class-join-review',id:pendingC.requestId,decision:'decline'})).status,200)
+ assert.equal((await post(db,c,{action:'join-room',invite:room.invite})).status,409)
+ assert.equal((await get(db,c,'room='+room.id)).status,403)
+ await post(db,a,{action:'class-join-setting',room:room.id,enabled:false})
+ assert.equal((await post(db,c,{action:'join-room',invite:room.invite})).status,200)
+})
+test('class join requests can be cancelled and expire without granting membership',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Nazorat sinfi'})).json()
+ await post(db,a,{action:'class-join-setting',room:room.id,enabled:true})
+ const p=await (await post(db,b,{action:'join-room',invite:room.invite})).json()
+ assert.equal((await post(db,c,{action:'class-join-cancel',id:p.requestId})).status,403)
+ assert.equal((await post(db,b,{action:'class-join-cancel',id:p.requestId})).status,200)
+ assert.equal((await post(db,a,{action:'class-join-review',id:p.requestId,decision:'accept'})).status,404)
+ const p2=await (await post(db,b,{action:'join-room',invite:room.invite})).json()
+ assert.notEqual(p2.requestId,p.requestId)
+ sql.prepare('UPDATE community_class_join_requests SET created_at=?').run(Date.now()-8*86400000)
+ assert.equal((await post(db,a,{action:'class-join-review',id:p2.requestId,decision:'accept'})).status,404)
+ assert.equal((await (await get(db,b,'view=class-join-requests')).json()).items[0].status,'expired')
+ await purgeCommunityChat(db)
+ assert.equal(sql.prepare('SELECT status FROM community_class_join_requests').get().status,'expired')
+})
+
+test('personal review marker is independent of actual unread counts and room permissions',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Belgilangan sinf'})).json()
+ assert.equal((await post(db,b,{action:'room-reminder',room:room.id,enabled:true})).status,403)
+ await post(db,b,{action:'send',room:'study',text:'Muhim savol'})
+ assert.equal((await post(db,a,{action:'room-reminder',room:'study',enabled:true})).status,200)
+ let directory=(await (await get(db,a,'view=directory')).json()).rooms
+ let r=directory.find(r=>r.id==='study');assert.equal(r.reminder,1);assert.equal(r.unread,1)
+ assert.equal((await (await get(db,b,'view=directory')).json()).rooms.find(r=>r.id==='study').reminder,0)
+ await post(db,a,{action:'mark-read',room:'study',at:Date.now()})
+ directory=(await (await get(db,a,'view=directory')).json()).rooms;r=directory.find(r=>r.id==='study')
+ assert.equal(r.unread,0);assert.equal(r.reminder,1)
+ assert.equal((await post(db,a,{action:'room-reminder',room:'study',enabled:false})).status,200)
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id==='study').reminder,0)
+})
+test('pending class join counter is visible only to the classroom owner and updates on review',async()=>{
+ const {db}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Hisoblagich sinfi'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ await post(db,a,{action:'class-join-setting',room:room.id,enabled:true})
+ const pending=await (await post(db,c,{action:'join-room',invite:room.invite})).json()
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id===room.id).pendingJoins,1)
+ assert.equal((await (await get(db,b,'view=directory')).json()).rooms.find(r=>r.id===room.id).pendingJoins,0)
+ await post(db,a,{action:'class-join-review',id:pending.requestId,decision:'accept'})
+ assert.equal((await (await get(db,a,'view=directory')).json()).rooms.find(r=>r.id===room.id).pendingJoins,0)
+})
+
+test('room media search filters files and stickers without keyword, and respects room membership',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Media sinfi'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const doc=await (await post(db,a,{action:'send',room:room.id,kind:'document',filename:'mashq.txt',text:'Matematika mashqi'})).json()
+ sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-5000,doc.id)
+ await post(db,a,{action:'send',room:room.id,kind:'sticker',text:'👍'})
+ const q='room='+room.id+'&kind=document&q='
+ assert.equal((await get(db,c,q)).status,403)
+ let found=await (await get(db,b,q)).json();assert.equal(found.items.length,1);assert.equal(found.items[0].filename,'mashq.txt')
+ found=await (await get(db,b,'room='+room.id+'&kind=sticker&q=')).json();assert.equal(found.items.length,1);assert.equal(found.items[0].kind,'sticker')
+ assert.equal((await get(db,b,'room='+room.id+'&kind=unknown')).status,400)
+ await post(db,b,{action:'mute',id:doc.id})
+ assert.equal((await (await get(db,b,q)).json()).items.length,0)
 })
