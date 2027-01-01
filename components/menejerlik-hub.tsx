@@ -1,4 +1,5 @@
 'use client'
+import {shortcutService} from '@/lib/telegram-shortcuts'
 import {QuizProgress,QuizNavigator,QuizOutcome} from '@/components/quiz-ui'
 import {AnswerReview} from '@/components/answer-review'
 import {IconBadge,institutionVisuals,serviceVisual,type LearningVisual} from '@/components/learning-icons'
@@ -127,7 +128,7 @@ export function MenejerlikHub({homeRequest=0,directorySector,onDirectorySectorCh
  },[ready,sector,gate])
  const timerActive=Boolean(session)
  useEffect(()=>{setNow(Date.now());const t=setInterval(()=>setNow(Date.now()),timerActive?1000:60000);return()=>clearInterval(t)},[timerActive])
- useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');if(start==='chat'||new URLSearchParams(window.location.search).get('section')==='chat'){setChatOpen(true)}else if(start.startsWith('challenge=')){choose('school');setTab('live');void startLive(start.slice(10))}},[ready])
+ useEffect(()=>{if(!ready||didLaunch.current)return;didLaunch.current=true;const start=String(getWebApp()?.initDataUnsafe?.start_param??'');const section=new URLSearchParams(window.location.search).get('section')||start;if(section==='chat'){setChatOpen(true)}else if(start.startsWith('challenge=')){choose('school');setTab('live');void startLive(start.slice(10))}else{const service=shortcutService(section);if(service)openService(service)}},[ready])
  function begin(s:Session){
   if(s.kind!=='live'){
    const questions=s.questions.filter(q=>q.question?.trim()&&q.options.length===4&&Number.isInteger(q.answer)&&(q.answer??-1)>=0&&(q.answer??-1)<q.options.length).map(q=>{

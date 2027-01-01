@@ -1,4 +1,6 @@
 import { personalHistory } from './lib/personal-history';
+import { processDelivery, purgeDeliveries } from './lib/telegram-delivery';
+import { shortcutKeyboard } from './lib/telegram-shortcuts';
 import { communityChatApi, purgeCommunityChat } from './lib/community-chat';
 import { personalPeriod, personalPanel, personalPanelKeyboard, ownPrivateChat, type PersonalSummary } from './lib/bot-personal-panel';
 import {presidentSubmission,presidentAwardLabel} from './lib/president-ranked'
@@ -519,7 +521,7 @@ async function telegramRequest<T = unknown>(
   } catch (error) {
     console.error(
       `Telegram request error: ${method}`,
-      error
+      error instanceof Error ? error.name : "UnknownError"
     );
 
     return null;
@@ -666,6 +668,7 @@ async function sendGrowthGuide(env:Env,chatId:number) {
 function accessKeyboard() {
   return { inline_keyboard: [
     [{ text: "🚀 DASTURGA KIRISH", web_app: { url: MINI_APP_URL } }],
+    [{text:"📝 Test yo‘nalishlari",callback_data:"pm:tests"}],
     [{text:'📊 Natijalarim',callback_data:'pm:results:7'},{text:'🎯 Tayyorlanish rejam',callback_data:'pm:plan:7'}],
     [{text:'🎓 Sertifikatlarim',callback_data:'pm:certs:1'},{text:'🏆 Olimpiada',callback_data:'pm:olympiad'}],
     [{text:'💬 Bilim Chat',web_app:{url:MINI_APP_URL+'?section=chat'}}],
@@ -1490,6 +1493,7 @@ async function handleText(
 /olimpiada — haftalik bilim bellashuvi
 /sertifikat — yuqori natija sertifikatlarini olish
 /test — platformani ochish
+/testlar — test yo‘nalishlarini bevosita ochish
 /imkoniyatlar — barcha xizmatlar
 /reja — shaxsiy tayyorgarlik rejasi
 /natijalar — shaxsiy natijalar
@@ -1517,6 +1521,10 @@ Kirish bepul. Shaxsiy platforma uchun telefon raqamingizni tasdiqlang; guruh tes
       );
       return;
 
+    case "/testlar": {
+      if(await requireAnnouncementPhone(env,message.chat.id))await sendMessage(env,message.chat.id,"📝 <b>Test yo‘nalishini tanlang</b>\n\nKerakli bo‘limni bevosita oching.",shortcutKeyboard(MINI_APP_URL));
+      return;
+    }
     case "/test": {
       const user =
         message.from;
@@ -1617,6 +1625,7 @@ async function handleCallback(
     if(award){await resendSpecialCertificate(env,chatId,award[1]);return}
     if(data==='pm:claim'){await claimSpecialCertificates(env,chatId);return}
     if(data==='pm:announcements'){await showAnnouncementSettings(env,chatId,'private');return}
+    if(data==='pm:tests'){await sendMessage(env,chatId,'📝 <b>Test yo‘nalishini tanlang</b>\n\nKerakli bo‘limni bevosita oching.',shortcutKeyboard(MINI_APP_URL));return}
     if(data==='pm:services'){await showPrivateServices(env,chatId);return}
     if(data==='pm:olympiad'){await sendMessage(env,chatId,'🏆 <b>BILIM AI olimpiadasi</b>\n\nDushanba — maktab, seshanba — tuman, chorshanba — viloyat, payshanba — respublika finali.\n09:00–22:00. Dasturga kirib «Olimpiada» bo‘limini tanlang.',accessKeyboard());return}
     return
@@ -5410,7 +5419,7 @@ async function ensureGroupBotCommands(env:Env){
     if(await telegramRequest<boolean>(env,'setMyCommands',{scope,commands})!==true)return false
   }
   const scope={type:'all_private_chats'}
-  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'natijalar',description:'Shaxsiy test natijalari'},{command:'sertifikatlar',description:'Sertifikatlarim va PDF'},{command:'menu',description:'Asosiy menyu'},{command:'cancel',description:'Sertifikat anketasini bekor qilish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'sertifikat',description:'Sertifikatni olish va profilni to‘ldirish'},{command:'help',description:'Yordam'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
+  const privateCommands=[{command:'start',description:'Botni ochish'},{command:'imkoniyatlar',description:'Bilim AI xizmatlari'},{command:'reja',description:'Shaxsiy tayyorgarlik rejasi'},{command:'natijalar',description:'Shaxsiy test natijalari'},{command:'sertifikatlar',description:'Sertifikatlarim va PDF'},{command:'menu',description:'Asosiy menyu'},{command:'cancel',description:'Sertifikat anketasini bekor qilish'},{command:'guruh',description:'Guruhga qo‘shish va bepul test musobaqasi'},{command:'ref',description:'Botni do‘stlarga ulashish'},{command:'stats',description:'Faol foydalanuvchilar statistikasi'},{command:'elon',description:'Kunlik musobaqa e’lonlari obunasi'},{command:'olimpiada',description:'Haftalik onlayn olimpiada'},{command:'sertifikat',description:'Sertifikatni olish va profilni to‘ldirish'},{command:'help',description:'Yordam'},{command:'testlar',description:'Test yo‘nalishlarini tanlash'},{command:'test',description:'Dasturga kirish'},{command:'status',description:'Kirish holati'}]
   const existing=await telegramRequest<{command:string;description:string}[]>(env,'getMyCommands',{scope})
   if(!existing)return false
   const names=new Set(privateCommands.map(c=>c.command))
@@ -5434,7 +5443,7 @@ async function repairTelegramWebhook(env: Env, _onDemand = false) {
   if (bot.username?.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
     await saveWebhookState(env,"wrong_bot_token",null); return;
   }
-  const fingerprint = await webhookDigest("menejerlik-webhook-config-v14-private-dashboard:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
+  const fingerprint = await webhookDigest("menejerlik-webhook-config-v15-test-shortcuts:" + secret + ":" + WEBHOOK_TARGET + ":" + env.TELEGRAM_BOT_TOKEN);
   const previous = await env.DB.prepare("SELECT * FROM telegram_webhook_state WHERE id=1").first<WebhookState>();
   const info = await telegramRequest<{url:string;pending_update_count:number;last_error_date?:number;last_error_message?:string;allowed_updates?:string[]}>(env,"getWebhookInfo");
   if (!info) { await saveWebhookState(env,"webhook_info_error",null); return; }
@@ -5591,19 +5600,12 @@ async function telegramWebhook(
     return json({ ok: false }, 401);
   }
   try {
-    const update =
-      await request.json() as
-        TelegramUpdate;
-
-    await processTelegramUpdate(
-      env,
-      update
-    );
-
-    return json({
-      ok:
-        true,
-    });
+    const update = await request.json().catch(()=>null) as TelegramUpdate | null;
+    if(!update || typeof update !== 'object')return json({ok:false},400);
+    const delivery = await processDelivery(env.DB, update.update_id, ()=>processTelegramUpdate(env,update));
+    if(delivery==='invalid')return json({ok:false},400);
+    if(delivery==='busy')return json({ok:false},503);
+    return json({ok:true});
   } catch (error) {
     console.error(
       "Webhook error:",
@@ -6017,6 +6019,7 @@ export default {
       if(minute!==0)ctx.waitUntil((async()=>{try{await runFeatureAnnouncements(env)}catch(error){console.error('Feature announcement failed',error)}await runDailyAnnouncements(env)})().catch(error=>console.error('Announcement dispatch failed',error)));
       if (minute % 2 === 0) ctx.waitUntil(repairTelegramWebhook(env));
       if (minute === 0) {
+        ctx.waitUntil(purgeDeliveries(env.DB).catch(()=>console.error('Telegram delivery cleanup failed')));
         ctx.waitUntil(runBilimHourlyChannel(env,_controller.scheduledTime).catch(error=>console.error('Bilim hourly channel dispatch failed',error)));
         ctx.waitUntil(scheduledHandler(env));
         ctx.waitUntil(generateDailyPractice(env,new Date(_controller.scheduledTime)).catch(()=>{}));
