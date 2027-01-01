@@ -23,6 +23,9 @@ function database(){
  sql.exec(readFileSync(new URL('../migrations/0017_chat_room_reminders.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0018_chat_idempotent_send.sql',import.meta.url),'utf8'))
  sql.exec(readFileSync(new URL('../migrations/0019_chat_images.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0020_chat_direct_meetings.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0021_chat_class_board.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0022_chat_report_receipts.sql',import.meta.url),'utf8'))
  const db={prepare(query){return statement([]);function statement(args){return {bind(...a){return statement(a)},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)??null},async run(){return {meta:sql.prepare(query).run(...args)}}}}},async batch(items){return Promise.all(items.map(i=>i.run()))}}
  return {db,sql}
 }
@@ -826,4 +829,121 @@ test('class image permission belongs to owner and removal or expiry protects ima
  assert.equal((await get(db,b,'view=image&id='+id)).status,404)
  await purgeCommunityChat(db)
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_image_clips').get().n,0)
+})
+
+test('direct meeting invitations require mutual consent, recipient approval and valid provider link',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'direct',title:'Video suhbat'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const link='https://meet.google.com/abc-defg-hij',offer={action:'direct-meeting-offer',room:room.id,url:link}
+ assert.equal((await post(db,a,offer)).status,403)
+ await post(db,a,{action:'direct-meeting-setting',room:room.id,enabled:true})
+ assert.equal((await post(db,a,offer)).status,403)
+ await post(db,b,{action:'direct-meeting-setting',room:room.id,enabled:true})
+ assert.equal((await post(db,a,{...offer,url:'https://zoom.us.evil.example/j/123'})).status,400)
+ const result=await post(db,a,offer);assert.equal(result.status,200);const {id}=await result.json()
+ assert.equal((await post(db,a,offer)).status,409)
+ const pending=(await (await get(db,b,'room='+room.id)).json()).room.directMeeting
+ assert.equal(pending.status,'pending');assert.equal(pending.mine,false);assert.equal(pending.url,null)
+ assert.equal((await get(db,c,'room='+room.id)).status,403)
+ assert.equal((await post(db,a,{action:'direct-meeting-answer',room:room.id,id,decision:'accept'})).status,403)
+ assert.equal((await post(db,c,{action:'direct-meeting-answer',room:room.id,id,decision:'accept'})).status,403)
+ assert.equal((await post(db,b,{action:'direct-meeting-answer',room:room.id,id,decision:'accept'})).status,200)
+ for(const actor of [a,b])assert.equal((await (await get(db,actor,'room='+room.id)).json()).room.directMeeting.url,link)
+ assert.equal((await post(db,a,{action:'direct-meeting-setting',room:room.id,enabled:false})).status,200)
+ assert.equal((await (await get(db,b,'room='+room.id)).json()).room.directMeeting,null)
+ assert.equal(sql.prepare('SELECT status FROM community_direct_meetings').get().status,'cancelled')
+})
+test('expired, declined and blocked meeting offers cannot be accepted; only intended recipient gets alert',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'direct',title:'Video suhbat'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ await post(db,a,{action:'direct-meeting-setting',room:room.id,enabled:true})
+ await post(db,b,{action:'direct-meeting-setting',room:room.id,enabled:true})
+ const peer={...b,notificationId:'111'}
+ await post(db,peer,{action:'notification-setting',enabled:true})
+ const events=[]
+ const body={action:'direct-meeting-offer',room:room.id,url:'https://zoom.us/j/123456789'}
+ const res=await communityChatApi(new Request('https://test/api',{method:'POST',body:JSON.stringify(body)}),db,a,undefined,(...v)=>events.push(v))
+ assert.equal(res.status,200);const {id}=await res.json();assert.deepEqual(events,[['111','meeting',room.id]])
+ assert.equal((await post(db,b,{action:'direct-meeting-answer',room:room.id,id,decision:'decline'})).status,200)
+ assert.equal((await post(db,b,{action:'direct-meeting-answer',room:room.id,id,decision:'accept'})).status,403)
+ sql.prepare('UPDATE community_direct_meetings SET created_at=?').run(Date.now()-60000)
+ const next=await (await post(db,a,body)).json()
+ sql.prepare('UPDATE community_direct_meetings SET expires_at=? WHERE id=?').run(Date.now()-1000,next.id)
+ assert.equal((await post(db,b,{action:'direct-meeting-answer',room:room.id,id:next.id,decision:'accept'})).status,404)
+ sql.prepare("INSERT INTO community_contact_settings(id,owner,target,mode,created_at) VALUES(?,?,?,?,?)").run(crypto.randomUUID(),b.owner,a.owner,'block',Date.now())
+ assert.equal((await post(db,a,body)).status,403)
+})
+
+test('class board is owner-managed, categorized, and respects room visibility and message expiry',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Sinf doskasi'})).json()
+ await post(db,b,{action:'join-room',invite:room.invite})
+ const message=await (await post(db,b,{action:'send',room:room.id,text:'Matematika darsi'})).json()
+ const action={action:'class-board-add',room:room.id,id:message.id,category:'lesson'}
+ assert.equal((await post(db,b,action)).status,403)
+ assert.equal((await post(db,a,{...action,category:'invalid'})).status,400)
+ assert.equal((await post(db,a,action)).status,200)
+ const q='view=class-board&room='+room.id
+ assert.equal((await get(db,c,q)).status,403)
+ const board=await (await get(db,b,q)).json()
+ assert.equal(board.items[0].category,'lesson');assert.equal(board.canManage,false)
+ assert.equal((await post(db,a,{...action,category:'homework'})).status,200)
+ assert.equal((await (await get(db,b,q)).json()).items[0].category,'homework')
+ assert.equal((await post(db,b,{action:'class-board-remove',room:room.id,id:message.id})).status,403)
+ await post(db,a,{action:'remove',id:message.id})
+ assert.equal((await (await get(db,b,q)).json()).items.length,0)
+ await purgeCommunityChat(db)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_class_board').get().n,0)
+})
+test('class board accepts at most twelve active messages while allowing recategorizing existing entries',async()=>{
+ const {db,sql}=database()
+ const room=await (await post(db,a,{action:'create-room',kind:'class',title:'Materiallar'})).json()
+ const ids=[]
+ for(let i=0;i<13;i++){const id='00000000-0000-4000-8000-'+String(i).padStart(12,'0');ids.push(id);sql.prepare('INSERT INTO community_messages(id,room,owner,alias,body,created_at) VALUES(?,?,?,?,?,?)').run(id,room.id,a.owner,'Bilimdon A','Material '+i,Date.now()-1000)}
+ for(const id of ids.slice(0,12))assert.equal((await post(db,a,{action:'class-board-add',room:room.id,id,category:'resource'})).status,200)
+ assert.equal((await post(db,a,{action:'class-board-add',room:room.id,id:ids[12],category:'resource'})).status,409)
+ assert.equal((await post(db,a,{action:'class-board-add',room:room.id,id:ids[0],category:'announcement'})).status,200)
+ await post(db,a,{action:'class-board-remove',room:room.id,id:ids[0]})
+ assert.equal((await post(db,a,{action:'class-board-add',room:room.id,id:ids[12],category:'lesson'})).status,200)
+})
+
+test('personal report receipt survives message expiry without exposing content, reporter or target identities',async()=>{
+ const {db,sql}=database()
+ const sent=await (await post(db,a,{action:'send',room:'study',text:'Shikoyat sinovi'})).json()
+ await post(db,b,{action:'report',id:sent.id,reason:'abuse'})
+ const q='view=my-reports'
+ const result=await (await get(db,b,q)).json()
+ assert.equal(result.items[0].status,'pending');assert.equal(result.items[0].reason,'abuse')
+ assert.equal(Object.hasOwn(result.items[0],'body'),false);assert.equal(Object.hasOwn(result.items[0],'owner'),false)
+ for(const actor of [a,c,admin])assert.equal((await (await get(db,actor,q)).json()).items.length,0)
+ assert.equal((await post(db,admin,{action:'review-report',id:sent.id,decision:'removed'})).status,200)
+ const reviewed=(await (await get(db,b,q)).json()).items[0]
+ assert.equal(reviewed.status,'removed');assert.ok(reviewed.reviewedAt)
+ sql.prepare('UPDATE community_messages SET created_at=? WHERE id=?').run(Date.now()-8*86400000,sent.id)
+ await purgeCommunityChat(db)
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_messages').get().n,0)
+ assert.equal((await (await get(db,b,q)).json()).items[0].status,'removed')
+ sql.prepare('UPDATE community_report_receipts SET updated_at=?').run(Date.now()-31*86400000)
+ await purgeCommunityChat(db);assert.equal((await (await get(db,b,q)).json()).items.length,0)
+})
+test('moderation filters and priority order remain admin-only and do not automatically punish senders',async()=>{
+ const {db,sql}=database()
+ const first=await (await post(db,a,{action:'send',room:'study',text:'Birinchi xabar'})).json()
+ await post(db,b,{action:'report',id:first.id,reason:'spam'})
+ const second=await (await post(db,c,{action:'send',room:'study',text:'Ikkinchi xabar'})).json()
+ await post(db,b,{action:'report',id:second.id,reason:'unsafe'})
+ const query='view=reports&sort=priority'
+ assert.equal((await get(db,b,query)).status,403)
+ const data=await (await get(db,admin,query)).json()
+ assert.equal(data.summary.pending,2);assert.equal(data.items[0].id,second.id)
+ const filtered=await (await get(db,admin,'view=reports&reason=spam')).json()
+ assert.equal(filtered.items.length,1);assert.equal(filtered.items[0].id,first.id)
+ assert.equal((await (await get(db,b)).json()).items.length,2)
+ assert.equal((await get(db,admin,'view=reports&reason=invalid')).status,400)
+ assert.equal((await get(db,admin,'view=reports&offset=50')).status,200)
+ sql.prepare('UPDATE community_messages SET created_at=?').run(Date.now()-31*86400000)
+ await purgeCommunityChat(db)
+ assert.equal((await (await get(db,b,'view=my-reports')).json()).items[0].status,'expired')
 })

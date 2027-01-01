@@ -5910,7 +5910,7 @@ export default {
           if(!adminId||!/^\d+$/.test(adminId))return
           ctx.waitUntil(sendMessage(env,adminId,'🛡 <b>Bilim Chat: yangi shikoyat</b>\n\nXabar avtomatik bloklanmadi. Shikoyatni ko‘rib chiqib, qaror qabul qiling.',{inline_keyboard:[[{text:'Shikoyatni ko‘rish',web_app:{url:MINI_APP_URL+'?section=chat&moderation=1'}}]]}).catch(()=>console.error('Chat report notification failed')))
         },(recipient,kind,room)=>{
-          const text=kind==='message'?'💬 Bilim Chat: yangi shaxsiy xabar bor.':kind==='invite'?'👋 Bilim Chat: sizga suhbat taklifi kelgan.':'✅ Bilim Chat: suhbat taklifingiz qabul qilindi.';
+          const text=kind==='message'?'💬 Bilim Chat: yangi shaxsiy xabar bor.':kind==='invite'?'👋 Bilim Chat: sizga suhbat taklifi kelgan.':kind==='meeting'?'📹 Bilim Chat: video uchrashuv taklifi bor.':'✅ Bilim Chat: suhbat taklifingiz qabul qilindi.';
           const url=MINI_APP_URL+'?section=chat'+(room?'&room='+encodeURIComponent(room):'&requests=1');
           ctx.waitUntil(sendMessage(env,recipient,text,{inline_keyboard:[[{text:'Bilim Chatni ochish',web_app:{url}}]]}).catch(()=>console.error('Chat notification failed')))
         })

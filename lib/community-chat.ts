@@ -19,7 +19,7 @@ export function meetingLink(value:unknown){
  }catch{return null}
 }
 type Actor={owner:string;admin:boolean;notificationId?:string}
-type NotifyKind='message'|'invite'|'accepted'
+type NotifyKind='message'|'invite'|'accepted'|'meeting'
 type Notify=(telegramId:string,kind:NotifyKind,room?:string)=>void
 const response=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const publicRoom=(value:unknown):value is Room=>typeof value==='string'&&(CHAT_ROOMS as readonly string[]).includes(value)
@@ -83,6 +83,8 @@ export async function purgeCommunityChat(db:D1Database){
   db.prepare('DELETE FROM community_reports WHERE message_id IN (SELECT id FROM community_messages WHERE '+expired+')').bind(before,Date.now()-reviewRetention),
   db.prepare('DELETE FROM community_messages WHERE '+expired).bind(before,Date.now()-reviewRetention),
   db.prepare('DELETE FROM community_report_tickets WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_report_tickets.message_id)'),
+  db.prepare("UPDATE community_report_receipts SET status='expired',updated_at=? WHERE status='pending' AND NOT EXISTS(SELECT 1 FROM community_report_tickets t WHERE t.message_id=community_report_receipts.message_id)").bind(Date.now()),
+  db.prepare('DELETE FROM community_report_receipts WHERE updated_at<?').bind(Date.now()-reviewRetention),
   db.prepare('DELETE FROM community_chat_suspensions WHERE until_at<=?').bind(Date.now()),
   db.prepare("DELETE FROM community_voice_clips WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_voice_clips.message_id AND (m.hidden=0 OR EXISTS(SELECT 1 FROM community_report_tickets t WHERE t.message_id=m.id AND t.status='pending')))"),
   db.prepare("DELETE FROM community_image_clips WHERE NOT EXISTS(SELECT 1 FROM community_messages m WHERE m.id=community_image_clips.message_id AND (m.hidden=0 OR EXISTS(SELECT 1 FROM community_report_tickets t WHERE t.message_id=m.id AND t.status='pending')))"),
@@ -90,6 +92,8 @@ export async function purgeCommunityChat(db:D1Database){
   db.prepare("DELETE FROM community_intro_requests WHERE status<>'accepted' AND updated_at<?").bind(Date.now()-30*86400000),
   db.prepare("UPDATE community_class_join_requests SET status='expired',updated_at=? WHERE status='pending' AND (created_at<? OR NOT EXISTS(SELECT 1 FROM community_rooms r WHERE r.id=community_class_join_requests.room AND r.closed=0))").bind(Date.now(),before),
   db.prepare("DELETE FROM community_class_join_requests WHERE status<>'pending' AND updated_at<?").bind(Date.now()-reviewRetention),
+  db.prepare("DELETE FROM community_direct_meetings WHERE expires_at<? OR NOT EXISTS(SELECT 1 FROM community_rooms r WHERE r.id=community_direct_meetings.room AND r.closed=0)").bind(Date.now()-86400000),
+  db.prepare("DELETE FROM community_class_board WHERE NOT EXISTS(SELECT 1 FROM community_messages m JOIN community_rooms r ON r.id=m.room WHERE m.id=community_class_board.message_id AND m.room=community_class_board.room AND r.closed=0 AND m.hidden=0 AND m.created_at>=?)").bind(before),
   db.prepare('DELETE FROM community_typing WHERE expires_at<=?').bind(Date.now()),
   db.prepare('DELETE FROM community_room_favorites WHERE room NOT IN (\'study\',\'school\',\'preschool\',\'technical\') AND NOT EXISTS(SELECT 1 FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE m.owner=community_room_favorites.owner AND m.room_id=community_room_favorites.room AND r.closed=0)'),
   db.prepare('DELETE FROM community_room_archive WHERE room NOT IN (\'study\',\'school\',\'preschool\',\'technical\') AND NOT EXISTS(SELECT 1 FROM community_room_members m JOIN community_rooms r ON r.id=m.room_id WHERE m.owner=community_room_archive.owner AND m.room_id=community_room_archive.room AND r.closed=0)'),
@@ -139,6 +143,15 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(url.searchParams.get('view')==='notification-settings'){
    const row=await db.prepare('SELECT enabled FROM community_chat_notifications WHERE owner=?').bind(actor.owner).first<{enabled:number}>()
    return response({enabled:!!row?.enabled})
+  }
+  if(url.searchParams.get('view')==='class-board'){
+   const id=url.searchParams.get('room'),detail=roomId(id)?await memberRoom(db,id,actor.owner):null
+   if(!detail||detail.kind!=='class')return response({error:'Sinf doskasiga a’zo bo‘lish kerak.'},403)
+   const rows=(await db.prepare(`SELECT m.id,m.room,COALESCE(n.display_name,d.alias,m.alias) alias,m.body,m.created_at,m.kind,m.attachment_name,m.owner=? mine,b.category,b.created_at board_at
+      FROM community_class_board b JOIN community_messages m ON m.id=b.message_id AND m.room=b.room LEFT JOIN community_room_members n ON n.room_id=m.room AND n.owner=m.owner LEFT JOIN community_discovery d ON d.owner=m.owner
+      WHERE b.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)
+      ORDER BY b.created_at DESC,b.message_id DESC LIMIT 12`).bind(actor.owner,id,now-week,actor.owner).all<Row&{category:string;board_at:number}>()).results??[]
+   return response({items:rows.map(row=>({...show(row),category:row.category,boardAt:row.board_at})),canManage:detail.owner===actor.owner})
   }
   if(url.searchParams.get('view')==='class-join-requests'){
    const room=url.searchParams.get('room')
@@ -275,14 +288,21 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
     FROM community_rooms r JOIN community_room_members m ON m.room_id=r.id WHERE m.owner=? AND r.closed=0 ORDER BY r.created_at DESC LIMIT 100`).bind(actor.owner,actor.owner,actor.owner).all()).results??[]
    return response({rooms:rows,admin:actor.admin})
   }
+  if(url.searchParams.get('view')==='my-reports'){
+   const rows=(await db.prepare('SELECT message_id id,reason,status,created_at at,reviewed_at reviewedAt FROM community_report_receipts WHERE reporter=? AND updated_at>=? ORDER BY updated_at DESC,message_id DESC LIMIT 100').bind(actor.owner,now-reviewRetention).all()).results??[]
+   return response({items:rows})
+  }
   if(url.searchParams.get('view')==='reports'){
    if(!actor.admin)return response({error:'Ruxsat yo‘q.'},403)
-   const resolved=url.searchParams.get('status')==='resolved'
+   const resolved=url.searchParams.get('status')==='resolved',reason=url.searchParams.get('reason')??'all',sort=url.searchParams.get('sort')??'oldest',offset=Math.max(0,Math.min(5000,Math.floor(Number(url.searchParams.get('offset'))||0)))
+   if(reason!=='all'&&!(reportReasons as readonly string[]).includes(reason)||!['oldest','priority'].includes(sort))return response({error:'Saralash noto‘g‘ri.'},400)
+   const counts=await db.prepare("SELECT SUM(t.status='pending') pending,SUM(t.status<>'pending') resolved FROM community_report_tickets t JOIN community_messages m ON m.id=t.message_id WHERE m.created_at>=?").bind(now-reviewRetention).first<{pending:number|null;resolved:number|null}>()
    const rows=(await db.prepare(`SELECT m.id,m.room,m.alias,m.body,m.created_at,m.kind,m.attachment_name,0 mine,COUNT(r.reporter) reports,t.status report_status,GROUP_CONCAT(DISTINCT r.reason) reasons
      FROM community_messages m JOIN community_reports r ON r.message_id=m.id JOIN community_report_tickets t ON t.message_id=m.id
      WHERE m.created_at>=? AND (CASE WHEN ?=1 THEN t.status<>'pending' ELSE t.status='pending' END)
-     GROUP BY m.id ORDER BY t.created_at ASC LIMIT 50`).bind(now-reviewRetention,resolved?1:0).all<Row>()).results??[]
-   return response({items:rows.map(show),admin:true})
+     AND (?='all' OR EXISTS(SELECT 1 FROM community_reports rr WHERE rr.message_id=m.id AND rr.reason=?))
+     GROUP BY m.id ORDER BY CASE WHEN ?='priority' THEN MAX(CASE WHEN r.reason='unsafe' OR r.reason='personal-info' THEN 1 ELSE 0 END) ELSE 0 END DESC,CASE WHEN ?='priority' THEN COUNT(r.reporter) ELSE 0 END DESC,t.created_at ASC,m.id ASC LIMIT 51 OFFSET ?`).bind(now-reviewRetention,resolved?1:0,reason,reason,sort,sort,offset).all<Row>()).results??[]
+   return response({items:rows.slice(0,50).map(show),admin:true,summary:{pending:counts?.pending??0,resolved:counts?.resolved??0},nextOffset:rows.length>50?offset+50:null})
   }
   const channel=url.searchParams.get('room')??'study'
   if(!await permittedRoom(db,channel,actor.owner))return response({error:'Xona topilmadi yoki siz a’zo emassiz.'},403)
@@ -314,10 +334,12 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const pinned=await db.prepare(`SELECT m.id,COALESCE((SELECT n.display_name FROM community_room_members n WHERE n.room_id=m.room AND n.owner=m.owner),(SELECT d.alias FROM community_discovery d WHERE d.owner=m.owner),m.alias) alias,m.kind,CASE WHEN m.kind='document' THEN m.attachment_name ELSE SUBSTR(m.body,1,140) END body FROM community_room_pins p JOIN community_messages m ON m.id=p.message_id AND m.room=p.room
     WHERE p.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)`).bind(channel,now-week,actor.owner).first<{id:string;alias:string;kind:string;body:string}>()
   const announcementsOnly=!!detail?.announce_only&&detail.kind==='class'&&detail.owner!==actor.owner
-  let voiceEnabled=false,voiceMutual=false,imageEnabled=false,imageMutual=false
+  let voiceEnabled=false,voiceMutual=false,imageEnabled=false,imageMutual=false,meetingEnabled=false,meetingMutual=false
+  let directMeeting:{id:string;status:string;mine:boolean;provider:string;expiresAt:number;url:string|null}|null=null
   if(detail?.kind==='direct'){
-   const voicePrefs=await db.prepare('SELECT COUNT(*) total,SUM(voice_enabled=1) enabled,MAX(CASE WHEN owner=? THEN voice_enabled ELSE 0 END) own,SUM(image_enabled=1) image_count,MAX(CASE WHEN owner=? THEN image_enabled ELSE 0 END) image_own FROM community_room_members WHERE room_id=?').bind(actor.owner,actor.owner,channel).first<{total:number;enabled:number;own:number;image_count:number;image_own:number}>()
-   voiceEnabled=!!voicePrefs?.own;voiceMutual=voicePrefs?.total===2&&voicePrefs?.enabled===2;imageEnabled=!!voicePrefs?.image_own;imageMutual=voicePrefs?.total===2&&voicePrefs?.image_count===2
+   const voicePrefs=await db.prepare('SELECT COUNT(*) total,SUM(voice_enabled=1) enabled,MAX(CASE WHEN owner=? THEN voice_enabled ELSE 0 END) own,SUM(image_enabled=1) image_count,MAX(CASE WHEN owner=? THEN image_enabled ELSE 0 END) image_own,SUM(meeting_enabled=1) meeting_count,MAX(CASE WHEN owner=? THEN meeting_enabled ELSE 0 END) meeting_own FROM community_room_members WHERE room_id=?').bind(actor.owner,actor.owner,actor.owner,channel).first<{total:number;enabled:number;own:number;image_count:number;image_own:number;meeting_count:number;meeting_own:number}>()
+   voiceEnabled=!!voicePrefs?.own;voiceMutual=voicePrefs?.total===2&&voicePrefs?.enabled===2;imageEnabled=!!voicePrefs?.image_own;imageMutual=voicePrefs?.total===2&&voicePrefs?.image_count===2;meetingEnabled=!!voicePrefs?.meeting_own;meetingMutual=voicePrefs?.total===2&&voicePrefs?.meeting_count===2
+   if(meetingMutual&&!blocked){const offer=await db.prepare('SELECT id,sender,status,provider,expires_at,url FROM community_direct_meetings WHERE room=? AND expires_at>? ORDER BY created_at DESC,id DESC LIMIT 1').bind(channel,now).first<{id:string;sender:string;status:string;provider:string;expires_at:number;url:string}>();if(offer)directMeeting={id:offer.id,status:offer.status,mine:offer.sender===actor.owner,provider:offer.provider,expiresAt:offer.expires_at,url:offer.status==='accepted'?offer.url:null}}
   }
   const notificationMuted=detail?!!(await db.prepare('SELECT notification_muted FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{notification_muted:number}>())?.notification_muted:false
   const typingEnabled=detail?!!(await db.prepare('SELECT typing_enabled FROM community_room_members WHERE room_id=? AND owner=?').bind(channel,actor.owner).first<{typing_enabled:number}>())?.typing_enabled:false
@@ -331,7 +353,7 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
    }
   }
   const canPin=!suspendedUntil&&!blocked&&(publicRoom(channel)?actor.admin:!!detail&&(detail.kind==='direct'||detail.owner===actor.owner||actor.admin))
-  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,joinApproval:!!detail.join_approval,typingEnabled,notificationMuted,voiceEnabled,voiceMutual,imageEnabled,imageMutual,imagesAllowed:!!detail.images_allowed,receiptsEnabled,receiptsMutual}:null})
+  return response({items:page.reverse().map(row=>({...show(row),seen:receiptsMutual&&!!row.mine&&row.created_at>=receiptSince&&row.created_at<=seenAt})),nextCursor,pinned,canPin,admin:actor.admin,suspendedUntil,canSend:!suspendedUntil&&!blocked&&!announcementsOnly,canReact:!suspendedUntil&&!blocked,announcementsOnly,room:detail?{id:detail.id,title:detail.title,kind:detail.kind,own:detail.owner===actor.owner,invite:detail.owner===actor.owner?detail.invite:null,meetingUrl:detail.meeting_url,meetingAt:detail.meeting_at,announceOnly:!!detail.announce_only,joinApproval:!!detail.join_approval,typingEnabled,notificationMuted,voiceEnabled,voiceMutual,imageEnabled,imageMutual,imagesAllowed:!!detail.images_allowed,meetingEnabled,meetingMutual,directMeeting,receiptsEnabled,receiptsMutual}:null})
  }
  if(request.method!=='POST')return response({error:'Usul noto‘g‘ri.'},405)
  if(Number(request.headers.get('content-length')??0)>MAX_CHAT_BODY)return response({error:'Xabar juda uzun.'},413)
@@ -359,6 +381,56 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(!await roomPinAllowed(db,body.room,actor)||await directBlocked(db,body.room,actor.owner))return response({error:'Mahkamlashni boshqarishga ruxsat yo‘q.'},403)
   await db.prepare('DELETE FROM community_room_pins WHERE room=?').bind(body.room).run()
   return response({ok:true})
+ }
+ if(body.action==='class-board-add'||body.action==='class-board-remove'){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='class'||detail.owner!==actor.owner||await suspension(db,actor.owner,now))return response({error:'Faqat sinf egasi doskani boshqaradi.'},403)
+  if(typeof body.id!=='string'||!(/^[a-f0-9-]{36}$/i.test(body.id)))return response({error:'Xabar topilmadi.'},404)
+  if(body.action==='class-board-remove'){await db.prepare('DELETE FROM community_class_board WHERE room=? AND message_id=?').bind(detail.id,body.id).run();return response({ok:true})}
+  if(!['lesson','homework','announcement','resource'].includes(String(body.category)))return response({error:'Doska toifasini tanlang.'},400)
+  const target=await db.prepare('SELECT id FROM community_messages m WHERE m.id=? AND m.room=? AND m.hidden=0 AND m.created_at>=? AND NOT EXISTS(SELECT 1 FROM community_contact_settings c WHERE c.owner=? AND c.target=m.owner)').bind(body.id,detail.id,now-week,actor.owner).first()
+  if(!target)return response({error:'Xabar topilmadi.'},404)
+  const result=await db.prepare(`INSERT INTO community_class_board(room,message_id,category,created_at)
+   SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM community_class_board WHERE room=? AND message_id=?)
+   OR (SELECT COUNT(*) FROM community_class_board b JOIN community_messages m ON m.id=b.message_id WHERE b.room=? AND m.hidden=0 AND m.created_at>=?)<12
+   ON CONFLICT(room,message_id) DO UPDATE SET category=excluded.category,created_at=excluded.created_at`).bind(detail.id,body.id,body.category,now,detail.id,body.id,detail.id,now-week).run()
+  return result.meta.changes?response({ok:true}):response({error:'Doska 12 ta faol material bilan cheklangan.'},409)
+ }
+ if(body.action==='direct-meeting-setting'){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='direct'||typeof body.enabled!=='boolean')return response({error:'Uchrashuv sozlamasiga ruxsat yo‘q.'},403)
+  await db.batch([db.prepare('UPDATE community_room_members SET meeting_enabled=? WHERE room_id=? AND owner=?').bind(body.enabled?1:0,detail.id,actor.owner),db.prepare("UPDATE community_direct_meetings SET status='cancelled',updated_at=? WHERE room=? AND status IN ('pending','accepted') AND ?=0").bind(now,detail.id,body.enabled?1:0)])
+  return response({ok:true})
+ }
+ if(body.action==='direct-meeting-offer'||body.action==='direct-meeting-answer'){
+  const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
+  if(!detail||detail.kind!=='direct'||await suspension(db,actor.owner,now)||await directBlocked(db,detail.id,actor.owner))return response({error:'Shaxsiy uchrashuvga ruxsat yo‘q.'},403)
+  const consent=await db.prepare('SELECT COUNT(*) n FROM community_room_members WHERE room_id=? AND meeting_enabled=1').bind(detail.id).first<{n:number}>()
+  if(consent?.n!==2)return response({error:'Uchrashuvlarga ikkala tomon ruxsat berishi kerak.'},403)
+  if(body.action==='direct-meeting-offer'){
+   const link=meetingLink(body.url);if(!link)return response({error:'Haqiqiy Zoom yoki Google Meet HTTPS havolasini kiriting.'},400)
+   const host=new URL(link).hostname,provider=host==='meet.google.com'?'Google Meet':'Zoom',id=crypto.randomUUID()
+   const result=await db.prepare(`INSERT INTO community_direct_meetings(id,room,sender,url,provider,status,created_at,updated_at,expires_at)
+    SELECT ?,?,?,?,?, 'pending',?,?,? WHERE NOT EXISTS(SELECT 1 FROM community_direct_meetings WHERE room=? AND status IN ('pending','accepted') AND expires_at>?)
+    AND NOT EXISTS(SELECT 1 FROM community_direct_meetings WHERE sender=? AND created_at>?)
+    AND (SELECT COUNT(*) FROM community_direct_meetings WHERE sender=? AND created_at>=?)<10
+    AND (SELECT COUNT(*) FROM community_room_members WHERE room_id=? AND meeting_enabled=1)=2`).bind(id,detail.id,actor.owner,link,provider,now,now,now+900000,detail.id,now,actor.owner,now-30000,actor.owner,now-86400000,detail.id).run()
+   if(!result.meta.changes)return response({error:'Avvalgi taklifni yakunlang yoki keyinroq urinib ko‘ring.'},409)
+   if(onNotify){const peer=await db.prepare('SELECT owner FROM community_room_members WHERE room_id=? AND owner<>? LIMIT 1').bind(detail.id,actor.owner).first<{owner:string}>();if(peer)await notifyChat(db,peer.owner,actor.owner,'meeting',now,onNotify,detail.id)}
+   return response({ok:true,id})
+  }
+  if(typeof body.id!=='string'||!(/^[a-f0-9-]{36}$/i.test(body.id)))return response({error:'Uchrashuv topilmadi.'},404)
+  const offer=await db.prepare('SELECT sender,status FROM community_direct_meetings WHERE id=? AND room=? AND expires_at>?').bind(body.id,detail.id,now).first<{sender:string;status:string}>()
+  if(!offer)return response({error:'Uchrashuv taklifi eskirgan.'},404)
+  const decision=body.decision
+  if(decision==='cancel'){
+   if(offer.status==='pending'&&offer.sender!==actor.owner||!['pending','accepted'].includes(offer.status))return response({error:'Taklif yakunlangan yoki ruxsat yo‘q.'},403)
+   const res=await db.prepare("UPDATE community_direct_meetings SET status='cancelled',updated_at=? WHERE id=? AND room=? AND expires_at>? AND status IN ('pending','accepted')").bind(now,body.id,detail.id,now).run()
+   return res.meta.changes?response({ok:true}):response({error:'Taklif yakunlangan.'},409)
+  }
+  if(!['accept','decline'].includes(String(decision))||offer.sender===actor.owner||offer.status!=='pending')return response({error:'Faqat taklifni olgan foydalanuvchi qaror qiladi.'},403)
+  const res=await db.prepare("UPDATE community_direct_meetings SET status=?,updated_at=? WHERE id=? AND room=? AND status='pending' AND expires_at>? AND (SELECT COUNT(*) FROM community_room_members WHERE room_id=? AND meeting_enabled=1)=2").bind(decision==='accept'?'accepted':'declined',now,body.id,detail.id,now,detail.id).run()
+  return res.meta.changes?response({ok:true}):response({error:'Taklif yakunlangan.'},409)
  }
  if(body.action==='image-setting'){
   const detail=roomId(body.room)?await memberRoom(db,body.room,actor.owner):null
@@ -767,7 +839,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   if(!['dismissed','removed','suspended24','suspended7'].includes(decision))return response({error:'Qaror noto‘g‘ri.'},400)
   const token=crypto.randomUUID()
   const commands=[
-   db.prepare("UPDATE community_report_tickets SET status=?,reviewed_at=?,reviewed_by=?,decision_id=? WHERE message_id=? AND status='pending'").bind(decision,now,actor.owner,token,id)
+   db.prepare("UPDATE community_report_tickets SET status=?,reviewed_at=?,reviewed_by=?,decision_id=? WHERE message_id=? AND status='pending'").bind(decision,now,actor.owner,token,id),
+   db.prepare('UPDATE community_report_receipts SET status=?,reviewed_at=?,updated_at=? WHERE message_id=? AND EXISTS(SELECT 1 FROM community_report_tickets WHERE message_id=? AND decision_id=?)').bind(decision,now,now,id,id,token)
   ]
   if(decision!=='dismissed')commands.push(db.prepare('UPDATE community_messages SET hidden=1 WHERE id=? AND EXISTS(SELECT 1 FROM community_report_tickets WHERE message_id=? AND decision_id=?)').bind(id,id,token))
   if(decision==='suspended24'||decision==='suspended7')commands.push(db.prepare(`INSERT INTO community_chat_suspensions(id,owner,alias,until_at,created_at)
@@ -804,7 +877,8 @@ export async function communityChatApi(request:Request,db:D1Database,actor:Actor
   const reason=(reportReasons as readonly string[]).includes(String(body.reason))?String(body.reason):'other'
   const [saved,ticket]=await db.batch([
    db.prepare("INSERT OR IGNORE INTO community_reports(message_id,reporter,created_at,reason) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM community_report_tickets WHERE message_id=? AND status<>'pending')").bind(id,actor.owner,now,reason,id),
-   db.prepare("INSERT OR IGNORE INTO community_report_tickets(message_id,created_at) SELECT ?,? WHERE EXISTS(SELECT 1 FROM community_reports WHERE message_id=?)").bind(id,now,id)
+   db.prepare("INSERT OR IGNORE INTO community_report_tickets(message_id,created_at) SELECT ?,? WHERE EXISTS(SELECT 1 FROM community_reports WHERE message_id=?)").bind(id,now,id),
+   db.prepare('INSERT OR IGNORE INTO community_report_receipts(reporter,message_id,reason,status,created_at,updated_at,reviewed_at) SELECT r.reporter,r.message_id,r.reason,t.status,r.created_at,COALESCE(t.reviewed_at,r.created_at),t.reviewed_at FROM community_reports r JOIN community_report_tickets t ON t.message_id=r.message_id WHERE r.message_id=? AND r.reporter=?').bind(id,actor.owner)
   ])
   if(ticket.meta.changes&&onNewReport){try{onNewReport()}catch{}}
   return response({ok:true,duplicate:!saved.meta.changes,status:'submitted'})
