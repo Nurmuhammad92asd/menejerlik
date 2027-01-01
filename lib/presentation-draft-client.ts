@@ -22,10 +22,22 @@ export function deleteLocalDraft(id:string):boolean{
 }
 async function call<T>(method:string,query='',body?:unknown):Promise<T>{
  const init=getInitData();if(!init)throw Error('Bulutda saqlash uchun Telegram botidan kiring.')
- const res=await fetch('/api/presentation-drafts'+query,{method,headers:{'Content-Type':'application/json','X-Telegram-Init-Data':init},...(body!==undefined?{body:JSON.stringify(body)}:{})})
- const data=await res.json().catch(()=>null)
- if(!res.ok||!data)throw Error(data?.error||'Taqdimotlar xizmatiga ulanib bo‘lmadi.')
- return data as T
+ const serialized=body!==undefined?JSON.stringify(body):undefined
+ // A save has revision and payload checks on the server, so one retry after
+ // a network failure is safe. Never retry authorization or conflict errors.
+ const attempts=method==='PUT'?2:1
+ for(let i=0;i<attempts;i++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000)
+  let res:Response
+  try{res=await fetch('/api/presentation-drafts'+query,{method,headers:{'Content-Type':'application/json','X-Telegram-Init-Data':init},...(serialized!==undefined?{body:serialized}:{}),signal:controller.signal})}
+  catch{if(i+1<attempts&&getInitData()===init)continue;throw Error('Ulanish uzildi. Qurilmadagi qoralamani saqlab, qayta urinib ko‘ring.')}
+  finally{clearTimeout(timer)}
+  const data=await res.json().catch(()=>null)
+  if(res.ok&&!data&&i+1<attempts&&getInitData()===init)continue
+  if(!res.ok||!data)throw Error(data?.error||'Taqdimotlar xizmatiga ulanib bo‘lmadi.')
+  return data as T
+ }
+ throw Error('Taqdimotlar xizmatiga ulanib bo‘lmadi.')
 }
 export const listCloudDrafts=()=>call<{drafts:DraftMeta[]}>('GET')
 export const openCloudDraft=(id:string)=>call<DraftRecord>('GET','?id='+encodeURIComponent(id))

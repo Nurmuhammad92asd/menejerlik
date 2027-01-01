@@ -22,13 +22,19 @@ export async function presentationDraftsApi(request:Request,db:D1Database,owner:
   if(revision===0){
    const created=await db.prepare('INSERT OR IGNORE INTO presentation_drafts(owner,id,topic,slide_count,payload,revision,updated_at) SELECT ?,?,?,?,?,1,? WHERE (SELECT COUNT(*) FROM presentation_drafts WHERE owner=?)<?').bind(owner,deck.id,deck.topic,deck.slides.length,payload,now,owner,DRAFT_LIMIT).run()
    if(!created.meta.changes){
-    const existing=await db.prepare('SELECT revision FROM presentation_drafts WHERE owner=? AND id=?').bind(owner,deck.id).first()
+    const existing=await db.prepare('SELECT payload,revision,updated_at FROM presentation_drafts WHERE owner=? AND id=?').bind(owner,deck.id).first<Row>()
+    // A response may be lost after the database committed. Accept the exact
+    // previously committed version, but never overwrite a different draft.
+    if(existing?.revision===1&&existing.payload===payload)return response({revision:existing.revision,updatedAt:existing.updated_at})
     return existing?error('Bu taqdimot avval saqlangan. Qayta oching yoki nusxa saqlang.',409):error('20 ta taqdimot chegarasi. Eski taqdimotni o‘chiring.',429)
    }
    return response({revision:1,updatedAt:now},201)
   }
   const saved=await db.prepare('UPDATE presentation_drafts SET topic=?,slide_count=?,payload=?,revision=revision+1,updated_at=? WHERE owner=? AND id=? AND revision=?').bind(deck.topic,deck.slides.length,payload,now,owner,deck.id,revision).run()
-  return saved.meta.changes?response({revision:revision+1,updatedAt:now}):error('Taqdimot boshqa qurilmada o‘zgargan yoki o‘chirilgan. Nusxa sifatida saqlang.',409)
+  if(saved.meta.changes)return response({revision:revision+1,updatedAt:now})
+  const existing=await db.prepare('SELECT payload,revision,updated_at FROM presentation_drafts WHERE owner=? AND id=?').bind(owner,deck.id).first<Row>()
+  if(existing?.revision===revision+1&&existing.payload===payload)return response({revision:existing.revision,updatedAt:existing.updated_at})
+  return error('Taqdimot boshqa qurilmada o‘zgargan yoki o‘chirilgan. Nusxa sifatida saqlang.',409)
  }
  if(request.method==='DELETE'){
   const raw=new URL(request.url).searchParams.get('revision'),revision=Number(raw)

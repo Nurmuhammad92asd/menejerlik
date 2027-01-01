@@ -28,7 +28,7 @@ jobs:
         run: node --test tests/telegram-delivery.test.mjs tests/telegram-shortcuts.test.mjs tests/personal-insights.test.mjs
 
       - name: Test presentation studio
-        run: node --test tests/presentation-studio.test.mjs tests/presentation-drafts.test.mjs
+        run: node --test tests/presentation-studio.test.mjs tests/presentation-drafts.test.mjs tests/presentation-ui-syntax.test.mjs
 
       - name: Next.js build
         run: npm run build

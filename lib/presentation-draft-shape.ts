@@ -49,3 +49,17 @@ export function editSlideList(slides:SlideData[],index:number,action:'add'|'dele
  const list=[...slides];[list[index],list[next]]=[list[next],list[index]]
  return {slides:list,index:next}
 }
+
+// Portable editable backup, never tied to a cloud owner or revision.
+export function presentationBackup(deck:PresentationData):string{
+ const raw=JSON.stringify({format:'bilim-presentation',version:1,deck:validateDraft(deck)})
+ if(raw.length>MAX_DRAFT_BODY)throw Error('Zaxira fayli juda katta.')
+ return raw
+}
+export function restorePresentationBackup(raw:string):PresentationData{
+ if(raw.length>MAX_DRAFT_BODY)throw Error('Zaxira fayli juda katta.')
+ const input=obj(JSON.parse(raw))
+ if(input.format!=='bilim-presentation'||input.version!==1)throw Error('Bilim AI taqdimot zaxirasi emas.')
+ // A restored backup is always a new draft; it cannot overwrite a cloud copy.
+ return {...validateDraft(input.deck),id:crypto.randomUUID()}
+}

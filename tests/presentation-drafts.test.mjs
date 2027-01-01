@@ -8,9 +8,9 @@ const hooks=registerHooks({resolve(specifier,context,next){
  if(context.parentURL?.includes('/lib/')&&['./presentation-content','./presentation-draft-shape','./telegram'].includes(specifier))return next(specifier+'.ts',context)
  return next(specifier,context)
 }})
-const {validateDraft,editSlideList,DRAFT_LIMIT}=await import('../lib/presentation-draft-shape.ts')
+const {validateDraft,editSlideList,DRAFT_LIMIT,presentationBackup,restorePresentationBackup}=await import('../lib/presentation-draft-shape.ts')
 const {presentationDraftsApi}=await import('../lib/presentation-drafts-api.ts')
-const {readLocalDrafts,saveLocalDraft,deleteLocalDraft}=await import('../lib/presentation-draft-client.ts')
+const {readLocalDrafts,saveLocalDraft,deleteLocalDraft,saveCloudDraft}=await import('../lib/presentation-draft-client.ts')
 hooks.deregister()
 function db(){
  const sql=new DatabaseSync(':memory:')
@@ -77,4 +77,39 @@ test('local drafts are account-scoped and can be deleted independently',()=>{
   window.Telegram.WebApp.initDataUnsafe.user.id=1;assert.equal(readLocalDrafts()[0].deck.topic,'Tahrir')
   assert.equal(deleteLocalDraft(deck.id),true);assert.equal(readLocalDrafts().length,0)
  }finally{delete globalThis.window;delete globalThis.localStorage}
+})
+
+test('lost save responses retry without creating duplicate revisions or overwriting newer edits',async()=>{
+ const database=db(),deck=newDeck()
+ const originalFetch=globalThis.fetch
+ globalThis.window={Telegram:{WebApp:{initData:'auth',initDataUnsafe:{user:{id:7}}}}}
+ let calls=0,drop=true
+ globalThis.fetch=async(url,options)=>{
+  calls++
+  const res=await presentationDraftsApi(new Request('https://test'+url,options),database,'owner')
+  if(drop){drop=false;throw Error('Connection interrupted after commit')}
+  return res
+ }
+ try{
+  const first=await saveCloudDraft(deck,0);assert.equal(first.revision,1);assert.equal(calls,2)
+  drop=true
+  const second=await saveCloudDraft({...deck,topic:'Yangi matn'},1)
+  assert.equal(second.revision,2);assert.equal(calls,4)
+  const stored=await (await call(database,'owner','GET','?id='+deck.id)).json()
+  assert.equal(stored.revision,2);assert.equal(stored.deck.topic,'Yangi matn')
+  const stale=await call(database,'owner','PUT','',{deck:{...deck,topic:'Eski tahrir'},revision:1})
+  assert.equal(stale.status,409)
+  assert.equal((await (await call(database,'owner')).json()).drafts.length,1)
+ }finally{globalThis.fetch=originalFetch;delete globalThis.window}
+})
+
+test('editable backup round-trips the entire deck under a new identifier',()=>{
+ const deck=newDeck();deck.slides[1].content='Mustahkam hamkorlik';deck.city='Namangan'
+ const backup=presentationBackup(deck),restored=restorePresentationBackup(backup)
+ assert.notEqual(restored.id,deck.id)
+ assert.deepEqual(restored,{...validateDraft(deck),id:restored.id})
+ assert.throws(()=>restorePresentationBackup('{"format":"other","version":1}'))
+ assert.throws(()=>restorePresentationBackup('x'.repeat(80001)))
+ const malformed=JSON.parse(backup);malformed.deck.slides[1].content='x'.repeat(441)
+ assert.throws(()=>restorePresentationBackup(JSON.stringify(malformed)))
 })
