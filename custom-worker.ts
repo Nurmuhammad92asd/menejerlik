@@ -1776,6 +1776,7 @@ function welcomeGroupKeyboard() {
   return removeKeyboard()
 }
 function groupStartKeyboard(){return removeKeyboard()}
+function savedGroupStartKeyboard(){return {inline_keyboard:[[{text:'▶️ Hozir boshlash',callback_data:'gstart'}],[{text:'⚙️ Sozlamalar',callback_data:'gmenu'}]]}}
 // Joining or promoting the bot is silent; the administrator opens /start when needed.
 async function groupAdmin(env: Env, chatId: number, userId: number) {
   const member=await telegramRequest<{status:string}>(env,'getChatMember',{chat_id:chatId,user_id:userId})
@@ -1786,7 +1787,7 @@ function groupMenuView(token:string,raw:string,screen:string,settings=false,save
   const selected=parseGroupDirections(raw),grade=parseGroupGrade(raw),student=readSchoolSelection(raw),att=readAttestationSelection(raw),challenge=readChallenge(raw)
   const button=(text:string,action:string)=>({text,callback_data:'gtest:'+token+':'+action})
   const back=(action='root')=>[button('⬅️ Orqaga',action)]
-  const confirm=()=>[[button('💾 Testni saqlash','save')]]
+  const confirm=()=>[[button('▶️ Hozir boshlash','save-start')],[button('💾 Testni saqlash','save')]]
   const make=(text:string,rows:{text:string;callback_data:string}[][])=>({text,keyboard:{inline_keyboard:rows}})
   if(screen==='school')return make('🏫 <b>Maktab</b>\nKimlar uchun test?',[
     [button('🎒 O‘quvchilar','grades')],[button('👩‍🏫 O‘qituvchilar','teacher')],[button('🎓 Direktorlar','director')],[button('🇬🇧 English Academy','academy')],[button('🧠 Mantiq · Olimpiada','challenge-menu')],back()])
@@ -1813,9 +1814,9 @@ function groupMenuView(token:string,raw:string,screen:string,settings=false,save
       ...(['director-exam','school'] as GroupDirection[]).map(s=>[button((selected.includes(s)?'✅ ':'')+GROUP_DIRECTIONS[s],'director-toggle-'+s)]),...(selected.some(s=>s==='director-exam'||s==='school')?confirm():[]),back('school')])
   }
   if(screen==='academy')return make('🇬🇧 <b>English Academy</b>\nBosqichni tanlang:',[...Array.from({length:4},(_,i)=>ENGLISH_LEVELS.slice(i*2,i*2+2).map(l=>button(l.title,'eng-'+l.code))),back('school')])
-  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(challenge?challengeLabel(challenge):att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi. Saqlang, so‘ng faqat administrator /guruh_sinov buyrug‘i bilan boshlaydi.',[...confirm(),back(challenge?'challenge-kind-'+challenge.kind:att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
+  if(screen==='confirm')return make('📋 <b>Test sozlamasi</b>\n'+(challenge?challengeLabel(challenge):att?'Attestatsiya · '+att.title:student?schoolSelectionLabel(student):selected.map(s=>groupDirectionLabel(s,grade)).join('\n'))+'\n\nHar savolga 60 soniya. Natijalar alohida hisoblanadi. «Hozir boshlash» — darhol testni boshlaydi. «Testni saqlash» — keyin boshlash uchun. Avtomatik 09:00 test alohida: /avto_yoq.',[...confirm(),back(challenge?'challenge-kind-'+challenge.kind:att?att.area==='school'?'teacher':'mtt-teachers':selected.includes('preschool')?'preschool':selected.includes('english')?'academy':selected.includes('teacher-math')?'school':'root')])
   const savedStudent=readSchoolSelection(savedDirection),savedAtt=readAttestationSelection(savedDirection),savedGrade=parseGroupGrade(savedDirection),savedChallenge=readChallenge(savedDirection),savedLabel=savedChallenge?challengeLabel(savedChallenge):savedAtt?'Attestatsiya · '+savedAtt.title:savedStudent?schoolSelectionLabel(savedStudent):parseGroupDirections(savedDirection).map(s=>groupDirectionLabel(s,savedGrade)).join(', ')
-  return make('📚 <b>Guruh testlari · Admin boshqaruvi</b>\nYo‘nalishni tanlang.'+(savedLabel?'\n\nSaqlangan: '+savedLabel+'\nAdmin uchun: /guruh_sinov — boshlash.':''),[[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings&&savedLabel?[[button('⏸ Saqlangan testni o‘chirish','stop')]]:[])])
+  return make('📚 <b>Guruh testlari · Admin boshqaruvi</b>\nYo‘nalishni tanlang.'+(savedLabel?'\n\nSaqlangan: '+savedLabel+'\nSaqlangan testni hozir boshlash yoki yangi yo‘nalish tanlash mumkin.':''),[...(savedLabel?[[button('▶️ Saqlangan testni hozir boshlash','saved')]]:[]),[button('🏫 Maktab','school')],[button('🧸 Bog‘cha (MTT)','preschool')],[button('🏛 Texnikum','technical')],...(settings&&savedLabel?[[button('⏸ Saqlangan testni o‘chirish','stop')]]:[])])
 }
 async function groupMenu(env:Env,chatId:number,settings=false){
   await ensureGroupSettings(env)
@@ -2950,7 +2951,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     }
     await answerCallback(env,cb.id,'Musobaqa tekshirilmoqda...')
     const result=await startSavedGroupQuiz(env,chatId,cb.message.message_id)
-    if(!result.startsWith('✅'))await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:{inline_keyboard:[[{text:'Sozlamalar',callback_data:'gmenu'}]]}})
+    if(result==='✅ Musobaqa boshlandi!')await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:{inline_keyboard:[]}})
+    else if(!result.startsWith('✅'))await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:savedGroupStartKeyboard()})
     return true
   }
   if(cb?.data?.startsWith('mga:')){await groupMathAnswer(env,cb);return true}
@@ -2972,7 +2974,8 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
     if(selection==='saved'){
       await answerCallback(env,cb.id,'Test tekshirilmoqda...')
       const result=await startSavedGroupQuiz(env,chatId,cb.message.message_id)
-      if(!result.startsWith('✅')){const saved=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(key).first<{direction:string}>();const view=groupMenuView(token,draft.directions,'root',true,saved?.direction??null);await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:certEscape(result)+'\n\n'+view.text,parse_mode:'HTML',reply_markup:view.keyboard})}
+      if(result==='✅ Musobaqa boshlandi!')await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:{inline_keyboard:[]}})
+      else if(!result.startsWith('✅')){const saved=await env.DB.prepare('SELECT direction FROM group_test_settings WHERE chat_id=? AND enabled=1').bind(key).first<{direction:string}>();const view=groupMenuView(token,draft.directions,'root',true,saved?.direction??null);await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:certEscape(result)+'\n\n'+view.text,parse_mode:'HTML',reply_markup:view.keyboard})}
       return true
     }
     if(selection==='save'||selection==='save-start'){
@@ -2983,6 +2986,11 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
         selected.includes('teacher-math')&&selectGroupQuestions(['teacher-math'],getTashkentParts().date,30).length!==30?'Attestatsiya savollari yetarli emas.':
         selected.some(id=>!validGroupPool(id).length)?'Tanlangan yo‘nalish savollari mavjud emas.':null
       if(error){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:error,show_alert:true});return true}
+      // Do not replace saved choices if an immediate start would overlap an existing contest.
+      if(selection==='save-start'){
+        await ensureGroupMath(env)
+        if(await activeGroupContest(env,key)){await telegramRequest(env,'answerCallbackQuery',{callback_query_id:cb.id,text:'Yakunlanmagan test bor. Avval uni yakunlang yoki /stop orqali to‘xtating.',show_alert:true});return true}
+      }
       // The draft must still be the same one that was validated. Save atomically.
       const saved=await env.DB.batch([
         env.DB.prepare(`INSERT INTO group_test_settings(chat_id,direction,enabled,updated_at)
@@ -2993,10 +3001,11 @@ async function groupUpdate(env:Env,update:TelegramUpdate):Promise<boolean>{
       if(!saved[0].meta.changes){await answerCallback(env,cb.id,'Tanlov o‘zgardi, yana saqlang.');return true}
       await wakeGroupQuizClock(env,key)
       await answerCallback(env,cb.id,'Bepul testlar yoqildi!')
-      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Testlar yoqildi</b>\n\n'+(challenge?'• '+challengeLabel(challenge):att?'• Attestatsiya · '+att.title:student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nAdministrator /guruh_sinov buyrug‘i bilan boshlaydi. Avtomatik 09:00 test uchun /avto_yoq.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:{inline_keyboard:[]}})
+      await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ <b>Test saqlandi</b>\n\n'+(challenge?'• '+challengeLabel(challenge):att?'• Attestatsiya · '+att.title:student?'• '+schoolSelectionLabel(student):selected.map(id=>'• '+groupDirectionLabel(id,grade)).join('\n'))+'\n\nAdministrator «Hozir boshlash» tugmasini bosishi mumkin. Avtomatik 09:00 test uchun /avto_yoq.\nSozlamalar: /guruh_test',parse_mode:'HTML',reply_markup:savedGroupStartKeyboard()})
       if(selection==='save-start'){
         const result=await startSavedGroupQuiz(env,chatId,cb.message.message_id)
-        if(!result.startsWith('✅'))await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ Test saqlandi.\n\n'+result,reply_markup:{inline_keyboard:[[{text:'Sozlamalar',callback_data:'gmenu'}]]}})
+        if(result==='✅ Musobaqa boshlandi!')await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:result,reply_markup:{inline_keyboard:[]}})
+        else if(!result.startsWith('✅'))await telegramRequest(env,'editMessageText',{chat_id:chatId,message_id:cb.message.message_id,text:'✅ Test saqlandi.\n\n'+result,reply_markup:savedGroupStartKeyboard()})
       }
     }else if(selection==='stop'){
       // Disabling future daily tests must never cancel a running or paused contest.
